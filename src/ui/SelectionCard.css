@@ -1,0 +1,67 @@
+.selection {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 280px;
+  padding: 12px 12px 8px 16px;
+  pointer-events: auto;
+  animation: rise 0.25s var(--ease);
+}
+
+.selection-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.selection-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 620;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.selection dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0 6px;
+}
+
+.selection dl div {
+  display: grid;
+  gap: 1px;
+}
+
+.selection dt {
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 560;
+  letter-spacing: 0.02em;
+}
+
+.selection dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.selection dd small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 520;
+}
+
+.selection-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: -8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}

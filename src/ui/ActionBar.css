@@ -1,0 +1,31 @@
+.action-bar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 46px;
+  padding: 0 5px;
+  pointer-events: auto;
+}
+
+.count {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--ink-soft);
+  color: #fff;
+  font: 650 9.5px/15px var(--font);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-button[aria-pressed='true'] .count {
+  background: #fff;
+  color: var(--ink);
+}

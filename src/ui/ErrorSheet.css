@@ -1,0 +1,65 @@
+.error-sheet {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: min(600px, calc(100vw - 28px));
+  padding: 14px 16px;
+  transform: translateX(-50%);
+  border-color: rgba(207, 67, 45, 0.25);
+  pointer-events: auto;
+  animation: rise 0.25s var(--ease);
+}
+
+.error-sheet header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--danger);
+}
+
+.error-sheet header strong {
+  font: 600 13.5px var(--mono);
+}
+
+.error-sheet header span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.error-sheet p {
+  margin: 6px 0 0;
+  font-weight: 540;
+}
+
+.error-sheet pre {
+  margin: 10px 0 0;
+  padding: 8px 0;
+  border-radius: 9px;
+  background: rgba(28, 27, 25, 0.045);
+  font: 12.5px/1.6 var(--mono);
+  overflow-x: auto;
+}
+
+.error-sheet pre div {
+  padding: 0 12px 0 0;
+  white-space: pre;
+}
+
+.error-sheet pre span {
+  display: inline-block;
+  width: 44px;
+  padding-right: 12px;
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+}
+
+.error-sheet pre .marked {
+  background: var(--danger-soft);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.error-sheet pre .marked span {
+  color: var(--danger);
+}

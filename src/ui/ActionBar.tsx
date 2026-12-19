@@ -1,0 +1,42 @@
+import { Camera, CircleHelp, History, MessageSquarePlus } from 'lucide-react'
+import type { Session, SessionState } from '../session/session'
+import { toast } from './toast'
+import './ActionBar.css'
+
+type Props = {
+  session: Session
+  state: SessionState
+  name: string
+  panel: 'history' | 'help' | null
+  toggle: (panel: 'history' | 'help') => void
+}
+
+export function ActionBar({ session, state, name, panel, toggle }: Props) {
+  async function screenshot() {
+    const blob = await session.screenshot()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.png`
+    link.click()
+    URL.revokeObjectURL(link.href)
+    toast('Picture saved to your downloads')
+  }
+
+  return (
+    <nav className="action-bar glass" aria-label="Tools">
+      <button className="icon-button" aria-pressed={state.placing} onClick={state.placing ? session.cancelNote : session.startNote} data-tip="Pin a note  N" data-tip-side="left" aria-label="Pin a note">
+        <MessageSquarePlus size={18} />
+      </button>
+      <button className="icon-button" aria-pressed={panel === 'history'} onClick={() => toggle('history')} data-tip="History  H" data-tip-side="left" aria-label="History">
+        <History size={18} />
+        {state.history.length > 0 && <span className="count">{state.history.length}</span>}
+      </button>
+      <button className="icon-button" onClick={screenshot} disabled={!state.hasModel} data-tip="Save a picture" data-tip-side="left" aria-label="Save a picture">
+        <Camera size={18} />
+      </button>
+      <button className="icon-button" aria-pressed={panel === 'help'} onClick={() => toggle('help')} data-tip="How it works  ?" data-tip-side="left" aria-label="How it works">
+        <CircleHelp size={18} />
+      </button>
+    </nav>
+  )
+}

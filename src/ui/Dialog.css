@@ -1,0 +1,61 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(40, 36, 30, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fade 0.2s ease-out;
+}
+
+.dialog {
+  width: min(420px, 100%);
+  padding: 28px 28px 22px;
+  border-radius: 20px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+  animation: rise 0.3s var(--ease);
+}
+
+.dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: rgba(226, 163, 95, 0.16);
+  color: #b56f25;
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.dialog-body {
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.dialog-body p {
+  margin: 0 0 10px;
+}
+
+.dialog-body strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}

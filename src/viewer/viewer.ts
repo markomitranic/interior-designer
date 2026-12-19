@@ -1,0 +1,274 @@
+import * as THREE from 'three'
+import { findLevels, levelOf, showLevel } from './levels'
+import { createNavigation, overviewCamera, planCamera } from './navigation'
+import { createStage } from './stage'
+import { createWalls, isClippedAway, type WallMode } from './walls'
+
+export type { WallMode }
+
+export type Photo = 'view' | 'overview' | 'top'
+
+export type Described = {
+  name: string
+  centre: number[]
+  size: number[]
+  level?: number
+  wall?: true
+}
+
+const metres = (vector: THREE.Vector3) => vector.toArray().map(value => Math.round(value * 1000) / 1000)
+
+function boundsOf(object: THREE.Object3D) {
+  const box = new THREE.Box3().setFromObject(object)
+  if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
+  return box
+}
+
+function release(root: THREE.Object3D) {
+  root.traverse(node => {
+    const mesh = node as THREE.Mesh
+    mesh.geometry?.dispose()
+
+    for (const material of [mesh.material].flat()) {
+      if (!material) continue
+      for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) (value as THREE.Texture).dispose()
+      material.dispose()
+    }
+  })
+}
+
+function isShown(object: THREE.Object3D) {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
+    if (!current.visible) return false
+  }
+
+  return true
+}
+
+export function createViewer(canvas: HTMLCanvasElement) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  const { scene, fit } = createStage(renderer)
+  const navigation = createNavigation(canvas)
+
+  const outline = new THREE.BoxHelper(new THREE.Object3D(), '#2f6df6')
+  const outlineMaterial = outline.material as THREE.LineBasicMaterial
+  outlineMaterial.depthTest = false
+  outlineMaterial.transparent = true
+  outline.renderOrder = 10
+  outline.visible = false
+  scene.add(outline)
+
+  let model: THREE.Object3D | null = null
+  let walls: ReturnType<typeof createWalls> | null = null
+  let levels: number[] = []
+  let level: number | null = null
+  let wallMode: WallMode = 'cutaway'
+  let highlighted: THREE.Object3D | null = null
+  const frameListeners = new Set<() => void>()
+
+  function render(camera: THREE.Camera) {
+    walls?.update(camera, wallMode, level, levels[0] ?? null)
+    renderer.render(scene, camera)
+  }
+
+  function resize() {
+    const width = canvas.clientWidth || 1
+    const height = canvas.clientHeight || 1
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setSize(width, height, false)
+    navigation.resize(width / height)
+  }
+
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+
+  renderer.setAnimationLoop(now => {
+    navigation.tick(now)
+    if (highlighted) outline.setFromObject(highlighted)
+    render(navigation.camera())
+    frameListeners.forEach(listener => listener())
+  })
+
+  function bounds() {
+    return model ? boundsOf(model) : boundsOf(new THREE.Object3D())
+  }
+
+  function show(next: THREE.Object3D) {
+    const first = !model
+
+    if (model) {
+      scene.remove(model)
+      walls?.dispose()
+      release(model)
+    }
+
+    next.traverse(node => {
+      if (!(node as THREE.Mesh).isMesh) return
+      const shadow = node.userData.shadow !== false
+      node.castShadow = shadow
+      node.receiveShadow = shadow
+    })
+
+    model = next
+    scene.add(next)
+
+    levels = findLevels(next)
+    level = levels.includes(level ?? NaN) ? level : levels.at(-1) ?? null
+    showLevel(next, level)
+
+    walls = createWalls(next)
+    fit(boundsOf(next))
+    if (first) navigation.frame(boundsOf(next), false)
+
+    return { levels, level, hasWalls: walls.count > 0 }
+  }
+
+  function setLevel(next: number | null) {
+    level = next
+    if (model) showLevel(model, level)
+  }
+
+  function pick(clientX: number, clientY: number) {
+    if (!model) return null
+
+    const rect = canvas.getBoundingClientRect()
+    const pointer = new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    const raycaster = new THREE.Raycaster()
+    raycaster.setFromCamera(pointer, navigation.camera())
+
+    const hit = raycaster
+      .intersectObject(model, true)
+      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate))
+
+    if (!hit) return null
+
+    let named: THREE.Object3D | null = null
+    for (let current: THREE.Object3D | null = hit.object; current && current !== model.parent; current = current.parent) {
+      if (current.name) named = current
+      if (current.name && current !== model) break
+    }
+
+    return { object: named && named !== model ? named : null, point: hit.point }
+  }
+
+  function describe(object: THREE.Object3D): Described {
+    const box = boundsOf(object)
+    const found = levelOf(object)
+
+    return {
+      name: object.name,
+      centre: metres(box.getCenter(new THREE.Vector3())),
+      size: metres(box.getSize(new THREE.Vector3())),
+      ...(found !== null && { level: found }),
+      ...(object.userData.wall === true && { wall: true as const }),
+    }
+  }
+
+  function inventory() {
+    const named: Described[] = []
+    model?.traverse(object => {
+      if (object.name && object !== model) named.push(describe(object))
+    })
+    return named
+  }
+
+  function highlight(object: THREE.Object3D | null) {
+    highlighted = object
+    outline.visible = Boolean(object)
+  }
+
+  function focus(object: THREE.Object3D) {
+    if (navigation.isPlan()) return
+    const box = boundsOf(object)
+    const size = box.getSize(new THREE.Vector3()).length()
+    const target = box.getCenter(new THREE.Vector3())
+    const current = navigation.camera().position.clone().sub(target).normalize()
+    navigation.fly({ target, position: target.clone().addScaledVector(current, Math.max(size * 1.6, 1.2)) })
+  }
+
+  function photograph(kind: Photo, width = 1280, type = 'image/png') {
+    const aspect = canvas.width / canvas.height
+    const camera = kind === 'view' ? navigation.camera() : kind === 'top' ? planCamera(bounds(), aspect) : overviewCamera(bounds(), aspect)
+
+    outline.visible = false
+    render(camera)
+
+    const scale = Math.min(1, width / canvas.width)
+    const film = document.createElement('canvas')
+    film.width = Math.round(canvas.width * scale)
+    film.height = Math.round(canvas.height * scale)
+    film.getContext('2d')!.drawImage(canvas, 0, 0, film.width, film.height)
+
+    outline.visible = Boolean(highlighted)
+    render(navigation.camera())
+
+    return new Promise<Blob>((resolve, reject) => film.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
+  }
+
+  function screenshot() {
+    const ratio = renderer.getPixelRatio()
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio * 2, 4))
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+
+    outline.visible = false
+    render(navigation.camera())
+
+    const film = document.createElement('canvas')
+    film.width = canvas.width
+    film.height = canvas.height
+    film.getContext('2d')!.drawImage(canvas, 0, 0)
+
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+    outline.visible = Boolean(highlighted)
+    render(navigation.camera())
+
+    return new Promise<Blob>((resolve, reject) => film.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), 'image/png'))
+  }
+
+  const projected = new THREE.Vector3()
+
+  function toScreen([x, y, z]: number[]) {
+    projected.set(x, y, z).project(navigation.camera())
+    return {
+      x: (projected.x + 1) / 2 * canvas.clientWidth,
+      y: (1 - projected.y) / 2 * canvas.clientHeight,
+      hidden: projected.z > 1 || projected.z < -1,
+    }
+  }
+
+  function dispose() {
+    renderer.setAnimationLoop(null)
+    observer.disconnect()
+    navigation.dispose()
+    walls?.dispose()
+    if (model) release(model)
+    renderer.dispose()
+  }
+
+  return {
+    show,
+    setLevel,
+    setWalls: (mode: WallMode) => { wallMode = mode },
+    setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
+    frame: () => navigation.frame(bounds()),
+    pick,
+    focus,
+    describe,
+    inventory,
+    highlight,
+    photograph,
+    screenshot,
+    toScreen,
+    findByName: (name: string) => model?.getObjectByName(name) ?? null,
+    onCameraChange: navigation.onChange,
+    onFrame(listener: () => void) {
+      frameListeners.add(listener)
+      return () => { frameListeners.delete(listener) }
+    },
+    dispose,
+  }
+}
+
+export type Viewer = ReturnType<typeof createViewer>

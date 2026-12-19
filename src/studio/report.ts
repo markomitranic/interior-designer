@@ -1,0 +1,28 @@
+import { writeFile, type Folder } from '../folder/files'
+import type { Log } from '../runtime/load'
+import type { SceneError } from '../runtime/errors'
+import type { Described, Viewer } from '../viewer/viewer'
+
+type Status =
+  | { ok: true, logs: Log[], levels: number[], objects: Described[] }
+  | { ok: false, error: SceneError, logs: Log[] }
+
+export async function writeStatus(folder: Folder, status: Status) {
+  const report = { renderedAt: new Date().toISOString(), ...status }
+  await writeFile(folder, '.studio/status.json', `${JSON.stringify(report, null, 2)}\n`)
+}
+
+export async function writeView(folder: Folder, viewer: Viewer) {
+  await writeFile(folder, '.studio/view.png', await viewer.photograph('view'))
+}
+
+export async function writePhotos(folder: Folder, viewer: Viewer) {
+  await writeView(folder, viewer)
+  await writeFile(folder, '.studio/overview.png', await viewer.photograph('overview'))
+  await writeFile(folder, '.studio/top.png', await viewer.photograph('top'))
+}
+
+export async function writeSelection(folder: Folder, selection: Described & { point: number[] }) {
+  const report = { pickedAt: new Date().toISOString(), ...selection }
+  await writeFile(folder, '.studio/selection.json', `${JSON.stringify(report, null, 2)}\n`)
+}

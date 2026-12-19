@@ -1,0 +1,69 @@
+export type Folder = FileSystemDirectoryHandle
+
+export type ProjectFile = { path: string, file: File }
+
+async function locate(folder: Folder, path: string, create = false) {
+  const parts = path.split('/').filter(Boolean)
+  const name = parts.pop() ?? ''
+
+  let directory = folder
+  for (const part of parts) directory = await directory.getDirectoryHandle(part, { create })
+
+  return { directory, name }
+}
+
+export async function readFile(folder: Folder, path: string) {
+  const { directory, name } = await locate(folder, path)
+  const handle = await directory.getFileHandle(name)
+  return handle.getFile()
+}
+
+export async function readText(folder: Folder, path: string) {
+  const file = await readFile(folder, path)
+  return file.text()
+}
+
+export async function writeFile(folder: Folder, path: string, content: Blob | string) {
+  const { directory, name } = await locate(folder, path, true)
+  const handle = await directory.getFileHandle(name, { create: true })
+  const writable = await handle.createWritable()
+  await writable.write(content)
+  await writable.close()
+}
+
+export async function removeEntry(folder: Folder, path: string) {
+  const { directory, name } = await locate(folder, path)
+  await directory.removeEntry(name, { recursive: true })
+}
+
+export async function openFolder(folder: Folder, path: string, create = false) {
+  let directory = folder
+  for (const part of path.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part, { create })
+  return directory
+}
+
+const skipped = (name: string) => name.startsWith('.') || name === 'node_modules'
+
+export async function listFiles(folder: Folder, prefix = ''): Promise<ProjectFile[]> {
+  const found: ProjectFile[] = []
+
+  for await (const [name, handle] of folder.entries()) {
+    if (skipped(name)) continue
+
+    if (handle.kind === 'directory') {
+      found.push(...await listFiles(handle as Folder, `${prefix}${name}/`))
+    } else {
+      found.push({ path: `${prefix}${name}`, file: await (handle as FileSystemFileHandle).getFile() })
+    }
+  }
+
+  return found.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+export async function hasPermission(folder: Folder, ask = false) {
+  const mode = { mode: 'readwrite' } as const
+  const state = await folder.queryPermission?.(mode) ?? 'granted'
+  if (state === 'granted' || !ask) return state === 'granted'
+
+  return await folder.requestPermission?.(mode) === 'granted'
+}
