@@ -25,9 +25,9 @@ my-living-room/
 
 ```sh
 bun install
-bun run dev          # http://localhost:5173
+bun run dev          # http://localhost:5317
 bun run typecheck
-bun run test         # Playwright, against the dev server
+bun run test         # Playwright, reusing the dev server if it runs
 ```
 
 The tests can't click the browser's folder picker, so they hand the app a folder from the browser's private storage instead. Everything after the picker runs the same code as with a folder on disk, and the tests play the agent by writing files into that folder.

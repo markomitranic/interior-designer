@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { findLevels, levelOf, showLevel } from './levels'
+import { findLevels, levelNames, levelOf, showLevel } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage } from './stage'
 import { createWalls, isClippedAway, type WallMode } from './walls'
@@ -20,6 +20,16 @@ const metres = (vector: THREE.Vector3) => vector.toArray().map(value => Math.rou
 
 function boundsOf(object: THREE.Object3D) {
   const box = new THREE.Box3().setFromObject(object)
+  if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
+  return box
+}
+
+function visibleBounds(root: THREE.Object3D) {
+  const box = new THREE.Box3()
+  root.traverseVisible(node => {
+    if ((node as THREE.Mesh).isMesh) box.expandByObject(node)
+  })
+
   if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
   return box
 }
@@ -120,7 +130,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   })
 
   function bounds() {
-    return model ? boundsOf(model) : boundsOf(new THREE.Object3D())
+    return model ? visibleBounds(model) : boundsOf(new THREE.Object3D())
   }
 
   function show(next: THREE.Object3D) {
@@ -148,9 +158,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     walls = createWalls(next)
     fit(boundsOf(next))
-    if (first) navigation.frame(boundsOf(next), false)
+    if (first) navigation.frame(visibleBounds(next), false)
 
-    return { levels, level, hasWalls: walls.count > 0 }
+    return { levels, levelNames: levelNames(next), level, hasWalls: walls.count > 0 }
   }
 
   function setLevel(next: number | null) {

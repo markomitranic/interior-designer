@@ -27,14 +27,14 @@ Give every object the person might talk about a `name` that says what it is and 
 
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
 
-- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on. Set it on a group and its children follow. With more than one level the person gets a floor switcher, and choosing a floor hides the ones above it. Put a roof on the level above the top floor.
+- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on. Set it on a group and its children follow. With more than one level the person gets a floor switcher, and choosing a floor hides the ones above it. Put a roof on the level above the top floor. Name a level for the switcher with `userData.levelName`, such as `'Roof'`, on the object that sets its `level`.
 - `userData.wall = true` on walls, and on anything that should hide with them: windows, doors, frames, skirting, pictures on the wall. The person can then cut the walls down like in The Sims: all of them, or only the ones facing the camera. Build each wall from its floor upwards as a closed mesh.
 
 ## The loop
 
 After each edit, wait until `.studio/status.json` is newer than your edit, then read it. It is written last, after the pictures.
 
-- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, and the centre and size of every named object in metres.
+- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, and the centre and size of every named object in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95.
 - `.studio/view.png`: what the person sees right now. It also updates when they move the camera.
 - `.studio/overview.png`: the whole model from above at an angle, the same every time.
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.

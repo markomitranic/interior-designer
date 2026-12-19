@@ -4,7 +4,7 @@ import type { WallMode } from '../viewer/viewer'
 import './ViewBar.css'
 
 const levelNames = ['Ground', '1st', '2nd', '3rd']
-const levelName = (level: number) => level < 0 ? `Basement ${-level}` : levelNames[level] ?? `${level}th`
+const defaultName = (level: number) => level < 0 ? `Basement ${-level}` : levelNames[level] ?? `${level}th`
 
 const wallModes: { mode: WallMode, label: string, tip: string }[] = [
   { mode: 'up', label: 'Up', tip: 'Walls up' },
@@ -17,9 +17,9 @@ export function ViewBar({ session, state }: { session: Session, state: SessionSt
     <nav className="view-bar glass" aria-label="View">
       {state.levels.length > 1 && (
         <div className="segmented" role="group" aria-label="Floor">
-          {[...state.levels].reverse().map(level => (
+          {state.levels.map(level => (
             <button key={level} aria-pressed={state.level === level} onClick={() => session.setLevel(level)}>
-              {levelName(level)}
+              {state.levelNames[level] ?? defaultName(level)}
             </button>
           ))}
         </div>

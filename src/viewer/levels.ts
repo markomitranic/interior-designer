@@ -28,3 +28,15 @@ export function showLevel(model: Object3D, active: number | null) {
     if (level !== null) object.visible = active === null || level <= active
   })
 }
+
+export function levelNames(model: Object3D) {
+  const names: Record<number, string> = {}
+
+  model.traverse(object => {
+    const level = own(object)
+    const name = object.userData.levelName
+    if (level !== null && typeof name === 'string' && !(level in names)) names[level] = name
+  })
+
+  return names
+}

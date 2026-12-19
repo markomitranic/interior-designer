@@ -104,6 +104,16 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('floors use the names the model gives them', async ({ page }) => {
+  const project = await openProject(page, 'Named levels', {
+    'scene.js': house.replace("block('Upper block', 1, 1.2))", "block('Upper block', 1, 1.2))\nhouse.children[1].userData.levelName = 'Attic'"),
+  })
+  await project.rendered()
+
+  await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button', { name: 'Attic' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
+})
+
 test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
   const project = await openProject(page, 'Plan', { 'scene.js': house })
   await project.rendered()

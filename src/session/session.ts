@@ -22,6 +22,7 @@ export type SessionState = {
   hasModel: boolean
   error: ShownError | null
   levels: number[]
+  levelNames: Record<number, string>
   level: number | null
   hasWalls: boolean
   walls: WallMode
@@ -46,6 +47,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     hasModel: false,
     error: null,
     levels: [],
+    levelNames: {},
     level: null,
     hasWalls: false,
     walls: 'cutaway',
@@ -117,6 +119,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       hasModel: true,
       preview: snapshot,
       levels: shown.levels,
+      levelNames: shown.levelNames,
       level: shown.level,
       hasWalls: shown.hasWalls,
     }))

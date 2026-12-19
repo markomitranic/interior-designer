@@ -50,5 +50,6 @@ function threeForProjects(): Plugin {
 export default defineConfig({
   plugins: [react(), threeForProjects()],
   worker: { format: 'es' },
+  server: { port: 5317 },
   build: { chunkSizeWarningLimit: 1200 },
 })
