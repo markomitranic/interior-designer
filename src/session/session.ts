@@ -1,6 +1,6 @@
 import type { Object3D } from 'three'
 import { watch } from '../bridge/watch'
-import { readText, type Folder } from '../folder/files'
+import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene } from '../runtime/load'
 import { listSnapshots, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
@@ -202,7 +202,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     }),
 
     screenshot: () => viewer.screenshot(),
-    readSource: (path: string) => readText(folder, path),
 
     dispose() {
       disposed = true

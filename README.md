@@ -1,0 +1,37 @@
+# Interior Designer
+
+A free 3D studio for your home where your AI does the modelling.
+
+Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You walk through the model, click things and pin notes, and the page writes what you see back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
+
+## How a project works
+
+```
+my-living-room/
+  AGENTS.md      the guide for agents, written when the project starts
+  CLAUDE.md      points Claude Code at AGENTS.md
+  scene.js       export default a THREE.Object3D
+  notes.json     notes the person pinned in the model
+  .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/
+```
+
+- The page reads the folder with the File System Access API, so it needs a Chromium browser. In Brave, turn on `brave://flags/#file-system-access-api`.
+- A service worker serves the folder to the page, so `scene.js` can import other files and load textures by relative path. An import map gives projects the page's own copy of three.js and its add-ons.
+- A worker polls the folder, and every change reloads the model. After each render the page writes the pictures and `status.json`, which carries errors with their file and line.
+
+[`src/templates/guide/AGENTS.md`](src/templates/guide/AGENTS.md) is the contract with the agent.
+
+## Development
+
+```sh
+bun install
+bun run dev          # http://localhost:5173
+bun run typecheck
+bun run test         # Playwright, against the dev server
+```
+
+The tests can't click the browser's folder picker, so they hand the app a folder from the browser's private storage instead. Everything after the picker runs the same code as with a folder on disk, and the tests play the agent by writing files into that folder.
+
+## Deploying
+
+It is a static site. On Vercel, import the repository and keep the defaults. `vercel.json` only stops the service worker from being cached.

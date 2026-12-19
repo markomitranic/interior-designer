@@ -23,7 +23,7 @@ export function sofa(x, z) {
 export function armchair(x, z, turn) {
   const legs = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([lx, lz]) => rod(0.18, 0.018, [lx, 0, lz], look.oak))
 
-  return named('Armchair 78×80', [
+  return named('Armchair 80×80', [
     ...legs,
     soft([0.78, 0.2, 0.8], [0, 0.18, 0], look.cognac, 0.06),
     soft([0.78, 0.55, 0.16], [0, 0.32, -0.32], look.cognac, 0.07),

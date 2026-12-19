@@ -52,7 +52,7 @@ export function App() {
 
   return (
     <>
-      {opened ? <Workspace key={opened.folder.name + opened.fresh} project={opened} onLeave={leave} /> : <Welcome onOpen={setOpened} />}
+      {opened ? <Workspace project={opened} onLeave={leave} /> : <Welcome onOpen={setOpened} />}
       <Toasts />
     </>
   )

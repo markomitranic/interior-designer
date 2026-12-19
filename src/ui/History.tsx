@@ -35,7 +35,7 @@ export function HistoryPanel({ session, state, onClose }: PanelProps) {
                   aria-current={viewing}
                 >
                   {snapshot.thumb ? <img src={snapshot.thumb} alt="" /> : <span className="version-blank" />}
-                  <span className="version-time">{index === 0 ? 'Now' : timeOf(snapshot.createdAt)}</span>
+                  <span className="version-time">{index === 0 ? 'Latest' : timeOf(snapshot.createdAt)}</span>
                   <span className="version-ago">{ago(snapshot.createdAt)}</span>
                 </button>
               </li>

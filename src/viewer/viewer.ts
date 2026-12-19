@@ -24,6 +24,25 @@ function boundsOf(object: THREE.Object3D) {
   return box
 }
 
+function ownBox(object: THREE.Object3D) {
+  object.updateWorldMatrix(true, true)
+  const inverse = object.matrixWorld.clone().invert()
+  const relative = new THREE.Matrix4()
+  const part = new THREE.Box3()
+  const box = new THREE.Box3()
+
+  object.traverse(node => {
+    const mesh = node as THREE.Mesh
+    if (!mesh.isMesh || !mesh.geometry) return
+
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+    relative.multiplyMatrices(inverse, mesh.matrixWorld)
+    box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(relative))
+  })
+
+  return box
+}
+
 function release(root: THREE.Object3D) {
   root.traverse(node => {
     const mesh = node as THREE.Mesh
@@ -50,13 +69,23 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const { scene, fit } = createStage(renderer)
   const navigation = createNavigation(canvas)
 
-  const outline = new THREE.BoxHelper(new THREE.Object3D(), '#2f6df6')
-  const outlineMaterial = outline.material as THREE.LineBasicMaterial
-  outlineMaterial.depthTest = false
-  outlineMaterial.transparent = true
+  const outline = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+    new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, transparent: true }),
+  )
+  outline.matrixAutoUpdate = false
   outline.renderOrder = 10
   outline.visible = false
   scene.add(outline)
+
+  function wrap(object: THREE.Object3D) {
+    const box = ownBox(object)
+    if (box.isEmpty()) return
+
+    const size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(0.01, 0.01, 0.01))
+    const centre = box.getCenter(new THREE.Vector3())
+    outline.matrix.copy(object.matrixWorld).multiply(new THREE.Matrix4().compose(centre, new THREE.Quaternion(), size))
+  }
 
   let model: THREE.Object3D | null = null
   let walls: ReturnType<typeof createWalls> | null = null
@@ -85,7 +114,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   renderer.setAnimationLoop(now => {
     navigation.tick(now)
-    if (highlighted) outline.setFromObject(highlighted)
+    if (highlighted) wrap(highlighted)
     render(navigation.camera())
     frameListeners.forEach(listener => listener())
   })
@@ -153,12 +182,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function describe(object: THREE.Object3D): Described {
     const box = boundsOf(object)
+    const own = ownBox(object)
+    const scale = object.getWorldScale(new THREE.Vector3())
+    const size = own.isEmpty() ? box.getSize(new THREE.Vector3()) : own.getSize(new THREE.Vector3()).multiply(scale)
     const found = levelOf(object)
 
     return {
       name: object.name,
       centre: metres(box.getCenter(new THREE.Vector3())),
-      size: metres(box.getSize(new THREE.Vector3())),
+      size: metres(size.set(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z))),
       ...(found !== null && { level: found }),
       ...(object.userData.wall === true && { wall: true as const }),
     }

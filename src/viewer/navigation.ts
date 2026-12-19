@@ -33,7 +33,7 @@ export function fitPlan(camera: THREE.OrthographicCamera, box: THREE.Box3, aspec
   const centre = box.getCenter(new THREE.Vector3())
 
   Object.assign(camera, { left: -aspect, right: aspect, top: 1, bottom: -1, near: 0.05, far: size.y + 20 })
-  camera.zoom = 1 / (Math.max(size.z / 2, size.x / 2 / aspect, 0.5) * 1.12)
+  camera.zoom = 1 / (Math.max(size.z / 2, size.x / 2 / aspect, 0.5) * 1.22)
   camera.position.set(centre.x, box.max.y + 5, centre.z + 0.0001)
   camera.up.copy(UP)
   camera.lookAt(centre)

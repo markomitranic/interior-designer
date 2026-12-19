@@ -217,6 +217,10 @@ kbd {
   transition-delay: 0.35s;
 }
 
+[aria-pressed='true'][data-tip]::after {
+  display: none;
+}
+
 [data-tip-side='left']::after {
   left: auto;
   right: 0;
