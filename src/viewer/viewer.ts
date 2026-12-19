@@ -144,12 +144,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (!hit) return null
 
     let named: THREE.Object3D | null = null
-    for (let current: THREE.Object3D | null = hit.object; current && current !== model.parent; current = current.parent) {
+    for (let current: THREE.Object3D | null = hit.object; current && !named; current = current === model ? null : current.parent) {
       if (current.name) named = current
-      if (current.name && current !== model) break
     }
 
-    return { object: named && named !== model ? named : null, point: hit.point }
+    return { object: named, point: hit.point }
   }
 
   function describe(object: THREE.Object3D): Described {
@@ -168,7 +167,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   function inventory() {
     const named: Described[] = []
     model?.traverse(object => {
-      if (object.name && object !== model) named.push(describe(object))
+      if (object.name) named.push(describe(object))
     })
     return named
   }

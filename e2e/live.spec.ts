@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import { openProject, scene } from './folder'
+
+const boxAt = (x: number) => scene(`
+const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), new THREE.MeshStandardMaterial())
+box.name = 'Box 200×100'
+box.position.set(${x}, 0.5, 0)
+export default box
+`)
+
+test('the model reloads when the agent edits scene.js', async ({ page }) => {
+  const project = await openProject(page, 'Live', { 'scene.js': boxAt(0) })
+  expect((await project.rendered()).objects?.[0].centre).toEqual([0, 0.5, 0])
+
+  const moved = await project.edit('scene.js', boxAt(3))
+  expect(moved.objects?.[0].centre).toEqual([3, 0.5, 0])
+})
+
+test('editing a module that scene.js imports reloads the model too', async ({ page }) => {
+  const project = await openProject(page, 'Split', {
+    'scene.js': `import { width } from './parts/sizes.js'\n${scene(`
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(width, 0.04, 0.3), new THREE.MeshStandardMaterial())
+shelf.name = 'Shelf'
+export default shelf
+`)}`,
+    'parts/sizes.js': 'export const width = 1.2\n',
+  })
+  expect((await project.rendered()).objects?.[0].size[0]).toBe(1.2)
+
+  const wider = await project.edit('parts/sizes.js', 'export const width = 1.8\n')
+  expect(wider.objects?.[0].size[0]).toBe(1.8)
+})
+
+test('a model can use three.js add-ons, textures from its folder and an async default export', async ({ page }) => {
+  const project = await openProject(page, 'Textured')
+  await project.rendered()
+
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(4, 4)
+    canvas.getContext('2d')!.fillRect(0, 0, 4, 4)
+    const blob = await canvas.convertToBlob({ type: 'image/png' })
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+
+  await page.evaluate(async bytes => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Textured')
+    const assets = await root.getDirectoryHandle('assets', { create: true })
+    const writable = await (await assets.getFileHandle('oak.png', { create: true })).createWritable()
+    await writable.write(new Uint8Array(bytes))
+    await writable.close()
+  }, png)
+
+  const status = await project.edit('scene.js', scene(`
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+export default async function build() {
+  const oak = await new THREE.TextureLoader().loadAsync(new URL('./assets/oak.png', import.meta.url).href)
+  const table = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.04, 0.9, 2, 0.01), new THREE.MeshStandardMaterial({ map: oak }))
+  table.name = 'Table top'
+  console.log('texture', oak.image.width)
+  return table
+}
+`))
+
+  expect(status.ok).toBe(true)
+  expect(status.objects?.[0].name).toBe('Table top')
+  expect(status.logs).toContainEqual({ level: 'log', text: 'texture 4' })
+})
+
+test('every render leaves pictures for the agent', async ({ page }) => {
+  const project = await openProject(page, 'Pictures', { 'scene.js': boxAt(0) })
+  await project.rendered()
+
+  expect(await project.list('.studio')).toEqual(expect.arrayContaining(['overview.png', 'status.json', 'top.png', 'view.png']))
+})

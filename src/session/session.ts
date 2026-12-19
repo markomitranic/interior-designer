@@ -36,6 +36,8 @@ export type SessionState = {
 
 const REST_MS = 700
 
+const affectsModel = (path: string) => path !== 'notes.json' && !path.endsWith('.md')
+
 export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
     phase: 'loading',
@@ -71,7 +73,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   const stopWatching = watch(folder, ({ changed }) => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
-    if (changed.some(path => path !== 'notes.json')) enqueue(() => render(null))
+    if (changed.some(affectsModel)) enqueue(() => render(null))
   })
 
   const stopListening = viewer.onCameraChange(() => {

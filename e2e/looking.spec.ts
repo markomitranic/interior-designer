@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openProject, scene } from './folder'
+
+const clickCentre = async (page: Page) => {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.click(width / 2, height / 2)
+}
+
+const room = scene(`
+const plaster = new THREE.MeshStandardMaterial()
+const wall = (name, [width, depth], [x, z]) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 3, depth), plaster)
+  mesh.name = name
+  mesh.position.set(x, 1.5, z)
+  mesh.userData.wall = true
+  return mesh
+}
+
+const column = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), plaster)
+column.name = 'Column'
+column.position.y = 1.5
+
+const room = new THREE.Group()
+room.add(
+  column,
+  wall('Wall N', [4.2, 0.1], [0, -2.05]),
+  wall('Wall S', [4.2, 0.1], [0, 2.05]),
+  wall('Wall W', [0.1, 4], [-2.05, 0]),
+  wall('Wall E', [0.1, 4], [2.05, 0]),
+)
+export default room
+`)
+
+const house = scene(`
+const block = (name, level, bottom) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 4), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.position.y = bottom + 0.6
+  mesh.userData.level = level
+  return mesh
+}
+
+const house = new THREE.Group()
+house.add(block('Ground block', 0, 0), block('Upper block', 1, 1.2))
+export default house
+`)
+
+test('clicking an object shows its size and tells the agent what was clicked', async ({ page }) => {
+  const project = await openProject(page, 'Clicking', {
+    'scene.js': scene(`
+const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.95), new THREE.MeshStandardMaterial())
+sofa.name = 'Sofa 220×95'
+sofa.position.y = 0.4
+export default sofa
+`),
+  })
+  await project.rendered()
+
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Sofa 220×95')
+  await expect(page.getByTestId('selection')).toContainText('220cm')
+
+  await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') ?? '{}').name).toBe('Sofa 220×95')
+  const selection = JSON.parse((await project.read('.studio/selection.json'))!)
+  expect(selection.size).toEqual([2.2, 0.8, 0.95])
+  expect(selection.point).toHaveLength(3)
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('selection')).toBeHidden()
+})
+
+test('walls can be put up, cut away on the camera side, or taken down', async ({ page }) => {
+  const project = await openProject(page, 'Walls', { 'scene.js': room })
+  await project.rendered()
+
+  await page.getByRole('button', { name: 'Up', exact: true }).click()
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText(/Wall [SE]/)
+
+  await page.getByRole('button', { name: 'Cutaway' }).click()
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Column')
+
+  await page.getByRole('button', { name: 'Up', exact: true }).click()
+  await page.keyboard.press('c')
+  await page.keyboard.press('c')
+  await expect(page.getByRole('button', { name: 'Down' })).toHaveAttribute('aria-pressed', 'true')
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Column')
+})
+
+test('a model with levels gets a floor switcher that hides the floors above', async ({ page }) => {
+  const project = await openProject(page, 'Levels', { 'scene.js': house })
+  await project.rendered()
+
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Upper block')
+
+  await page.getByRole('button', { name: 'Ground' }).click()
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Ground block')
+
+  await page.keyboard.press('PageUp')
+  await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
+  const project = await openProject(page, 'Plan', { 'scene.js': house })
+  await project.rendered()
+
+  await page.keyboard.press('p')
+  await expect(page.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Upper block')
+})

@@ -1,0 +1,110 @@
+import { expect, type Page } from '@playwright/test'
+
+export type Files = Record<string, string>
+
+export type Status = {
+  ok: boolean
+  renderedAt: string
+  error?: { message: string, file: string | null, line: number | null, column: number | null }
+  logs: { level: string, text: string }[]
+  objects?: { name: string, centre: number[], size: number[] }[]
+}
+
+export function folder(page: Page, name: string) {
+  async function write(path: string, text: string) {
+    await page.evaluate(async ({ name, path, text }) => {
+      let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true })
+      const parts = path.split('/')
+      const file = parts.pop()!
+      for (const part of parts) directory = await directory.getDirectoryHandle(part, { create: true })
+      const writable = await (await directory.getFileHandle(file, { create: true })).createWritable()
+      await writable.write(text)
+      await writable.close()
+    }, { name, path, text })
+  }
+
+  async function read(path: string) {
+    return page.evaluate(async ({ name, path }) => {
+      try {
+        let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+        const parts = path.split('/')
+        const file = parts.pop()!
+        for (const part of parts) directory = await directory.getDirectoryHandle(part)
+        return await (await (await directory.getFileHandle(file)).getFile()).text()
+      } catch {
+        return null
+      }
+    }, { name, path })
+  }
+
+  async function list(path = '') {
+    return page.evaluate(async ({ name, path }) => {
+      try {
+        let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+        for (const part of path.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part)
+        const names: string[] = []
+        for await (const entry of directory.keys()) names.push(entry)
+        return names.sort()
+      } catch {
+        return []
+      }
+    }, { name, path })
+  }
+
+  async function status() {
+    const text = await read('.studio/status.json')
+    return text ? JSON.parse(text) as Status : null
+  }
+
+  return {
+    name,
+    write,
+    read,
+    list,
+    status,
+
+    async fill(files: Files) {
+      for (const [path, text] of Object.entries(files)) await write(path, text)
+    },
+
+    async offerToPicker() {
+      await page.evaluate(async name => {
+        const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true })
+        window.showDirectoryPicker = async () => directory
+      }, name)
+    },
+
+    async edit(path: string, text: string) {
+      const editedAt = new Date().toISOString()
+      await write(path, text)
+      return rendered(editedAt)
+    },
+
+    rendered: () => rendered(''),
+  }
+
+  async function rendered(after: string) {
+    let found: Status | null = null
+
+    await expect.poll(async () => {
+      found = await status()
+      return Boolean(found && found.renderedAt > after)
+    }, { message: 'waiting for the viewer to render', timeout: 30_000 }).toBe(true)
+
+    return found! as Status
+  }
+}
+
+export async function openProject(page: Page, name: string, files: Files = {}) {
+  await page.goto('/')
+  const project = folder(page, name)
+  await project.fill(files)
+  await project.offerToPicker()
+  await page.getByRole('button', { name: 'Open project' }).click()
+
+  if (files['scene.js']) await page.getByRole('dialog').getByRole('button', { name: 'Open project' }).click()
+  await expect(page.getByTestId('status')).toBeVisible()
+  return project
+}
+
+export const scene = (body: string) => `import * as THREE from 'three'\n\n${body.trim()}\n`
