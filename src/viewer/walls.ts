@@ -21,7 +21,6 @@ const OUTER_MARGIN = 0.4
 const cap = '#include <dithering_fragment>\n\tif (!gl_FrontFacing) gl_FragColor = vec4(0.43, 0.41, 0.38, 1.0);'
 
 const isWallRoot = (object: THREE.Object3D) => object.userData.wall === true && !object.parent?.userData.wall
-const levelKey = (level: number | null) => String(level)
 
 function cutMaterial(material: THREE.Material, plane: THREE.Plane) {
   const clone = material.clone()
@@ -63,13 +62,13 @@ export function createWalls(model: THREE.Object3D) {
     }
   })
 
-  const floors = new Map<string, Floor>()
-  for (const key of new Set(walls.map(wall => levelKey(wall.level)))) {
+  const floors = new Map<number | null, Floor>()
+  for (const level of new Set(walls.map(wall => wall.level))) {
     const around = new THREE.Box3()
-    for (const wall of walls) if (levelKey(wall.level) === key) around.union(wall.box)
-    for (const wall of walls) if (levelKey(wall.level) === key) wall.outer = isOuter(wall.box, around)
+    for (const wall of walls) if (wall.level === level) around.union(wall.box)
+    for (const wall of walls) if (wall.level === level) wall.outer = isOuter(wall.box, around)
 
-    floors.set(key, { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), bottom: around.min.y, centre: around.getCenter(new THREE.Vector3()) })
+    floors.set(level, { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), bottom: around.min.y, centre: around.getCenter(new THREE.Vector3()) })
   }
 
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
@@ -77,9 +76,9 @@ export function createWalls(model: THREE.Object3D) {
 
   for (const wall of walls) for (const mesh of wall.meshes) originals.set(mesh, mesh.material)
 
-  function clipped(material: THREE.Material, floor: Floor, key: string) {
-    const id = `${material.uuid}:${key}`
-    if (!clones.has(id)) clones.set(id, cutMaterial(material, floor.plane))
+  function clipped(material: THREE.Material, wall: Wall) {
+    const id = `${material.uuid}:${wall.level}`
+    if (!clones.has(id)) clones.set(id, cutMaterial(material, floors.get(wall.level)!.plane))
     return clones.get(id)!
   }
 
@@ -87,12 +86,9 @@ export function createWalls(model: THREE.Object3D) {
     if (wall.cut === cut) return
     wall.cut = cut
 
-    const key = levelKey(wall.level)
-    const floor = floors.get(key)!
-
     for (const mesh of wall.meshes) {
       const original = originals.get(mesh)!
-      mesh.material = !cut ? original : Array.isArray(original) ? original.map(material => clipped(material, floor, key)) : clipped(original, floor, key)
+      mesh.material = !cut ? original : Array.isArray(original) ? original.map(material => clipped(material, wall)) : clipped(original, wall)
     }
   }
 
@@ -112,7 +108,7 @@ export function createWalls(model: THREE.Object3D) {
 
     for (const wall of walls) {
       const onLevel = level === null || (wall.level ?? lowest) === level
-      const floor = floors.get(levelKey(wall.level))!
+      const floor = floors.get(wall.level)!
 
       if (!onLevel) setCut(wall, false)
       else if (plan || mode === 'down') setCut(wall, true)
