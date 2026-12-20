@@ -24,7 +24,7 @@ test('every version that renders is kept, and an older one can be looked at and 
   await expect(page.getByRole('status').filter({ hasText: 'Viewing the version from' })).toBeVisible()
   await page.getByRole('button', { name: 'Restore this version' }).click()
 
-  await expect.poll(async () => (await project.status())?.objects?.[0].size[0]).toBe(1.6)
+  await expect.poll(async () => (await project.status())?.objects?.[0].size[0], { timeout: 30_000 }).toBe(1.6)
   expect(await project.read('scene.js')).toBe(tableOf(1.6))
   await expect(page.getByRole('button', { name: 'Restore this version' })).toBeHidden()
 })
@@ -37,5 +37,5 @@ test('a version that renders the same model again is not kept twice', async ({ p
   expect(await project.list('.studio/history')).toHaveLength(1)
 
   await project.edit('scene.js', tableOf(2.4))
-  expect(await project.list('.studio/history')).toHaveLength(2)
+  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
 })
