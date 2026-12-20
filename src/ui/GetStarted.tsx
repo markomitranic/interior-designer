@@ -9,7 +9,7 @@ const PROMPT = 'Read AGENTS.md in this folder. Then build a 3D model of my livin
 const camera = [
   ['Drag', 'Orbit'],
   ['Right-drag', 'Pan'],
-  ['Scroll', 'Zoom'],
+  ['Scroll', 'Zoom, all the way in for eye level'],
   ['W A S D', 'Walk'],
   ['Q E', 'Turn'],
   ['Double-click', 'Fly to an object'],

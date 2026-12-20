@@ -78,6 +78,12 @@ function Overlays({ session, project, onLeave, canvas }: OverlayProps) {
       {state.selection && !state.draft && <SelectionCard session={session} selection={state.selection} />}
       {state.error && <ErrorSheet error={state.error} hasModel={state.hasModel} />}
       {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
+      {state.walking && !state.placing && (
+        <div className="walking-hint glass">
+          <span>Eye level</span>
+          <span className="walking-keys">Drag to look around <kbd>W A S D</kbd> to walk. Scroll out to step back.</span>
+        </div>
+      )}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
       <GetStarted project={project} open={panel === 'help'} onClose={() => setPanel(null)} />
       {state.phase === 'loading' && !state.hasModel && <div className="loading">Loading the model…</div>}

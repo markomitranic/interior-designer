@@ -16,6 +16,8 @@ export type Described = {
   wall?: true
 }
 
+const DOWN = new THREE.Vector3(0, -1, 0)
+
 const metres = (vector: THREE.Vector3) => vector.toArray().map(value => Math.round(value * 1000) / 1000)
 
 function boundsOf(object: THREE.Object3D) {
@@ -77,7 +79,7 @@ function isShown(object: THREE.Object3D) {
 export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   const { scene, fit } = createStage(renderer)
-  const navigation = createNavigation(canvas, (clientX, clientY) => pick(clientX, clientY)?.point ?? null)
+  const navigation = createNavigation(canvas, heightsBelow)
 
   const outline = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
@@ -106,7 +108,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const frameListeners = new Set<() => void>()
 
   function render(camera: THREE.Camera) {
-    walls?.update(camera, wallMode, level, levels[0] ?? null)
+    const standing = camera === navigation.camera() && navigation.isWalking()
+    walls?.update(camera, standing ? 'up' : wallMode, level, levels[0] ?? null)
     renderer.render(scene, camera)
   }
 
@@ -188,6 +191,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
 
     return { object: named, point: hit.point }
+  }
+
+  function heightsBelow(point: THREE.Vector3) {
+    if (!model) return []
+
+    return new THREE.Raycaster(point, DOWN)
+      .intersectObject(model, true)
+      .filter(hit => isShown(hit.object) && !isClippedAway(hit))
+      .map(hit => hit.point.y)
   }
 
   function describe(object: THREE.Object3D): Described {
@@ -304,6 +316,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     toScreen,
     findByName: (name: string) => model?.getObjectByName(name) ?? null,
     onCameraChange: navigation.onChange,
+    onWalkChange: navigation.onWalkChange,
     onFrame(listener: () => void) {
       frameListeners.add(listener)
       return () => { frameListeners.delete(listener) }
