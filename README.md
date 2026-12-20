@@ -11,6 +11,7 @@ my-living-room/
   AGENTS.md      the guide for agents, rewritten every time the project opens
   CLAUDE.md      points Claude Code at AGENTS.md
   scene.js       export default a THREE.Object3D
+  room.js …      the sample room's other files; a new project starts as a copy of the demo
   notes.json     notes the person pinned in the model
   .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/
 ```
@@ -30,8 +31,10 @@ bun run typecheck
 bun run test         # Playwright, reusing the dev server if it runs
 ```
 
+To test the production build, run `bun run build && bunx vite preview --port 5318`, then `PORT=5318 bun run test`.
+
 The tests can't click the browser's folder picker, so they hand the app a folder from the browser's private storage instead. Everything after the picker runs the same code as with a folder on disk, and the tests play the agent by writing files into that folder.
 
 ## Deploying
 
-It is a static site. On Vercel, import the repository and keep the defaults. `vercel.json` only stops the service worker from being cached.
+It is a static site. On Vercel, import the repository and keep the defaults: `vercel.json` sets the build. It also keeps the service worker uncached, caches the hashed bundles for a year, and forbids embedding the app in other sites, since it can edit folders on the person's disk.

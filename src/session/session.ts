@@ -4,7 +4,6 @@ import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
-import { acceptOption } from '../studio/accept'
 import { readChoices, writeChoices } from '../studio/choices'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
@@ -240,7 +239,10 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       viewer.setChoices(option ? { ...saved, [decision]: option } : saved)
     },
     choose,
-    accept: (decision: string) => acceptOption(folder, decision, store.get().choices[decision]),
+    accept: async (decision: string) => {
+      const { acceptOption } = await import('../studio/accept')
+      return acceptOption(folder, decision, store.get().choices[decision])
+    },
     setPlan(plan: boolean) {
       viewer.setPlan(plan)
       store.set({ plan })

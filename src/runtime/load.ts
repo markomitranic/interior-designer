@@ -1,4 +1,4 @@
-import type { Object3D } from 'three'
+import * as THREE from 'three'
 import { mount } from '../bridge/serve'
 import type { Folder } from '../folder/files'
 import { describeError, type SceneError } from './errors'
@@ -6,10 +6,12 @@ import { describeError, type SceneError } from './errors'
 export type Log = { level: 'log' | 'info' | 'warn' | 'error', text: string }
 
 export type Loaded =
-  | { ok: true, model: Object3D, logs: Log[] }
+  | { ok: true, model: THREE.Object3D, logs: Log[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
 const PATIENCE_MS = 20_000
+
+globalThis.__three = THREE
 
 let version = 0
 

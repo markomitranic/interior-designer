@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { startServing } from './bridge/serve'
 import { hasPermission } from './folder/files'
 import { resumeProject, type Opened } from './folder/projects'
 import { lastRecent, leaveLast } from './folder/recents'
 import { Toasts } from './ui/toast'
 import { Welcome } from './ui/Welcome'
-import { Workspace } from './ui/Workspace'
+
+const workspace = import('./ui/Workspace')
+
+const Workspace = lazy(() => workspace.then(module => ({ default: module.Workspace })))
 
 type Boot = { state: 'starting' } | { state: 'ready', resumed: Opened | null } | { state: 'failed', message: string }
 
@@ -52,7 +55,7 @@ export function App() {
 
   return (
     <>
-      {opened ? <Workspace project={opened} onLeave={leave} /> : <Welcome onOpen={setOpened} />}
+      {opened ? <Suspense><Workspace project={opened} onLeave={leave} /></Suspense> : <Welcome onOpen={setOpened} />}
       <Toasts />
     </>
   )
