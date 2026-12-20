@@ -45,6 +45,7 @@ export function GetStarted({ project, welcome, onClose }: Props) {
         <li>Open the folder <strong>{project.name}</strong> in your AI tool, like Claude Code, Codex or Cursor.</li>
         <li>Tell it what to build. It finds the instructions in <code>AGENTS.md</code>.</li>
         <li>Watch the model change here as it works. Click things and pin notes to show it what you mean.</li>
+        <li>Can’t decide? Ask for two or three options, and flip between them on the left.</li>
       </ol>
 
       <div className="prompt">

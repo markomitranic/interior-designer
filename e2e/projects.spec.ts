@@ -114,4 +114,5 @@ test('the demo room renders without errors', async ({ page }) => {
   expect(status.ok).toBe(true)
   expect(status.logs).toEqual([])
   expect(status.objects?.map(object => object.name)).toContain('Sofa 220×95')
+  await expect(page.getByRole('navigation', { name: 'Open decisions' }).getByRole('button')).toHaveText([/^Ru/, /^RC/, /^DL/])
 })
