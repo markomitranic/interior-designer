@@ -26,7 +26,7 @@
   background: var(--accent);
   color: #fff;
   font: 700 12px/1 var(--font);
-  box-shadow: 0 0 0 2.5px #fff, 0 4px 12px rgba(20, 50, 120, 0.35);
+  box-shadow: 0 0 0 2.5px var(--card-solid), 0 4px 12px rgba(20, 50, 120, 0.35);
   transform: translate(13px, -13px);
   transition: transform 0.15s var(--ease);
 }

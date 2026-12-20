@@ -19,13 +19,13 @@
   padding: 0 4px;
   border-radius: 8px;
   background: var(--ink-soft);
-  color: #fff;
+  color: var(--on-ink);
   font: 650 9.5px/15px var(--font);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .icon-button[aria-pressed='true'] .count {
-  background: #fff;
+  background: var(--on-ink);
   color: var(--ink);
 }

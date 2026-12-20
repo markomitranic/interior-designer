@@ -50,7 +50,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -70,7 +70,7 @@
   margin-top: 14px;
   padding: 12px;
   border-radius: 11px;
-  background: rgba(28, 27, 25, 0.045);
+  background: var(--well);
 }
 
 .prompt p {

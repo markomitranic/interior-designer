@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(40, 36, 30, 0.28);
+  background: var(--backdrop);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: fade 0.2s ease-out;
@@ -27,8 +27,8 @@
   height: 44px;
   margin-bottom: 16px;
   border-radius: 12px;
-  background: rgba(226, 163, 95, 0.16);
-  color: #b56f25;
+  background: var(--warm-soft);
+  color: var(--warm-ink);
 }
 
 .dialog h2 {

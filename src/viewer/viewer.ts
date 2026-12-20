@@ -80,7 +80,8 @@ function isShown(object: THREE.Object3D) {
 
 export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-  const { scene, fit } = createStage(renderer)
+  const stage = createStage(renderer)
+  const { scene, fit } = stage
   const navigation = createNavigation(canvas, heightsBelow)
 
   const outline = new THREE.LineSegments(
@@ -288,6 +289,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     renderer.setAnimationLoop(null)
     observer.disconnect()
     navigation.dispose()
+    stage.dispose()
     walls?.dispose()
     if (model) release(model)
     renderer.dispose()

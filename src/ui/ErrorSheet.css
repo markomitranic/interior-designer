@@ -36,7 +36,7 @@
   margin: 10px 0 0;
   padding: 8px 0;
   border-radius: 9px;
-  background: rgba(28, 27, 25, 0.045);
+  background: var(--well);
   font: 12.5px/1.6 var(--mono);
   overflow-x: auto;
 }

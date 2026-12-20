@@ -1,7 +1,42 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
-const paper = new THREE.Color('#ebe8e2')
+export type Daylight = 'day' | 'evening'
+
+const themes = {
+  light: { paper: '#ebe8e2', major: '#c3bcb0', minor: '#d7d2c9', shadow: 0.14 },
+  dark: { paper: '#171615', major: '#35332f', minor: '#24231f', shadow: 0.4 },
+}
+
+const lights = {
+  day: { sun: '#fff2df', strength: 2.4, from: new THREE.Vector3(0.62, 1, 0.82), sky: '#ffffff', ground: '#d8d0c2', fill: 0.6, environment: 0.5 },
+  evening: { sun: '#ff9c62', strength: 1.2, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#5a6a94', ground: '#2e2720', fill: 0.3, environment: 0.12 },
+}
+
+const darkScheme = matchMedia('(prefers-color-scheme: dark)')
+
+const gridVertex = `
+#include <project_vertex>
+vGridSpot = (modelMatrix * vec4(transformed, 1.0)).xz;
+`
+
+const gridFragment = `
+#include <fog_fragment>
+gl_FragColor.a *= 1.0 - smoothstep(gridFade.z, gridFade.z * 2.0, distance(vGridSpot, gridFade.xy));
+`
+
+function createGrid(major: string, minor: string, fade: { value: THREE.Vector3 }) {
+  const grid = new THREE.GridHelper(240, 240, major, minor)
+  const material = grid.material as THREE.LineBasicMaterial
+  material.transparent = true
+  material.depthWrite = false
+  material.onBeforeCompile = shader => {
+    shader.uniforms.gridFade = fade
+    shader.vertexShader = `varying vec2 vGridSpot;\n${shader.vertexShader.replace('#include <project_vertex>', gridVertex)}`
+    shader.fragmentShader = `uniform vec3 gridFade;\nvarying vec2 vGridSpot;\n${shader.fragmentShader.replace('#include <fog_fragment>', gridFragment)}`
+  }
+  return grid
+}
 
 export function createStage(renderer: THREE.WebGLRenderer) {
   renderer.shadowMap.enabled = true
@@ -10,40 +45,75 @@ export function createStage(renderer: THREE.WebGLRenderer) {
   renderer.localClippingEnabled = true
 
   const scene = new THREE.Scene()
+  const paper = new THREE.Color()
   scene.background = paper
   const fog = new THREE.Fog(paper, 30, 110)
   scene.fog = fog
 
   const environment = new THREE.PMREMGenerator(renderer)
   scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environmentIntensity = 0.5
   environment.dispose()
 
-  const sun = new THREE.DirectionalLight('#fff2df', 2.4)
+  const sun = new THREE.DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -0.0003
   sun.shadow.normalBias = 0.02
   sun.shadow.radius = 3
 
-  const sky = new THREE.HemisphereLight('#ffffff', '#d8d0c2', 0.6)
+  const sky = new THREE.HemisphereLight()
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.14, depthWrite: false }))
+  const shadows = new THREE.ShadowMaterial({ depthWrite: false })
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), shadows)
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -0.002
   ground.receiveShadow = true
 
-  const grid = new THREE.GridHelper(240, 240, '#c3bcb0', '#d7d2c9')
-  grid.position.y = -0.001
+  const fade = { value: new THREE.Vector3(0, 0, 25) }
+  let grid = new THREE.GridHelper()
+  let daylight: Daylight = 'day'
+  const centre = new THREE.Vector3()
+  let reach = 10
 
-  scene.add(sun, sun.target, sky, ground, grid)
+  scene.add(sun, sun.target, sky, ground)
+
+  function placeSun() {
+    sun.target.position.copy(centre)
+    sun.position.copy(centre).addScaledVector(lights[daylight].from.clone().normalize(), reach * 3)
+  }
+
+  function paint() {
+    const theme = darkScheme.matches ? themes.dark : themes.light
+    paper.set(theme.paper)
+    fog.color.set(theme.paper)
+    shadows.opacity = theme.shadow
+
+    scene.remove(grid)
+    grid.dispose()
+    grid = createGrid(theme.major, theme.minor, fade)
+    grid.position.y = ground.position.y + 0.001
+    scene.add(grid)
+  }
+
+  function setDaylight(next: Daylight) {
+    daylight = next
+    const look = lights[next]
+
+    sun.color.set(look.sun)
+    sun.intensity = look.strength
+    sky.color.set(look.sky)
+    sky.groundColor.set(look.ground)
+    sky.intensity = look.fill
+    scene.environmentIntensity = look.environment
+    placeSun()
+  }
 
   function fit(box: THREE.Box3) {
     const sphere = box.getBoundingSphere(new THREE.Sphere())
-    const reach = Math.max(sphere.radius, 2) * 1.05
-
-    sun.target.position.copy(sphere.center)
-    sun.position.copy(sphere.center).add(new THREE.Vector3(0.62, 1, 0.82).normalize().multiplyScalar(reach * 3))
+    reach = Math.max(sphere.radius, 2) * 1.05
+    centre.copy(sphere.center)
+    fade.value.set(centre.x, centre.z, Math.max(reach * 2.5, 12))
+    placeSun()
 
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach * 0.5, far: reach * 5 })
     sun.shadow.camera.updateProjectionMatrix()
@@ -55,5 +125,14 @@ export function createStage(renderer: THREE.WebGLRenderer) {
     grid.position.y = ground.position.y + 0.001
   }
 
-  return { scene, fit }
+  paint()
+  setDaylight('day')
+  darkScheme.addEventListener('change', paint)
+
+  return {
+    scene,
+    fit,
+    setDaylight,
+    dispose: () => darkScheme.removeEventListener('change', paint),
+  }
 }
