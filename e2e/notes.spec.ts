@@ -18,13 +18,13 @@ export default shelf
   await page.getByPlaceholder('What should change here?').fill('Make this 180 cm wide')
   await page.getByRole('button', { name: 'Pin note' }).click()
 
-  await expect(page.getByTestId('pin')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /^Note \d+$/ })).toHaveCount(1)
   await expect.poll(async () => JSON.parse(await project.read('notes.json') || '[]')).toEqual([
     expect.objectContaining({ text: 'Make this 180 cm wide', object: 'Bookshelf 160×40', at: expect.any(Array) }),
   ])
 
   await project.write('notes.json', '[]\n')
-  await expect(page.getByTestId('pin')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Note \d+$/ })).toHaveCount(0)
 })
 
 test('a note can be pinned from the selected object, and deleted by the person', async ({ page }) => {
@@ -44,10 +44,10 @@ export default cabinet
   await page.getByPlaceholder('What should change here?').fill('Walnut instead')
   await page.keyboard.press('Meta+Enter')
 
-  await expect(page.getByTestId('pin')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /^Note \d+$/ })).toHaveCount(1)
   await page.getByRole('button', { name: 'Note 1' }).click()
   await page.getByRole('button', { name: 'Delete note' }).click()
 
-  await expect(page.getByTestId('pin')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Note \d+$/ })).toHaveCount(0)
   await expect.poll(async () => project.read('notes.json')).toBe('[]\n')
 })
