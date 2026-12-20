@@ -9,7 +9,7 @@ import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/r
 import { createViewer, type Described, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
 
-export type Selection = Described & { point: number[] | null }
+export type Selection = Described & { point: number[] }
 
 export type Draft = { at: number[], object: string | null }
 
@@ -55,7 +55,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   })
 
   const viewer = createViewer(canvas)
-  let selected: Object3D | null = null
   let queue: Promise<unknown> = Promise.resolve()
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
@@ -85,10 +84,12 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ notes: await readNotes(folder) })
   }
 
-  function select(object: Object3D | null, point: number[] | null = null) {
-    selected = object
-    viewer.highlight(object)
-    store.set({ selection: object ? { ...viewer.describe(object), point } : null })
+  function select(picked: { object: Object3D | null, point: number[] } | null) {
+    const selection = picked?.object ? { ...viewer.describe(picked.object), point: picked.point } : null
+
+    viewer.highlight(picked?.object ?? null)
+    store.set({ selection })
+    return selection
   }
 
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
@@ -101,8 +102,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     }
 
     const shown = viewer.show(result.model)
-    const keep = selected?.name ? viewer.findByName(selected.name) : null
-    select(keep, keep ? store.get().selection?.point ?? null : null)
+    const previous = store.get().selection
+    select(previous && { object: viewer.findByName(previous.name), point: previous.point })
 
     store.set({
       error: null,
@@ -147,9 +148,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       return
     }
 
-    select(hit?.object ?? null, hit?.point ?? null)
-    const selection = store.get().selection
-    if (selection?.point) enqueue(() => writeSelection(folder, { ...selection, point: selection.point! }))
+    const selection = select(hit)
+    if (selection) enqueue(() => writeSelection(folder, selection))
   }
 
   async function saveNote(text: string) {
@@ -196,7 +196,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     startNote: () => store.set({ placing: true, draft: null }),
     noteAtSelection() {
       const selection = store.get().selection
-      if (selection?.point) store.set({ placing: false, draft: { at: selection.point, object: selection.name } })
+      if (selection) store.set({ placing: false, draft: { at: selection.point, object: selection.name } })
     },
     cancelNote: () => store.set({ placing: false, draft: null }),
     saveNote: (text: string) => enqueue(() => saveNote(text)),

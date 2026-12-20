@@ -27,7 +27,7 @@ export function SelectionCard({ session, selection }: { session: Session, select
         <div><dt>Height</dt><dd>{centimetres(height)}<small>cm</small></dd></div>
       </dl>
       <div className="selection-actions">
-        <button className="button quiet small" onClick={session.noteAtSelection} disabled={!selection.point}>
+        <button className="button quiet small" onClick={session.noteAtSelection}>
           <MessageSquarePlus size={15} />
           Note here
         </button>
