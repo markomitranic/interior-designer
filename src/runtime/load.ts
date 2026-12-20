@@ -1,7 +1,7 @@
 import type { Object3D } from 'three'
 import { mount } from '../bridge/serve'
 import type { Folder } from '../folder/files'
-import { describeError, ShapeError, type SceneError } from './errors'
+import { describeError, type SceneError } from './errors'
 
 export type Log = { level: 'log' | 'info' | 'warn' | 'error', text: string }
 
@@ -58,9 +58,10 @@ export async function loadScene(root: Folder, fallback: Folder | null): Promise<
 
   try {
     const made = await Promise.race([build(url), patience.expired])
-    if (!made?.isObject3D) throw new ShapeError()
+    if (made?.isObject3D) return { ok: true, model: made, logs }
 
-    return { ok: true, model: made, logs }
+    const message = 'scene.js must export default a THREE.Object3D, or a function that returns one.'
+    return { ok: false, error: { message, file: 'scene.js', line: null, column: null, stack: null }, logs }
   } catch (thrown) {
     return { ok: false, error: await describeError(thrown, root, missing), logs }
   } finally {

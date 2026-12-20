@@ -12,12 +12,6 @@ const projectUrl = /(?:https?:\/\/[^/\s]+)?\/project\/\d+\//g
 const frame = /\/project\/\d+\/([^\s:()]+):(\d+):(\d+)/
 const isModule = (path: string) => /\.m?js$/.test(path)
 
-export class ShapeError extends Error {
-  constructor() {
-    super('scene.js must export default a THREE.Object3D, or a function that returns one.')
-  }
-}
-
 function cleanStack(stack: string) {
   return stack
     .split('\n')
@@ -55,10 +49,6 @@ export async function describeError(thrown: unknown, root: Folder, missing: Set<
 
   if (missingModule) {
     return { message: `Can't find ${missingModule}. Check the path it is imported with.`, file: null, line: null, column: null, stack: null }
-  }
-
-  if (error instanceof ShapeError) {
-    return { message, file: 'scene.js', line: null, column: null, stack: null }
   }
 
   const located = error.stack?.match(frame)
