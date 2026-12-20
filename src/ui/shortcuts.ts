@@ -26,6 +26,8 @@ export function useShortcuts(session: Session, state: SessionState, panels: Pane
         else session.clearSelection()
       } else if (event.key === 'f' || event.key === 'F') {
         session.frame()
+      } else if (event.key === 'r' || event.key === 'R') {
+        session.resetCamera()
       } else if (event.key === 'p' || event.key === 'P') {
         session.setPlan(!state.plan)
       } else if (event.key === 'n' || event.key === 'N') {

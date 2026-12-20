@@ -1,4 +1,4 @@
-import { Maximize } from 'lucide-react'
+import { Maximize, RotateCcw } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { WallMode } from '../viewer/viewer'
 import './ViewBar.css'
@@ -42,6 +42,10 @@ export function ViewBar({ session, state }: { session: Session, state: SessionSt
 
       <button className="icon-button" onClick={session.frame} data-tip="Show everything  F" aria-label="Show everything">
         <Maximize size={17} />
+      </button>
+
+      <button className="icon-button" onClick={session.resetCamera} data-tip="Reset camera  R" aria-label="Reset camera">
+        <RotateCcw size={17} />
       </button>
     </nav>
   )

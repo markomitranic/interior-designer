@@ -306,6 +306,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setWalls: (mode: WallMode) => { wallMode = mode },
     setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
     frame: () => navigation.frame(bounds()),
+    resetCamera: () => navigation.reset(bounds()),
     pick,
     focus,
     describe,

@@ -12,11 +12,13 @@ const camera = [
   ['Scroll', 'Zoom, all the way in for eye level'],
   ['W A S D', 'Walk'],
   ['Q E', 'Turn'],
+  ['Space Shift', 'Up and down'],
   ['Double-click', 'Fly to an object'],
 ]
 
 const tools = [
   ['F', 'Show everything'],
+  ['R', 'Reset camera'],
   ['P', 'Plan or 3D'],
   ['C', 'Walls up, cutaway, down'],
   ['PgUp PgDn', 'Change floor'],

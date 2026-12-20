@@ -179,6 +179,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     },
     clearSelection: () => select(null),
     frame: () => viewer.frame(),
+    resetCamera: () => viewer.resetCamera(),
     setWalls(walls: WallMode) {
       viewer.setWalls(walls)
       store.set({ walls })

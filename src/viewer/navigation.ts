@@ -12,6 +12,7 @@ const HEAD = 0.6
 const LOOK = 0.05
 const STEP = 0.25
 const STOREY = 1.3
+const LOWEST_EYE = 0.25
 const LOWEST_GAZE = 0.35
 const HIGHEST_GAZE = 0.2
 
@@ -105,6 +106,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   let walking = false
   let ground = 0
   let farthest = 600
+  let rise = 0
   const walkListeners = new Set<(walking: boolean) => void>()
   let last = performance.now()
 
@@ -116,6 +118,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   const press = (event: KeyboardEvent) => {
     if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.code === 'Space') event.preventDefault()
     keys.add(event.code)
   }
 
@@ -154,7 +157,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   function followGround(delta: number) {
     stepGround(perspective.position)
 
-    const lift = (ground + EYE - perspective.position.y) * Math.min(1, delta * 14)
+    const lift = (ground + EYE + rise - perspective.position.y) * Math.min(1, delta * 14)
     perspective.position.y += lift
     orbit.target.y += lift
   }
@@ -166,7 +169,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     const gaze = THREE.MathUtils.clamp(Math.asin(ahead.y), -LOWEST_GAZE, HIGHEST_GAZE)
     const heading = ahead.setY(0).lengthSq() > 1e-6 ? ahead.normalize() : new THREE.Vector3(0, 0, -1)
     const look = heading.multiplyScalar(Math.cos(gaze)).setY(Math.sin(gaze))
-    const eye = new THREE.Vector3(orbit.target.x, ground + EYE, orbit.target.z)
+    const eye = new THREE.Vector3(orbit.target.x, ground + EYE + rise, orbit.target.z)
 
     setWalking(true)
     glideTo({ target: eye.clone().addScaledVector(look, LOOK), position: eye }, LANDING_MS)
@@ -188,7 +191,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     if (distance * scale <= HEAD) return lookThroughEyes()
 
     const away = perspective.position.clone().sub(orbit.target).normalize()
-    const settle = (ground + EYE - orbit.target.y) * (1 - scale)
+    const settle = (ground + EYE + rise - orbit.target.y) * (1 - scale)
 
     orbit.target.y += settle
     perspective.position.copy(orbit.target).addScaledVector(away, distance * scale)
@@ -216,7 +219,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const strafe = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     const turn = held('KeyQ') - held('KeyE')
-    if (!forward && !turn && !strafe) return
+    const climb = planView ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
+    if (!forward && !turn && !strafe && !climb) return
 
     flight = null
     const controls = planView ? map : orbit
@@ -229,9 +233,15 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
     const right = new THREE.Vector3().crossVectors(ahead, UP).normalize()
     const reach = planView ? 1 / plan.zoom : perspective.position.distanceTo(orbit.target)
-    const speed = Math.max(1.2, reach * 0.8) * (held('ShiftLeft', 'ShiftRight') ? 2.5 : 1) * delta
+    const speed = Math.max(1.2, reach * 0.8) * delta
 
     const step = ahead.multiplyScalar(forward * speed).addScaledVector(right, strafe * speed)
+    if (climb) {
+      const next = Math.max(LOWEST_EYE - EYE, rise + climb * speed)
+      step.y = next - rise
+      rise = next
+    }
+
     controls.target.add(step)
     camera.position.add(step)
     if (walking) followGround(delta)
@@ -346,6 +356,16 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     fly(fitted, animate)
   }
 
+  function reset(box: THREE.Box3) {
+    rise = 0
+    setWalking(false)
+    if (planView) return frame(box)
+
+    const fitted = fitPerspective(perspective, box, OVERVIEW)
+    farthest = Math.max(30, fitted.position.distanceTo(fitted.target) * 3)
+    fly(fitted)
+  }
+
   function setPlan(on: boolean, box: THREE.Box3) {
     if (on) setWalking(false)
     planView = on
@@ -388,6 +408,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     tick,
     fly,
     frame,
+    reset,
     setPlan,
     resize,
     dispose,
