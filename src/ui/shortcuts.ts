@@ -31,6 +31,9 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
         case 'p':
           session.setPlan(!state.plan)
           break
+        case 'l':
+          session.setDaylight(state.daylight === 'day' ? 'evening' : 'day')
+          break
         case 'n':
           session.startNote()
           break

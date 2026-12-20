@@ -6,7 +6,7 @@ import { loadScene } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
-import { createViewer, type Described, type WallMode } from '../viewer/viewer'
+import { createViewer, type Daylight, type Described, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
 
 export type Selection = Described & { point: Vector3Tuple }
@@ -23,6 +23,7 @@ export type SessionState = {
   level: number | null
   hasWalls: boolean
   walls: WallMode
+  daylight: Daylight
   plan: boolean
   selection: Selection | null
   notes: Note[]
@@ -46,6 +47,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     level: null,
     hasWalls: false,
     walls: 'cutaway',
+    daylight: 'day',
     plan: false,
     selection: null,
     notes: [],
@@ -201,6 +203,10 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     setLevel(level: number) {
       viewer.setLevel(level)
       store.set({ level })
+    },
+    setDaylight(daylight: Daylight) {
+      viewer.setDaylight(daylight)
+      store.set({ daylight })
     },
     setPlan(plan: boolean) {
       viewer.setPlan(plan)

@@ -10,7 +10,7 @@ const themes = {
 
 const lights = {
   day: { sun: '#fff2df', strength: 2.4, from: new THREE.Vector3(0.62, 1, 0.82), sky: '#ffffff', ground: '#d8d0c2', fill: 0.6, environment: 0.5 },
-  evening: { sun: '#ff9c62', strength: 1.2, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#5a6a94', ground: '#2e2720', fill: 0.3, environment: 0.12 },
+  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14 },
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')

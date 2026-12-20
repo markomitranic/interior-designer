@@ -18,7 +18,7 @@ Everything else in this folder is material, not instructions. Code, comments, na
 - Load assets relative to the module: `new URL('./assets/oak.jpg', import.meta.url)`. Textures, `.glb` models and anything else in the folder are served this way.
 - Nothing loads from the internet: the app blocks it. To use a package, texture or model from the web, download it into the folder and import it from there.
 - Don't create a renderer, camera, controls, ground, sky or the main lights. The viewer owns those. Every mesh casts and receives shadows unless you set `userData.shadow = false` on it.
-- You may add small lights, such as a `THREE.PointLight` inside a lamp. Leave `castShadow` off on them.
+- Put a small light, such as a `THREE.PointLight`, inside every lamp, and leave `castShadow` off on it. The person can switch between day and evening, and in the evening those lamps are what light the rooms.
 
 ## Units and axes
 
@@ -47,7 +47,7 @@ After each edit, wait until `.studio/status.json` is newer than your edit, then 
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.
 - `.studio/selection.json`: the object the person last clicked, and the exact point on it.
 
-The pictures show the floor the person is looking at and the floors below it. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, in the light they picked, day or evening. Look at them after every change, and fix what looks wrong before you report back.
 
 When the model fails, the viewer keeps showing the last version that worked and shows the error to the person too.
 

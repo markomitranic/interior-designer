@@ -1,4 +1,4 @@
-import { Maximize, RotateCcw } from 'lucide-react'
+import { Maximize, Moon, RotateCcw, Sun } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { WallMode } from '../viewer/viewer'
 import './ViewBar.css'
@@ -39,6 +39,15 @@ export function ViewBar({ session, state }: { session: Session, state: SessionSt
         <button aria-pressed={!state.plan} onClick={() => session.setPlan(false)}>3D</button>
         <button aria-pressed={state.plan} onClick={() => session.setPlan(true)}>Plan</button>
       </div>
+
+      <button
+        className="icon-button"
+        onClick={() => session.setDaylight(state.daylight === 'day' ? 'evening' : 'day')}
+        data-tip={state.daylight === 'day' ? 'Evening  L' : 'Day  L'}
+        aria-label={state.daylight === 'day' ? 'Evening' : 'Day'}
+      >
+        {state.daylight === 'day' ? <Moon size={17} /> : <Sun size={17} />}
+      </button>
 
       <button className="icon-button" onClick={session.viewer.frame} data-tip="Show everything  F" aria-label="Show everything">
         <Maximize size={17} />

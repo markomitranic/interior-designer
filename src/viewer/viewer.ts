@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { findLevels, floorOf, levelNames, levelOf, showLevel } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
-import { createStage } from './stage'
+import { createStage, type Daylight } from './stage'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
-export type { WallMode }
+export type { Daylight, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -300,6 +300,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setLevel,
     setWalls: (mode: WallMode) => { wallMode = mode },
     setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
+    setDaylight: stage.setDaylight,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(bounds()),
     pick,
