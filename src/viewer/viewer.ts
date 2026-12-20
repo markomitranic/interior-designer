@@ -110,8 +110,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let highlighted: THREE.Object3D | null = null
   const frameListeners = new Set<() => void>()
 
-  function render(camera: THREE.Camera) {
+  function cutWalls(camera: THREE.Camera) {
     walls?.update(camera, wallMode, level, levels[0] ?? null)
+  }
+
+  function render(camera: THREE.Camera) {
+    cutWalls(camera)
     renderer.render(scene, camera)
   }
 
@@ -173,6 +177,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (!model) return
 
     showLevel(model, level)
+    cutWalls(navigation.camera())
     const floor = level === null ? null : floorOf(model, level)
     if (floor !== null) navigation.stand(floor)
   }
@@ -298,7 +303,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
   return {
     show,
     setLevel,
-    setWalls: (mode: WallMode) => { wallMode = mode },
+    setWalls(mode: WallMode) {
+      wallMode = mode
+      cutWalls(navigation.camera())
+    },
     setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
     setDaylight: stage.setDaylight,
     frame: () => navigation.frame(bounds()),
