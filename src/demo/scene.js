@@ -1,7 +1,15 @@
 import * as THREE from 'three'
-import { DEPTH, room } from './room.js'
-import * as furniture from './furniture.js'
 import { decide } from 'interior-designer'
+import { DEPTH, room } from './room.js'
+import { yard } from './yard.js'
+import { soderhamn } from './furniture/sofa.js'
+import { eamesLounge } from './furniture/lounge.js'
+import { cesca } from './furniture/cesca.js'
+import { lisabo } from './furniture/table.js'
+import { arcLamp, mushroom, ph5 } from './furniture/lamps.js'
+import { bookcase, recordCabinet } from './furniture/storage.js'
+import { stove } from './furniture/stove.js'
+import { fiddleLeafFig, juteRug, prints } from './furniture/decor.js'
 
 const north = -DEPTH / 2
 
@@ -10,30 +18,38 @@ home.name = 'Living and dining room'
 
 home.add(
   ...room(),
+  ...yard(),
+
+  soderhamn(-1.52, north + 0.515),
+  prints(-1.52, north),
+  arcLamp(0.12, north + 0.25, -2.72),
   decide('Rug', {
-    'Wool rug': () => furniture.rug(-1.45, -0.95),
+    'Jute rug': () => juteRug(-1.35, -0.4),
     'Bare oak': () => new THREE.Group(),
   }),
-  furniture.sofa(-1.45, north + 0.55),
-  furniture.coffeeTable(-1.45, -0.75),
   decide('Reading corner', {
-    'Armchair': () => furniture.armchair(-0.05, -0.55, -Math.PI / 2 - 0.35),
-    'Fiddle leaf fig': () => furniture.plant(-0.1, -0.6),
+    'Eames lounge chair': () => eamesLounge(-0.55, 0.75, -2.6),
+    'Fiddle leaf fig': () => fiddleLeafFig(-0.5, 0.9),
     'Leave it open': () => new THREE.Group(),
   }),
-  furniture.floorLamp(-2.75, north + 0.3),
-  furniture.bookshelf(-2.84, 0.85, Math.PI / 2),
-  furniture.plant(-2.55, 1.85),
-  furniture.diningTable(1.6, 0.55),
-  furniture.chair('Chair NW', 1.15, -0.02, 0),
-  furniture.chair('Chair NE', 2.05, -0.02, 0),
-  furniture.chair('Chair SW', 1.15, 1.12, Math.PI),
-  furniture.chair('Chair SE', 2.05, 1.12, Math.PI),
+  recordCabinet(-2.78, 0.25, Math.PI / 2),
+  mushroom(-2.78, 0.7, -0.33),
+  fiddleLeafFig(-2.6, 1.85),
+
+  lisabo(1.45, 0.35),
+  cesca('Cesca chair 46×57 – north west', 1.1, -0.2, 0),
+  cesca('Cesca chair 46×57 – north east', 1.8, -0.2, 0),
+  cesca('Cesca chair 46×57 – south west', 1.1, 0.9, Math.PI),
+  cesca('Cesca chair 46×57 – south east', 1.8, 0.9, Math.PI),
   decide('Dining light', {
-    'One pendant': () => furniture.pendant(1.6, 0.55),
-    'Two pendants': () => new THREE.Group().add(furniture.pendant(1.2, 0.55), furniture.pendant(2.0, 0.55)),
+    'PH5': () => ph5('PH5 pendant Ø50', 1.45, 0.35),
+    'Two PH5 minis': () => new THREE.Group().add(
+      ph5('PH5 mini Ø30 – west', 1.1, 0.35, { size: 0.6 }),
+      ph5('PH5 mini Ø30 – east', 1.8, 0.35, { size: 0.6 }),
+    ),
   }),
-  furniture.sideboard(1.55, north + 0.25),
+  bookcase(1.6, north + 0.17),
+  stove(2.55, 1.8, -2.36),
 )
 
 export default home

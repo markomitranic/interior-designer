@@ -19,7 +19,7 @@ test('a new project in an empty folder starts as a copy of the demo room, with t
   const status = await project.rendered()
   expect(status.ok).toBe(true)
   expect(status.logs).toEqual([])
-  expect(status.objects?.map(object => object.name)).toContain('Sofa 220×95')
+  expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
   expect(await project.read('AGENTS.md')).toContain('You are the editor')
   expect(await project.read('CLAUDE.md')).toBe('@AGENTS.md\n')
 })
@@ -29,12 +29,12 @@ test('a project keeps the agent\'s changes to the sample room when it opens agai
   await project.rendered()
 
   await project.write('scene.js', column)
-  await project.remove('furniture.js')
+  await project.remove('yard.js')
   await expect.poll(async () => (await project.status())?.objects?.map(object => object.name)).toEqual(['Column 100×100'])
 
   await page.reload()
   await expect(page.getByTestId('status')).toBeVisible()
-  expect(await project.read('furniture.js')).toBeNull()
+  expect(await project.read('yard.js')).toBeNull()
   expect(await project.read('scene.js')).toBe(column)
 })
 
@@ -128,7 +128,7 @@ test('the demo room renders without errors', async ({ page }) => {
   const status = await folder(page, 'Demo room').rendered()
   expect(status.ok).toBe(true)
   expect(status.logs).toEqual([])
-  expect(status.objects?.map(object => object.name)).toContain('Sofa 220×95')
+  expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
   await expect(page.getByRole('navigation', { name: 'Open decisions' }).getByRole('button')).toHaveText([/^Ru/, /^RC/, /^DL/])
 })
 
@@ -147,5 +147,5 @@ export default box
   await expect.poll(async () => (await demo.status())?.objects?.map(object => object.name), { timeout: 60_000 }).toEqual(['Old demo'])
 
   await page.reload()
-  await expect.poll(async () => (await demo.status())?.objects?.map(object => object.name), { timeout: 60_000 }).toContain('Sofa 220×95')
+  await expect.poll(async () => (await demo.status())?.objects?.map(object => object.name), { timeout: 60_000 }).toContain('Söderhamn 4-seat sofa with chaise 291×151')
 })

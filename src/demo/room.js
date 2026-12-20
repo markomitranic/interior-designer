@@ -90,7 +90,7 @@ function curtains() {
   const group = named('Curtains – linen', [
     ...panel(-2.18),
     ...panel(0.38),
-    block([3.2, 0.025, 0.025], [-0.9, 2.42, 0], look.steel),
+    block([3.2, 0.025, 0.025], [-0.9, 2.42, 0], look.blackened),
   ], [0, DEPTH / 2 - 0.12])
 
   group.userData.wall = true
@@ -99,7 +99,7 @@ function curtains() {
 
 function door() {
   const leaf = block([0.9, 2.08, 0.04], [0, 0, 0], look.paint)
-  const handle = block([0.12, 0.02, 0.03], [0.34, 1.02, -0.04], look.steel)
+  const handle = block([0.12, 0.02, 0.03], [0.34, 1.02, -0.04], look.blackened)
   const casing = [
     block([1.04, 0.07, 0.02], [0, 2.1, -0.09], look.paint),
     block([0.07, 2.17, 0.02], [-0.485, 0, -0.09], look.paint),
@@ -107,22 +107,6 @@ function door() {
   ]
 
   const group = named('Door 90×210', [leaf, handle, ...casing], [WIDTH / 2 + THICK / 2, -1.4], Math.PI / 2)
-  group.userData.wall = true
-  return group
-}
-
-function art() {
-  const frame = (x, [width, height], print) => [
-    block([width, height, 0.025], [x, 1.25, 0], look.steel),
-    block([width - 0.06, height - 0.06, 0.01], [x, 1.28, 0.013], look.paint),
-    block([width - 0.2, height - 0.2, 0.01], [x, 1.35, 0.016], print),
-  ]
-
-  const group = named('Prints above the sofa', [
-    ...frame(-0.32, [0.5, 0.7], look.prints[0]),
-    ...frame(0.26, [0.4, 0.5], look.prints[1]),
-  ], [-1.5, -DEPTH / 2 + 0.02])
-
   group.userData.wall = true
   return group
 }
@@ -145,5 +129,5 @@ export function room() {
   const view = window('Window 240×158', 2.4, 0.62, 1.58)
   view.position.set(-0.9, 0, DEPTH / 2 + THICK / 2)
 
-  return [floor(), north, south, west, east, view, door(), radiator(), curtains(), art()]
+  return [floor(), north, south, west, east, view, door(), radiator(), curtains()]
 }

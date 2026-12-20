@@ -1,10 +1,10 @@
 import { readFile, writeFile, type Folder } from './files'
 
-const demo = import.meta.glob<string>('../demo/*', { query: '?raw', import: 'default', eager: true })
+const demo = import.meta.glob<string>('../demo/**/*', { query: '?raw', import: 'default', eager: true })
 
 export async function copyDemo(folder: Folder, { replace }: { replace: boolean }) {
   for (const [source, content] of Object.entries(demo)) {
-    const path = source.split('/').pop()!
+    const path = source.slice('../demo/'.length)
     const exists = await readFile(folder, path).then(() => true, () => false)
     if (replace || !exists) await writeFile(folder, path, content)
   }
