@@ -20,6 +20,10 @@
   color: var(--good-on-ink);
 }
 
+.toast.failed svg {
+  color: var(--danger);
+}
+
 @keyframes toast {
   from {
     opacity: 0;

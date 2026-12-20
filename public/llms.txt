@@ -40,12 +40,21 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
 
 ## Open decisions
 
-When the person wants to compare options, such as the sofa on the left or on the right, a pendant or spotlights, a wall here or not, build every option into the same model and tag it. Only do this when they ask for options.
+When the person wants to compare options, such as the sofa on the left or on the right, a pendant or spotlights, a wall here or not, build every option into the same model with `decide`. Only do this when they ask for options.
 
-- Set `userData.decision = 'Living room seating'` and `userData.option = 'Sofa left'` on each option. Everything with the same decision and option belongs together, and the viewer shows one option of each decision at a time. Tag a group and its children follow.
-- Give a decision two or three options. For "nothing here", make the option an empty `THREE.Group`, like `'No wall'`.
-- The person flips between the options in the Open Decisions rail on the left of the viewer. Their picks are in `.studio/decisions.json`, like `{ "Living room seating": "Sofa right" }`. A decision that isn't in there shows its first option.
-- When the person settles a decision, keep the option they picked, delete the others and remove both tags.
+```js
+import { decide } from 'interior-designer'
+
+home.add(decide('Living room seating', {
+  'Sofa left': () => sofa(-1.4, -1.7),
+  'Sofa right': () => sofa(1.4, -1.7),
+}))
+```
+
+- The first argument is the decision's name, always written out as a string. The second maps each option's name to a function that returns a `THREE.Object3D`. Give a decision two or three options.
+- For "nothing here", return an empty group: `'No wall': () => new THREE.Group()`.
+- The person flips between the options in the Open Decisions rail on the left of the viewer. Their current picks are in `.studio/decisions.json`, like `{ "Living room seating": "Sofa right" }`. A decision that isn't in there shows its first option.
+- When the person accepts an option, the app replaces the whole `decide(…)` call with that option's code and removes the import if nothing else uses it. So keep each option's code inside its function, and don't refer to options from anywhere else. If the person tells you what they picked instead, do the same yourself.
 
 ## The loop
 

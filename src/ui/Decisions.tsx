@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Session, SessionState } from '../session/session'
+import { toast } from './toast'
 import './Decisions.css'
 
 function monogram(name: string) {
@@ -10,11 +12,29 @@ function monogram(name: string) {
 const letter = (index: number) => String.fromCharCode(65 + index)
 
 export function Decisions({ session, state }: { session: Session, state: SessionState }) {
-  if (!state.decisions.length) return null
+  const [accepting, setAccepting] = useState<string | null>(null)
+  const [accepted, setAccepted] = useState<string[]>([])
+  const open = state.decisions.filter(({ name }) => !accepted.includes(name))
+
+  useEffect(() => setAccepted([]), [state.updatedAt])
+
+  async function accept(name: string) {
+    setAccepting(name)
+    try {
+      await session.accept(name)
+      setAccepted(current => [...current, name])
+      toast(`Kept ${state.choices[name]}`)
+    } catch (error) {
+      toast((error as Error).message, true)
+    }
+    setAccepting(null)
+  }
+
+  if (!open.length) return null
 
   return (
     <nav className="decisions glass" aria-label="Open decisions">
-      {state.decisions.map(({ name, options }) => (
+      {open.map(({ name, options }) => (
         <div key={name} className="decision">
           <button className="decision-tile" aria-label={name}>
             {monogram(name)}
@@ -46,6 +66,13 @@ export function Decisions({ session, state }: { session: Session, state: Session
                   {state.choices[name] === option && <Check size={15} />}
                 </button>
               ))}
+
+              <footer>
+                <button className="button primary small" disabled={accepting === name} onClick={() => accept(name)}>
+                  <Check size={14} strokeWidth={2.5} />
+                  <span>{accepting === name ? 'Accepting…' : `Accept ${state.choices[name]}`}</span>
+                </button>
+              </footer>
             </div>
           </div>
         </div>

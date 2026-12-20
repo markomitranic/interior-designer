@@ -153,3 +153,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.decision-menu footer {
+  margin-top: 6px;
+  padding: 8px 2px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.decision-menu footer .button {
+  width: 100%;
+}
+
+.decision-menu footer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
