@@ -6,7 +6,8 @@ import { soderhamn } from './furniture/sofa.js'
 import { eamesLounge } from './furniture/lounge.js'
 import { cesca } from './furniture/cesca.js'
 import { lisabo } from './furniture/table.js'
-import { arcLamp, mushroom, ph5 } from './furniture/lamps.js'
+import { arcLamp, ph5 } from './furniture/lamps.js'
+import { millie } from './furniture/millie.js'
 import { bookcase, recordCabinet } from './furniture/storage.js'
 import { stove } from './furniture/stove.js'
 import { fiddleLeafFig, juteRug, prints } from './furniture/decor.js'
@@ -33,7 +34,7 @@ home.add(
     'Leave it open': () => new THREE.Group(),
   }),
   recordCabinet(-2.78, 0.25, Math.PI / 2),
-  mushroom(-2.78, 0.7, -0.33),
+  millie(-2.78, 0.7, -0.33),
   fiddleLeafFig(-2.6, 1.85),
 
   lisabo(1.45, 0.35),

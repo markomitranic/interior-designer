@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as look from './materials.js'
-import { block, named, random } from './shapes.js'
+import { block, named, random, rod, soft, tube } from './shapes.js'
 
 export const WIDTH = 6
 export const DEPTH = 4.5
@@ -98,15 +98,61 @@ function curtains() {
 }
 
 function door() {
-  const leaf = block([0.9, 2.08, 0.04], [0, 0, 0], look.paint)
-  const handle = block([0.12, 0.02, 0.03], [0.34, 1.02, -0.04], look.blackened)
-  const casing = [
-    block([1.04, 0.07, 0.02], [0, 2.1, -0.09], look.paint),
-    block([0.07, 2.17, 0.02], [-0.485, 0, -0.09], look.paint),
-    block([0.07, 2.17, 0.02], [0.485, 0, -0.09], look.paint),
+  const width = 0.9
+  const height = 2.1
+  const jamb = 0.04
+  const clear = width - jamb * 2
+  const head = height - jamb
+  const sill = 0.02
+  const face = THICK / 2
+
+  const frame = [
+    block([jamb, height, THICK], [-width / 2 + jamb / 2, 0, 0], look.paint),
+    block([jamb, height, THICK], [width / 2 - jamb / 2, 0, 0], look.paint),
+    block([clear, jamb, THICK], [0, head, 0], look.paint),
+    block([clear, sill, THICK + 0.03], [0, 0, 0.015], look.oak),
   ]
 
-  const group = named('Door 90×210', [leaf, handle, ...casing], [WIDTH / 2 + THICK / 2, -1.4], Math.PI / 2)
+  const stops = [
+    block([0.025, head - sill, 0.015], [-clear / 2 + 0.0125, sill, 0.0055], look.paint),
+    block([0.025, head - sill, 0.015], [clear / 2 - 0.0125, sill, 0.0055], look.paint),
+    block([clear, 0.025, 0.015], [0, head - 0.025, 0.0055], look.paint),
+  ]
+
+  const leaf = soft([clear - 0.006, head - sill - 0.007, 0.055], [0, sill + 0.004, 0.0405], look.paint, 0.003)
+
+  const architrave = (z) => [
+    block([0.065, head + 0.006, 0.012], [-clear / 2 - 0.0385, 0, z], look.paint),
+    block([0.065, head + 0.006, 0.012], [clear / 2 + 0.0385, 0, z], look.paint),
+    block([clear + 0.142, 0.065, 0.012], [0, head + 0.006, z], look.paint),
+  ]
+
+  const rose = (y, z, side) => {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 24), look.blackened)
+    disc.rotation.x = Math.PI / 2
+    disc.position.set(0.34, y, z + side * 0.005)
+    return disc
+  }
+
+  const lever = (z, side) => [
+    rose(1.02, z, side),
+    rose(0.94, z, side),
+    tube([[0.34, 1.02, z], [0.34, 1.02, z + side * 0.055], [0.21, 1.02, z + side * 0.055]], 0.0095, look.blackened, 0.02),
+  ]
+
+  const hinges = [0.22, 1.05, 1.86].map((y) => rod(0.1, 0.008, [-clear / 2 + 0.003, y, 0.072], look.blackened))
+
+  const group = named('Door 90×210', [
+    ...frame,
+    ...stops,
+    leaf,
+    ...architrave(-face - 0.006),
+    ...architrave(face + 0.006),
+    ...lever(0.013, -1),
+    ...lever(0.068, 1),
+    ...hinges,
+  ], [WIDTH / 2 + THICK / 2, -1.4], Math.PI / 2)
+
   group.userData.wall = true
   return group
 }

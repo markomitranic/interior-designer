@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
-import { block, lathe, named, padded, place, random, rod, tube } from '../shapes.js'
+import { block, lathe, named, padded, place, random, rod, soft, tube } from '../shapes.js'
 
 const VASES = [
   [[0, 0], [0.05, 0], [0.07, 0.05], [0.07, 0.12], [0.04, 0.2], [0.03, 0.24], [0.035, 0.25]],
@@ -107,51 +107,139 @@ export function bookcase(x, z) {
   ], [x, z])
 }
 
-function turntable() {
-  const arm = tube([[0.14, 0.095, 0.11], [0.14, 0.095, -0.04], [0.09, 0.093, -0.11]], 0.004, look.aluminium, 0.05)
+function disc(radius, height, [x, bottom, z], material, segments = 64) {
+  return place(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, segments), material), [x, bottom + height / 2, z])
+}
 
-  const deck = new THREE.Group()
-  deck.add(
-    padded([0.44, 0.07, 0.35], look.walnut, { radius: 0.008 }),
-    place(new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.014, 64), look.aluminium), [-0.04, 0.042, 0]),
-    place(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.003, 64), look.vinyl), [-0.04, 0.05, 0]),
-    place(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.0035, 32), look.label), [-0.04, 0.05, 0]),
-    rod(0.025, 0.012, [0.14, 0.035, 0.11], look.aluminium),
-    arm,
+function tonearm() {
+  const housing = place(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.026, 24), look.blackened), [0, 0, 0], [Math.PI / 2, 0, 0])
+  const stub = place(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.04, 12), look.blackened), [0, 0, -0.03], [Math.PI / 2, 0, 0])
+  const counterweight = place(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.02, 32), look.blackened), [0, 0, -0.052], [Math.PI / 2, 0, 0])
+  const shaft = place(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.18, 12), look.blackened), [0, 0, 0.103], [Math.PI / 2, 0, 0])
+
+  const headshell = new THREE.Group()
+  headshell.add(
+    block([0.014, 0.0025, 0.034], [0, -0.0025, 0.014], look.blackened),
+    soft([0.015, 0.013, 0.022], [0, -0.0155, 0.014], look.deckBlack, 0.0015),
+    block([0.006, 0.004, 0.007], [0, -0.0195, 0.027], look.deckBlack),
+    block([0.0015, 0.0015, 0.002], [0, -0.021, 0.03], look.aluminium),
+    tube([[0.006, -0.001, 0.026], [0.015, -0.001, 0.026], [0.02, 0.004, 0.026]], 0.0012, look.blackened, 0.004),
   )
-  deck.position.y = 0.035
-  return deck
+  headshell.position.z = 0.193
+  headshell.rotation.y = -0.4
+
+  const arm = new THREE.Group()
+  arm.add(housing, stub, counterweight, shaft, headshell)
+  return arm
+}
+
+function lid() {
+  const width = 0.424
+  const height = 0.07
+  const depth = 0.334
+  const wall = 0.003
+
+  const cover = new THREE.Group()
+  cover.add(
+    block([width, wall, depth], [0, height - wall, depth / 2 + 0.005], look.glass),
+    block([wall, height, depth], [-width / 2 + wall / 2, 0, depth / 2 + 0.005], look.glass),
+    block([wall, height, depth], [width / 2 - wall / 2, 0, depth / 2 + 0.005], look.glass),
+    block([width, height, wall], [0, 0, 0.005 + wall / 2], look.glass),
+    block([width, height, wall], [0, 0, depth + 0.005 - wall / 2], look.glass),
+    ...[-1, 1].map(side => tube([[side * 0.175, 0.012, 0.012], [side * 0.175, 0.012, -0.004], [side * 0.175, -0.008, -0.004]], 0.0018, look.chrome, 0.004)),
+  )
+  cover.position.set(0, 0.048, -0.172)
+  cover.rotation.x = -1.2
+  return cover
+}
+
+function turntable() {
+  const foot = [[0, 0], [0.019, 0], [0.02, 0.002], [0.02, 0.01], [0.016, 0.012], [0.011, 0.02], [0, 0.02]]
+  const platter = [-0.035, 0]
+  const pivot = [0.144, -0.096]
+
+  const arm = tonearm()
+  arm.position.set(pivot[0], 0.088, pivot[1])
+  arm.rotation.y = -0.44
+
+  return new THREE.Group().add(
+    ...[[-0.165, 0.125], [0.165, 0.125], [-0.02, -0.12]].map(([x, z]) => place(lathe(foot, look.deckBlack, 32), [x, 0, z])),
+    soft([0.42, 0.02, 0.33], [0, 0.02, 0], look.deckBlack, 0.0015),
+    block([0.004, 0.008, 0.014], [-0.212, 0.026, 0.11], look.deckBlack),
+    ...[-1, 1].map(side => block([0.03, 0.014, 0.008], [side * 0.175, 0.026, -0.169], look.deckBlack)),
+    disc(0.022, 0.014, [-0.173, 0.04, -0.119], look.deckBlack, 32),
+    disc(0.018, 0.006, [platter[0], 0.04, platter[1]], look.blackened, 32),
+    disc(0.15, 0.016, [platter[0], 0.046, platter[1]], look.deckBlack, 96),
+    disc(0.149, 0.003, [platter[0], 0.062, platter[1]], look.felt, 96),
+    place(new THREE.Mesh(new THREE.CylinderGeometry(0.1505, 0.1505, 0.0018, 96), [look.vinyl, look.record, look.vinyl]), [platter[0], 0.0659, platter[1]]),
+    rod(0.014, 0.0036, [platter[0], 0.062, platter[1]], look.aluminium),
+    disc(0.026, 0.004, [pivot[0], 0.04, pivot[1]], look.blackened, 32),
+    rod(0.04, 0.009, [pivot[0], 0.044, pivot[1]], look.blackened),
+    arm,
+    rod(0.034, 0.003, [0.165, 0.04, 0.12], look.blackened),
+    tube([[0.159, 0.084, 0.12], [0.159, 0.074, 0.12], [0.171, 0.074, 0.12], [0.171, 0.084, 0.12]], 0.0012, look.blackened, 0.003),
+    lid(),
+  )
+}
+
+function sadeSleeve() {
+  const leaning = new THREE.Group()
+  leaning.add(place(new THREE.Mesh(new THREE.BoxGeometry(0.314, 0.314, 0.0035), [look.sleeveCard, look.sleeveCard, look.sleeveCard, look.sleeveCard, look.sadeSleeve, look.sleeveCard]), [0, 0.157, 0.00175]))
+  leaning.rotation.x = -0.2
+  return leaning
+}
+
+function recordCollection(compartments, { width, lift, back }) {
+  const next = random(31)
+  const sleeve = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.314, 0.314).translate(0, 0.157, 0), new THREE.MeshStandardMaterial({ roughness: 0.75 }), 260)
+  const pose = new THREE.Object3D()
+  const color = new THREE.Color()
+  let count = 0
+
+  for (const { from, to, fill } of compartments) {
+    const stop = from + (to - from) * fill
+    const spines = []
+    let stack = 0
+
+    while (stack < stop - from) {
+      const thick = next() < 0.14 ? 0.006 + next() * 0.003 : 0.0028 + next() * 0.0018
+      spines.push(thick)
+      stack += thick + 0.0004
+    }
+
+    const room = to - from - stack
+    const lean = Math.min(0.32, Math.asin(Math.min(1, room / 0.316)))
+    let cursor = from
+
+    for (const thick of spines) {
+      const tall = 0.311 + next() * 0.006
+      const deep = 0.311 + next() * 0.006
+      const proud = next() < 0.1 ? 0.015 + next() * 0.04 : next() * 0.006
+      const tilt = lean + (next() - 0.5) * 0.02
+
+      pose.position.set(cursor + (thick / 2) * Math.cos(tilt), lift + 0.022 - (thick / 2) * Math.sin(tilt), back + 0.01 + deep / 2 + proud)
+      pose.rotation.set(0, (next() - 0.5) * 0.03, -tilt)
+      pose.scale.set(thick / 0.004, tall / 0.314, deep / 0.314)
+      pose.updateMatrix()
+      sleeve.setMatrixAt(count, pose.matrix)
+      sleeve.setColorAt(count, color.set(look.sleeves[Math.floor(next() * look.sleeves.length)]).offsetHSL((next() - 0.5) * 0.04, (next() - 0.5) * 0.1, (next() - 0.5) * 0.12))
+      count++
+      cursor += (thick + 0.0004) / Math.cos(tilt)
+    }
+  }
+
+  sleeve.count = count
+  return sleeve
 }
 
 export function recordCabinet(x, z, turn) {
-  const next = random(31)
   const width = 1.47
   const height = 0.6
   const depth = 0.39
   const cube = width / 4
   const lift = 0.1
-
-  const sleeve = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.31, 0.31), new THREE.MeshStandardMaterial({ roughness: 0.7 }), 160)
-  const pose = new THREE.Object3D()
-  const color = new THREE.Color()
-  let count = 0
-
-  for (const compartment of [0, 1, 3]) {
-    let cursor = -width / 2 + compartment * cube + 0.03
-    const end = cursor + cube - 0.06 - next() * 0.08
-    while (cursor < end) {
-      pose.position.set(cursor, lift + 0.02 + 0.155, 0.01)
-      pose.rotation.set(0, 0, (next() - 0.5) * 0.05)
-      pose.updateMatrix()
-      sleeve.setMatrixAt(count, pose.matrix)
-      sleeve.setColorAt(count, color.set(look.sleeves[Math.floor(next() * look.sleeves.length)]))
-      count++
-      cursor += 0.0055 + next() * 0.002
-    }
-  }
-
-  sleeve.count = count
   const top = lift + height
+  const inside = index => ({ from: -width / 2 + index * cube + 0.011, to: -width / 2 + (index + 1) * cube - 0.011 })
 
   return named('Record cabinet 147×39', [
     ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sideX, sideZ]) => rod(lift, 0.018, [sideX * (width / 2 - 0.05), 0, sideZ * (depth / 2 - 0.05)], look.ashSolid)),
@@ -159,9 +247,13 @@ export function recordCabinet(x, z, turn) {
     block([width, 0.022, depth], [0, top - 0.022, 0], look.oak),
     block([width, height, 0.01], [0, lift, -depth / 2 + 0.005], look.oak),
     ...[0, 1, 2, 3, 4].map(index => block([0.022, height, depth], [-width / 2 + index * cube, lift, 0], look.oak)),
-    sleeve,
+    recordCollection([
+      { ...inside(0), fill: 0.97 },
+      { ...inside(1), fill: 0.62 },
+      { ...inside(3), fill: 0.8 },
+    ], { width, lift, back: -depth / 2 }),
     place(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.3), look.blackened), [-width / 2 + 2.5 * cube, lift + 0.067, 0]),
-    place(turntable(), [-0.25, top, 0]),
-    place(new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.31, 0.004), new THREE.MeshStandardMaterial({ color: look.sleeves[2], roughness: 0.7 })), [0.25, top + 0.15, -0.16], [-0.12, 0, 0]),
+    place(turntable(), [-0.46, top, 0.025]),
+    place(sadeSleeve(), [0.05, top, -0.156]),
   ], [x, z], turn)
 }

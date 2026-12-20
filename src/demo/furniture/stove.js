@@ -1,37 +1,171 @@
 import * as THREE from 'three'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HEIGHT } from '../room.js'
 import * as look from '../materials.js'
-import { lathe, named, place, rod } from '../shapes.js'
+import { lathe, named, place, random, rod } from '../shapes.js'
 
-const RADIUS = 0.245
-const DOOR = 0.62
+const RADIUS = 0.2475
+const BACK = -0.1925
+const TOP = 1.066
+const WALL = 0.008
+const DOOR = 0.88
+const WINDOW = 0.66
+const NICHE = 0.9
+const LEAF = [-0.004, 0.012]
 
-function band(radius, height, y, material, sweep = DOOR) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 48, 1, true, -sweep, sweep * 2), material)
-  mesh.position.y = y
+function rim(from, to, inset) {
+  const steps = Math.ceil(Math.abs(to - from) * 12)
+  const radius = RADIUS - inset
+
+  return Array.from({ length: steps + 1 }, (_, step) => {
+    const angle = from + ((to - from) * step) / steps
+    const front = Math.cos(angle) * radius
+    const back = BACK + inset
+    return new THREE.Vector2(Math.sin(angle) * radius, -(front + back + Math.hypot(front - back, 0.03)) / 2)
+  })
+}
+
+function extruded(outline, [bottom, top], material, bevel = 0) {
+  const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(outline), {
+    depth: top - bottom - bevel * 2,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+  })
+  geometry.rotateX(-Math.PI / 2)
+  geometry.translate(0, bottom + bevel, 0)
+  return new THREE.Mesh(toCreasedNormals(geometry, 0.6), material)
+}
+
+const solid = (inset, span, bevel) => extruded(rim(-Math.PI, Math.PI, inset), span, look.stoveIron, bevel)
+const arc = (from, to, [outer, inner], span) => extruded([...rim(from, to, outer), ...rim(to, from, inner)], span, look.stoveIron)
+
+function splitLog(length, radius) {
+  const shape = new THREE.Shape()
+  shape.moveTo(0, 0)
+  shape.absarc(0, 0, radius, 0.3, 2, false)
+  shape.lineTo(0, 0)
+
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false, curveSegments: 10 })
+  const position = geometry.attributes.position
+  const normal = geometry.attributes.normal
+  const colors = []
+  const bark = new THREE.Color('#6e5e4f')
+  const split = new THREE.Color('#c99f72')
+
+  for (let index = 0; index < position.count; index++) {
+    const outward = new THREE.Vector2(position.getX(index), position.getY(index)).normalize()
+    const facing = outward.dot(new THREE.Vector2(normal.getX(index), normal.getY(index)))
+    colors.push(...(facing > 0.6 ? bark : split).toArray())
+  }
+
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.translate(radius * -0.24, radius * -0.53, -length / 2)
+  return toCreasedNormals(geometry, 0.5)
+}
+
+function logs([length, radius], material, placements) {
+  const mesh = new THREE.InstancedMesh(splitLog(length, radius), material, placements.length)
+  const pose = new THREE.Object3D()
+
+  placements.forEach(([x, y, z, turn, roll, tilt = 0], index) => {
+    pose.position.set(x, y, z)
+    pose.rotation.set(tilt, turn, roll)
+    pose.updateMatrix()
+    mesh.setMatrixAt(index, pose.matrix)
+  })
+
   return mesh
 }
 
+function logStore() {
+  const next = random(7)
+  const rows = [[5, 0.068], [4, 0.128], [4, 0.188], [3, 0.248]]
+  const placements = rows.flatMap(([count, y], row) =>
+    Array.from({ length: count }, (_, column) => [
+      (column - (count - 1) / 2) * 0.074 + (next() - 0.5) * 0.01,
+      y,
+      0.01 + (next() - 0.5) * 0.03,
+      (next() - 0.5) * 0.06,
+      next() * Math.PI * 2 + row,
+    ]),
+  )
+
+  const store = logs([0.34, 0.075], look.firewood, placements)
+  placements.forEach((_, index) => store.setColorAt(index, new THREE.Color().setHSL(0.08, 0.15, 0.82 + next() * 0.18)))
+  return store
+}
+
+function fire() {
+  const bed = place(new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), look.ember), [0, 0.457, 0.03], [-Math.PI / 2, 0, 0])
+
+  const fuel = logs([0.28, 0.06], look.charred, [
+    [0.02, 0.48, -0.06, Math.PI / 2 + 0.35, 2.2],
+    [-0.01, 0.472, 0.07, Math.PI / 2 - 0.5, 4.1],
+    [-0.02, 0.515, 0, Math.PI / 2 + 0.75, 0.9, 0.12],
+  ])
+
+  const card = ([x, y, z], turn, [width, height]) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(width, height, 1))
+
+  const flames = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.36), look.flame, 3)
+  flames.setMatrixAt(0, card([0, 0.64, 0.01], 0, [1, 1]))
+  flames.setMatrixAt(1, card([-0.04, 0.61, 0.05], 0.8, [0.7, 0.8]))
+  flames.setMatrixAt(2, card([0.05, 0.62, 0.03], -0.8, [-0.75, 0.85]))
+
+  for (const part of [bed, fuel, flames]) part.userData.shadow = false
+  flames.renderOrder = 1
+
+  return [
+    place(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.47, 6, 1, false, Math.PI / 6), look.firebox), [0, 0.69, 0.03]),
+    bed,
+    fuel,
+    flames,
+    place(new THREE.PointLight('#ff7a30', 0.08, 0.4, 2), [0, 0.8, 0.1]),
+  ]
+}
+
+function door() {
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(RADIUS - 0.004, RADIUS - 0.004, 0.455, 40, 1, true, -WINDOW - 0.05, (WINDOW + 0.05) * 2), look.ceramicGlass)
+  glass.position.y = 0.6975
+  glass.userData.shadow = false
+
+  return [
+    arc(-DOOR + 0.004, DOOR - 0.004, LEAF, [0.905, 0.992]),
+    arc(-DOOR + 0.004, DOOR - 0.004, LEAF, [0.37, 0.49]),
+    arc(-DOOR + 0.004, -WINDOW, LEAF, [0.49, 0.905]),
+    arc(WINDOW, DOOR - 0.004, LEAF, [0.49, 0.905]),
+    glass,
+  ]
+}
+
+function glow() {
+  const light = new THREE.SpotLight('#ffa060', 0.5, 3.5, 1.2, 0.6, 2)
+  light.position.set(0, 0.6, 0.3)
+  light.target.position.set(0, 0, 0.7)
+  return [light, light.target]
+}
+
 export function stove(x, z, turn) {
-  const window = band(RADIUS + 0.003, 0.26, 0.42, look.ember, DOOR - 0.06)
-  window.userData.shadow = false
-
-  const handle = rod(0.16, 0.007, [Math.sin(DOOR - 0.03) * 0.272, 0.34, Math.cos(DOOR - 0.03) * 0.272], look.aluminium)
-
-  const pipe = rod(HEIGHT - 1.04, 0.075, [0, 1.04, -0.05], look.iron)
+  const pipe = rod(HEIGHT - TOP, 0.075, [0, TOP, -0.05], look.stoveIron)
   pipe.userData.wall = true
 
-  return named('Wood stove Ø50', [
-    place(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.006, 64), look.glass), [0, 0.003, 0.12]),
-    lathe([[0, 0.02], [0.19, 0.02], [0.19, 0.1], [0.24, 0.1], [RADIUS, 0.11], [RADIUS, 0.96], [0.24, 0.97], [0, 0.97]], look.iron, 72),
-    lathe([[0, 0.97], [0.235, 0.97], [0.255, 0.985], [0.255, 1.01], [0.24, 1.02], [0.09, 1.02], [0.085, 1.04], [0, 1.04]], look.blackened, 72),
-    band(RADIUS + 0.004, 0.018, 0.56, look.blackened),
-    band(RADIUS + 0.004, 0.018, 0.28, look.blackened),
-    band(RADIUS + 0.002, 0.012, 0.19, look.blackened, 0.45),
-    band(RADIUS + 0.002, 0.006, 0.72, look.blackened, Math.PI),
-    window,
-    handle,
+  return named('Contura 510 Style stove 50×44', [
+    place(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.006, 72), look.glass), [0, 0.003, 0.1]),
+    solid(0.012, [0, 0.012]),
+    solid(0, [0.012, 0.03]),
+    arc(NICHE, Math.PI * 2 - NICHE, [0, WALL], [0.03, 0.345]),
+    solid(-0.004, [0.345, 0.36]),
+    arc(-DOOR, DOOR, [0.016, 0.03], [0.36, 0.37]),
+    arc(DOOR, Math.PI * 2 - DOOR, [0, WALL], [0.36, 0.995]),
+    solid(0, [0.995, 1.035]),
+    solid(0.004, [1.035, TOP], 0.006),
+    lathe([[0.075, TOP], [0.118, TOP], [0.122, TOP + 0.003], [0.118, TOP + 0.005], [0.075, TOP + 0.005]], look.stoveIron, 64).translateZ(-0.05),
+    logStore(),
+    ...door(),
+    ...fire(),
+    ...glow(),
     pipe,
-    place(new THREE.PointLight('#ff8a3a', 0.6, 2.5, 2), [0, 0.42, 0.35]),
   ], [x, z], turn)
 }

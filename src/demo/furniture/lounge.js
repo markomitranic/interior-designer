@@ -1,10 +1,147 @@
 import * as THREE from 'three'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as look from '../materials.js'
-import { lathe, named, padded, place, profile, rod } from '../shapes.js'
+import { lathe, named, padded, place, rod, tube } from '../shapes.js'
 
-const LEAN = 0.52
-const PLY = 0.016
-const plywood = [look.walnut, look.plywoodEdge]
+const PLY = 0.012
+const { lerp, smoothstep } = THREE.MathUtils
+
+function rim(width, length, corner) {
+  const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]]
+  const spans = [length, width, length, width]
+
+  return corners.flatMap(([x, y], index) => {
+    const [fromX, fromY] = corners[(index + 3) % 4]
+    const turn = index * Math.PI / 2
+    const steps = Math.max(1, Math.ceil((spans[index] - corner * 2) / 0.025))
+    const straight = Array.from({ length: steps }, (_, step) => ({ x: lerp(fromX, x, step / steps), y: lerp(fromY, y, step / steps), angle: turn }))
+    const round = Array.from({ length: 10 }, (_, step) => ({ x, y, angle: turn + step / 10 * Math.PI / 2 }))
+    return [...straight, ...round]
+  })
+}
+
+function tray({ width, length, corner, cove, walls, bend: [across, along] }) {
+  const halfX = width / 2
+  const halfY = length / 2
+  const middle = Math.min(halfX, halfY)
+
+  const spot = ({ x, y, angle }, inset) => {
+    const round = Math.max(corner - inset, 0)
+    const reach = Math.max(corner, inset)
+    return [x * Math.max(halfX - reach, 0) + round * Math.cos(angle), y * Math.max(halfY - reach, 0) + round * Math.sin(angle)]
+  }
+
+  const wall = sample => {
+    const [x, y] = spot(sample, 0)
+    return walls(x / halfX, y / halfY)
+  }
+
+  const lift = (x, y) => across * (x / halfX) ** 2 + along * (y / halfY) ** 2
+
+  return { samples: rim(width, length, corner), spot, wall, lift, cove, middle, halfX, halfY }
+}
+
+function surface(samples, rows, point, flip = false) {
+  const positions = []
+  const uvs = []
+  const indices = []
+  const count = samples.length
+
+  for (let row = 0; row < rows; row++) {
+    for (const sample of samples) {
+      const [x, y, z] = point(sample, row / (rows - 1))
+      positions.push(x, y, z)
+      uvs.push(y / 0.7 + 0.5, (x + z) / 0.7 + 0.5)
+    }
+  }
+
+  for (let row = 0; row < rows - 1; row++) {
+    for (let column = 0; column < count; column++) {
+      const a = row * count + column
+      const b = row * count + (column + 1) % count
+      const c = a + count
+      const d = b + count
+      if (flip) indices.push(a, c, b, b, c, d)
+      else indices.push(a, b, c, b, d, c)
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+
+  const welded = mergeVertices(geometry, 1e-6)
+  welded.computeVertexNormals()
+  return welded
+}
+
+function shell(form) {
+  const { samples, spot, wall, lift, cove, middle } = form
+
+  const profile = (height, t) => {
+    if (t >= 0.5) return { inset: lerp(cove, middle, (t - 0.5) / 0.5), rise: 0, facing: new THREE.Vector2(0, 1) }
+    const turn = t / 0.5 * Math.PI / 2
+    const facing = new THREE.Vector2(height * Math.cos(turn), cove * Math.sin(turn)).normalize()
+    return { inset: cove * (1 - Math.cos(turn)), rise: height * (1 - Math.sin(turn)), facing }
+  }
+
+  const sheet = (depth, flip) => surface(samples, 22, (sample, t) => {
+    const { inset, rise, facing } = profile(wall(sample), t)
+    const [x, y] = spot(sample, inset - depth * facing.x)
+    return [x, y, rise - depth * facing.y + lift(x, y)]
+  }, flip)
+
+  const edge = surface(samples, 2, (sample, t) => {
+    const [x, y] = spot(sample, -t * PLY)
+    return [x, y, wall(sample) + lift(x, y)]
+  }, true)
+
+  const veneer = mergeGeometries([sheet(0, false), sheet(PLY, true)])
+  return new THREE.Mesh(mergeGeometries([veneer, edge], true), [look.walnut, look.plywoodEdge])
+}
+
+function cushion(form, { thickness, roll, puff, buttons }) {
+  const { samples, spot, wall, lift, cove, middle, halfX, halfY } = form
+
+  const dimple = (x, y) => buttons.reduce((sum, [buttonX, buttonY]) => sum + 0.017 * Math.exp(-((x - buttonX) ** 2 + (y - buttonY) ** 2) / 0.004), 0)
+  const swell = (x, y) => Math.max(0, 1 - (x / halfX) ** 2) * Math.max(0, 1 - (y / halfY) ** 2)
+
+  const point = (sample, t) => {
+    const height = wall(sample)
+    const seat = Math.min(height, thickness * 0.5)
+    const start = cove * (1 - Math.cos(Math.asin(1 - seat / height))) + 0.002
+    const turn = Math.min(t / 0.4, 1) * Math.PI / 2
+    const inset = t < 0.4 ? start + roll * (1 - Math.cos(turn)) : lerp(start + roll, middle, (t - 0.4) / 0.6)
+    const [x, y] = spot(sample, inset)
+    const top = seat + (thickness - seat) * Math.sin(turn)
+    return [x, y, top + Math.sin(turn) ** 2 * (puff * swell(x, y) - dimple(x, y)) + lift(x, y)]
+  }
+
+  const leather = surface(samples, 26, point)
+  const welt = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(samples.map(sample => new THREE.Vector3(...point(sample, 0.27))), true), samples.length, 0.0045, 6, true)
+  const studs = buttons.map(([x, y]) => {
+    const stud = new THREE.SphereGeometry(0.011, 12, 6)
+    stud.scale(1, 1, 0.45)
+    stud.translate(x, y, thickness + puff * swell(x, y) - dimple(x, y) + lift(x, y))
+    return stud
+  })
+
+  return new THREE.Mesh(mergeGeometries([leather, welt, ...studs]), look.cognac)
+}
+
+function part(form, padding, at, tilt) {
+  const group = new THREE.Group()
+  group.add(shell(form), cushion(form, padding))
+  return place(group, at, [tilt, 0, 0])
+}
+
+function armrest() {
+  const pad = padded([0.09, 0.058, 0.43], look.cognac, { radius: 0.027, puff: 0.012 })
+  const { position, uv } = pad.geometry.attributes
+  for (let index = 0; index < uv.count; index++) uv.setXY(index, position.getZ(index) / 0.7, (position.getX(index) + position.getY(index)) / 0.7)
+  return pad
+}
 
 function star(arms, reach, turn = 0) {
   const base = new THREE.Group()
@@ -24,91 +161,90 @@ function star(arms, reach, turn = 0) {
   return base
 }
 
-function tub({ width, length, bend, wall, cushions }) {
-  const part = new THREE.Group()
-  part.add(padded([width, PLY, length], look.walnut, { radius: 0.007, bend }))
+const SEAT = tray({
+  width: 0.7,
+  length: 0.56,
+  corner: 0.15,
+  cove: 0.07,
+  bend: [0.02, 0.035],
+  walls: (across, rear) => {
+    const forward = -rear
+    const spread = forward > -0.35 ? 0.65 : 0.35
+    const side = 0.045 + 0.155 * Math.exp(-(((forward + 0.35) / spread) ** 2))
+    return lerp(rear > 0 ? 0.05 : 0.04, side, smoothstep(Math.abs(across), 0.55, 1))
+  },
+})
 
-  for (const side of [-1, 1]) part.add(profile(wall, PLY, plywood).translateX(side * (width / 2 + PLY / 2 - 0.004)))
+const BACK = tray({
+  width: 0.66,
+  length: 0.32,
+  corner: 0.13,
+  cove: 0.07,
+  bend: [0.03, 0.01],
+  walls: (across, up) => {
+    const spread = up > -0.45 ? 0.8 : 0.25
+    const side = 0.04 + 0.17 * Math.exp(-(((up + 0.45) / spread) ** 2))
+    return lerp(up > 0 ? 0.05 : 0.03, side, smoothstep(Math.abs(across), 0.55, 1))
+  },
+})
 
-  for (const { at, size, puff } of cushions) {
-    part.add(place(padded(size, look.cognac, { radius: 0.045, puff, bend: bend * 0.6 }), [0, PLY / 2 + size[1] / 2 - 0.004, at]))
-  }
+const HEADREST = tray({
+  width: 0.62,
+  length: 0.3,
+  corner: 0.12,
+  cove: 0.055,
+  bend: [0.035, 0.015],
+  walls: across => 0.05 + 0.01 * smoothstep(Math.abs(across), 0.55, 1),
+})
 
-  return part
-}
-
-const along = distance => [0.33 + distance * Math.cos(LEAN), -0.1 - distance * Math.sin(LEAN)]
-const behind = (distance, gap) => {
-  const [y, z] = along(distance)
-  return [y - gap * Math.sin(LEAN), z - gap * Math.cos(LEAN)]
-}
+const FOOTREST = tray({
+  width: 0.66,
+  length: 0.53,
+  corner: 0.16,
+  cove: 0.07,
+  bend: [0.02, 0.04],
+  walls: across => 0.07 + 0.015 * smoothstep(Math.abs(across), 0.55, 1),
+})
 
 export function eamesLounge(x, z, turn) {
-  const seat = tub({
-    width: 0.7,
-    length: 0.58,
-    bend: 0.03,
-    wall: [[0.3, 0.07], [0.31, -0.01], [0.18, -0.04], [0, -0.08], [-0.2, -0.13], [-0.29, -0.13], [-0.31, -0.06], [-0.28, 0.08], [-0.1, 0.11], [0.15, 0.1]],
-    cushions: [
-      { at: 0.1, size: [0.67, 0.11, 0.4], puff: 0.025 },
-      { at: -0.205, size: [0.67, 0.11, 0.19], puff: 0.02 },
-    ],
-  })
+  const seat = part(SEAT, { thickness: 0.115, roll: 0.055, puff: 0.035, buttons: [[-0.13, 0.04], [0.13, 0.04]] }, [0, 0.24, 0.14], -Math.PI / 2 - 0.17)
+  const back = part(BACK, { thickness: 0.125, roll: 0.05, puff: 0.035, buttons: [[-0.12, 0.02], [0.12, 0.02]] }, [0, 0.37, -0.25], -0.52)
+  const headrest = part(HEADREST, { thickness: 0.125, roll: 0.05, puff: 0.035, buttons: [[-0.11, 0.03], [0.11, 0.03]] }, [0, 0.68, -0.4], -0.38)
 
-  const lumbar = tub({
-    width: 0.72,
-    length: 0.36,
-    bend: 0.06,
-    wall: [[-0.19, -0.01], [-0.17, 0.07], [-0.05, 0.12], [0.1, 0.16], [0.2, 0.2], [0.23, 0.1], [0.19, -0.01]],
-    cushions: [
-      { at: -0.088, size: [0.68, 0.1, 0.175], puff: 0.025 },
-      { at: 0.088, size: [0.68, 0.1, 0.175], puff: 0.025 },
-    ],
-  })
+  const behind = (shell, form, [across, along]) => {
+    shell.updateMatrixWorld()
+    return shell.localToWorld(new THREE.Vector3(across, along, form.lift(across, along) - PLY - 0.012)).toArray()
+  }
 
-  const headrest = tub({
-    width: 0.62,
-    length: 0.26,
-    bend: 0.06,
-    wall: [[-0.14, -0.01], [-0.13, 0.065], [0, 0.085], [0.13, 0.06], [0.14, -0.01]],
-    cushions: [{ at: 0, size: [0.58, 0.1, 0.25], puff: 0.03 }],
-  })
+  const brace = side => tube([
+    behind(back, BACK, [side * 0.1, -0.06]),
+    behind(back, BACK, [side * 0.1, 0.15]),
+    behind(headrest, HEADREST, [side * 0.1, -0.14]),
+    behind(headrest, HEADREST, [side * 0.1, 0.02]),
+  ], 0.011, look.blackened, 0.04)
 
-  const upright = Math.PI / 2 - LEAN
-  const [lumbarY, lumbarZ] = along(0.18)
-  const [headY, headZ] = along(0.51)
-  const [braceY, braceZ] = behind(0.3, 0.03)
-
+  const pad = armrest()
   const arm = side => [
-    place(padded([0.075, 0.055, 0.44], look.cognac, { radius: 0.025, puff: 0.01 }), [side * 0.405, 0.47, 0.07], [-0.18, 0, 0]),
-    place(padded([0.035, 0.03, 0.34], look.blackened, { radius: 0.01 }), [side * 0.405, 0.43, 0.05], [-0.18, 0, 0]),
-    place(padded([0.03, 0.12, 0.05], look.blackened, { radius: 0.01 }), [side * 0.39, 0.37, -0.09], [-0.3, 0, 0]),
+    place(pad.clone(), [side * 0.385, 0.49, -0.035], [-0.12, 0, 0]),
+    place(padded([0.04, 0.02, 0.38], look.blackened, { radius: 0.008 }), [side * 0.375, 0.455, -0.04], [-0.12, 0, 0]),
   ]
-
-  const brace = side => place(padded([0.04, 0.66, 0.022], look.blackened, { radius: 0.008 }), [side * 0.17, braceY, braceZ], [-LEAN, 0, 0])
 
   const ottoman = new THREE.Group()
   ottoman.add(
     star(4, 0.27, Math.PI / 4),
-    rod(0.15, 0.03, [0, 0.08, 0], look.blackened),
-    place(tub({
-      width: 0.6,
-      length: 0.5,
-      bend: 0.03,
-      wall: [[0.25, 0.05], [0.26, -0.01], [0.1, -0.035], [-0.1, -0.035], [-0.26, -0.01], [-0.25, 0.05]],
-      cushions: [{ at: 0, size: [0.58, 0.11, 0.5], puff: 0.03 }],
-    }), [0, 0.3, 0], [0.05, 0, 0]),
+    rod(0.2, 0.03, [0, 0.08, 0], look.blackened),
+    part(FOOTREST, { thickness: 0.13, roll: 0.055, puff: 0.04, buttons: [[-0.11, 0], [0.11, 0]] }, [0, 0.3, 0], -Math.PI / 2),
   )
   ottoman.position.z = 0.82
 
   return named('Eames lounge chair and ottoman 84×85', [
     star(5, 0.36),
-    rod(0.16, 0.032, [0, 0.08, -0.02], look.blackened),
-    rod(0.012, 0.036, [0, 0.11, -0.02], look.chrome),
-    place(padded([0.3, 0.02, 0.3], look.blackened, { radius: 0.008 }), [0, 0.2, -0.02]),
-    place(seat, [0, 0.27, 0.12], [-0.12, 0, 0]),
-    place(lumbar, [0, lumbarY, lumbarZ], [upright, 0, 0]),
-    place(headrest, [0, headY, headZ], [upright, 0, 0]),
+    rod(0.11, 0.032, [0, 0.08, 0], look.blackened),
+    rod(0.012, 0.036, [0, 0.13, 0], look.chrome),
+    place(padded([0.2, 0.016, 0.26], look.blackened, { radius: 0.006 }), [0, 0.19, -0.01]),
+    seat,
+    back,
+    headrest,
     brace(-1),
     brace(1),
     ...arm(-1),

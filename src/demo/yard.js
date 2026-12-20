@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import * as look from './materials.js'
 import { block, named, padded, place, random, swept } from './shapes.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DEPTH, WIDTH } from './room.js'
 
 const GROUND = -0.16
@@ -38,29 +39,54 @@ function insideBall(next, centre, [width, height, depth]) {
   return direction.multiply(new THREE.Vector3(width, height, depth)).multiplyScalar(depthInside).add(centre)
 }
 
+const SWARD = 0.045
+const LAYERS = 16
+
+function tone(x, z, height) {
+  const stripe = 1 + 0.09 * Math.tanh(4 * Math.sin(x * Math.PI / 0.9))
+  const patch = 1 + 0.1 * Math.sin(x * 0.9 + Math.sin(z * 0.6) * 2) * Math.sin(z * 1.1 + Math.sin(x * 0.5) * 2)
+  const clump = 1 + 0.06 * Math.sin(x * 4.3 + z * 2.9 + Math.sin(z * 3.7) * 1.5) * Math.sin(z * 5.1 - x * 1.7)
+  const light = (0.48 + 0.46 * height) * stripe * patch * clump
+  return [light * (1.04 + 0.1 * height * height), light, light * (0.92 - 0.12 * height)]
+}
+
+const underDeck = (x, z) => x > WIDTH / 2 + 0.2 && x < 5.2 && z > -2.5 && z < 0.3
+
+function sward(width, depth, [centreX, centreZ]) {
+  const sheets = Array.from({ length: LAYERS }, (_, layer) => {
+    const height = (layer + 0.5) / LAYERS
+    const sheet = new THREE.PlaneGeometry(width, depth, Math.round(width / 0.15), Math.round(depth / 0.15))
+    sheet.rotateX(-Math.PI / 2).translate(centreX, GROUND + height * SWARD, centreZ)
+
+    const lean = height * height * 0.006
+    const uv = sheet.attributes.uv
+    const position = sheet.attributes.position
+    const colors = []
+
+    for (let index = 0; index < position.count; index++) {
+      const x = position.getX(index)
+      const z = position.getZ(index)
+      uv.setXY(index, uv.getX(index) + lean / width, uv.getY(index) + lean / depth)
+      colors.push(...tone(x, z, height), underDeck(x, z) ? 0 : 0.5 / height)
+    }
+
+    sheet.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
+    return sheet
+  })
+
+  const mesh = new THREE.Mesh(mergeGeometries(sheets), look.lawn)
+  mesh.renderOrder = 1
+  return mesh
+}
+
 function lawn() {
   const width = LAWN.east - LAWN.west
   const depth = LAWN.south - LAWN.north
-  const [centreX, centreZ] = [(LAWN.east + LAWN.west) / 2, (LAWN.south + LAWN.north) / 2]
-  const blade = new THREE.ConeGeometry(0.006, 0.07, 3)
-  blade.translate(0, 0.035, 0)
-
-  const covered = (x, z) => {
-    const house = x > -WIDTH / 2 - 0.25 && x < WIDTH / 2 + 0.25 && z > -DEPTH / 2 - 0.25 && z < DEPTH / 2 + 0.85
-    const deck = x > WIDTH / 2 && x < 5.8 && z > -2.75 && z < 0.55
-    return house || deck
-  }
-
-  const somewhere = next => {
-    const x = LAWN.west + 0.05 + next() * (width - 0.1)
-    const z = LAWN.north + 0.05 + next() * (depth - 0.1)
-    return covered(x, z) ? null : { position: new THREE.Vector3(x, GROUND, z), scale: 0.6 + next() * 0.7 }
-  }
+  const centre = [(LAWN.east + LAWN.west) / 2, (LAWN.south + LAWN.north) / 2]
 
   return named(`Lawn ${Math.round(width * 100)}×${Math.round(depth * 100)}`, [
-    place(padded([width, 0.36, depth], look.soil, { radius: 0.06 }), [centreX, GROUND - 0.22, centreZ]),
-    place(padded([width + 0.02, 0.05, depth + 0.02], look.lawn, { radius: 0.02 }), [centreX, GROUND - 0.025, centreZ]),
-    scatter(blade, look.grassTones, 22000, somewhere, 5),
+    block([width, 0.4, depth], [centre[0], GROUND - 0.4, centre[1]], look.sod),
+    sward(width + 0.03, depth + 0.03, centre),
   ])
 }
 
@@ -121,29 +147,29 @@ function hedge(name, [fromX, fromZ], [toX, toZ], seed) {
   return group
 }
 
-function birch(name, [x, z], height, seed) {
+function birch(name, [x, z], height, spread, seed) {
   const next = random(seed)
   const top = new THREE.Vector3(0, GROUND + height, 0)
 
   const limbs = Array.from({ length: 7 }, (_, index) => {
     const angle = index * 2.3 + next() * 0.5
     const start = GROUND + height * (0.45 + index * 0.06)
-    const reach = 0.5 + next() * 0.45
+    const reach = spread * (0.35 + next() * 0.25)
     const tip = new THREE.Vector3(Math.cos(angle) * reach, start + 0.5 + next() * 0.5, Math.sin(angle) * reach)
     return { tip, points: [[0, start, 0], [tip.x * 0.4, start + 0.25, tip.z * 0.4], [tip.x, tip.y, tip.z]] }
   })
 
   const clusters = [top, ...limbs.map(limb => limb.tip)]
   const leaf = new THREE.CircleGeometry(0.032, 5).scale(0.65, 1, 1)
-  const inCrown = next => ({ position: insideBall(next, clusters[Math.floor(next() * clusters.length)], [0.85, 0.65, 0.85]), turn: tumble(next) })
+  const inCrown = next => ({ position: insideBall(next, clusters[Math.floor(next() * clusters.length)], [spread * 0.4, 0.6, spread * 0.4]), turn: tumble(next) })
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.1, height, 20), look.bark)
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, height * 0.025, height, 20), look.bark)
   trunk.position.y = GROUND + height / 2
 
   return named(name, [
     trunk,
     ...limbs.map(limb => swept(limb.points, 0.022, look.bark, 24)),
-    scatter(leaf, look.birchTones, 11000, inCrown, seed + 1),
+    scatter(leaf, look.birchTones, Math.round(spread * spread * 8000), inCrown, seed + 1),
   ], [x, z])
 }
 
@@ -190,7 +216,7 @@ function steppingStones() {
 
   return named('Stepping stones', path.map(([x, z]) => {
     const mesh = new THREE.Mesh(stone, look.flagstone)
-    mesh.position.set(x, GROUND + 0.005, z)
+    mesh.position.set(x, GROUND + 0.03, z)
     mesh.rotation.y = next() * Math.PI
     mesh.scale.set(0.9 + next() * 0.3, 1, 0.75 + next() * 0.2)
     return mesh
@@ -204,8 +230,8 @@ export function yard() {
     deck(),
     hedge('Hedge N', [LAWN.west + 0.8, LAWN.north + 0.45], [LAWN.east - 0.4, LAWN.north + 0.45], 61),
     hedge('Hedge W', [LAWN.west + 0.45, LAWN.north + 0.8], [LAWN.west + 0.45, LAWN.south - 0.4], 71),
-    birch('Birch', [5.0, -3.0], 4.2, 81),
-    birch('Birch, young', [-3.6, -3.1], 3.2, 91),
+    birch('Birch', [5.0, -3.0], 4.2, 1.1, 81),
+    birch('Birch, young', [-4.0, -3.6], 3.2, 0.85, 91),
     lavenderBed(),
     steppingStones(),
   ]
