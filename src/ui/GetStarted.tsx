@@ -1,5 +1,4 @@
 import { Copy, X } from 'lucide-react'
-import { useState } from 'react'
 import type { Opened } from '../folder/projects'
 import { toast } from './toast'
 import './GetStarted.css'
@@ -26,17 +25,9 @@ const tools = [
   ['H', 'History'],
 ]
 
-type Props = { project: Opened, open: boolean, onClose: () => void }
+type Props = { project: Opened, welcome: boolean, onClose: () => void }
 
-export function GetStarted({ project, open, onClose }: Props) {
-  const [welcomed, setWelcomed] = useState(project.fresh)
-  if (!open && !welcomed) return null
-
-  function close() {
-    setWelcomed(false)
-    onClose()
-  }
-
+export function GetStarted({ project, welcome, onClose }: Props) {
   async function copy() {
     await navigator.clipboard.writeText(PROMPT)
     toast('Prompt copied')
@@ -44,11 +35,11 @@ export function GetStarted({ project, open, onClose }: Props) {
 
   return (
     <aside className="get-started glass" aria-label="How it works" data-testid="get-started">
-      <button className="icon-button small close" onClick={close} aria-label="Close">
+      <button className="icon-button small close" onClick={onClose} aria-label="Close">
         <X size={15} />
       </button>
 
-      <h2>{welcomed ? 'Your project is ready' : 'How it works'}</h2>
+      <h2>{welcome ? 'Your project is ready' : 'How it works'}</h2>
       <ol className="steps">
         <li>Open the folder <strong>{project.name}</strong> in your AI tool, like Claude Code, Codex or Cursor.</li>
         <li>Tell it what to build. It finds the instructions in <code>AGENTS.md</code>.</li>
@@ -63,7 +54,7 @@ export function GetStarted({ project, open, onClose }: Props) {
         </button>
       </div>
 
-      {!welcomed && (
+      {!welcome && (
         <div className="keys">
           <dl>
             {camera.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}

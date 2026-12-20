@@ -13,6 +13,8 @@ import { useShortcuts } from './shortcuts'
 import { ViewBar } from './ViewBar'
 import './Workspace.css'
 
+export type Panel = 'history' | 'help' | 'welcome' | null
+
 type Props = { project: Opened, onLeave: () => void }
 
 export function Workspace({ project, onLeave }: Props) {
@@ -42,8 +44,8 @@ type OverlayProps = { session: Session, project: Opened, onLeave: () => void }
 
 function Overlays({ session, project, onLeave }: OverlayProps) {
   const state = useStore(session.store)
-  const [panel, setPanel] = useState<'history' | 'help' | null>(null)
-  const toggle = (next: 'history' | 'help') => setPanel(current => current === next ? null : next)
+  const [panel, setPanel] = useState<Panel>(project.fresh ? 'welcome' : null)
+  const toggle = (next: Panel) => setPanel(current => current === next ? null : next)
 
   useShortcuts(session, state, { toggle, close: () => setPanel(null), panel })
 
@@ -57,7 +59,7 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
-      <GetStarted project={project} open={panel === 'help'} onClose={() => setPanel(null)} />
+      {(panel === 'help' || panel === 'welcome') && <GetStarted project={project} welcome={panel === 'welcome'} onClose={() => setPanel(null)} />}
       {!state.updatedAt && !state.error && <div className="loading">Loading the model…</div>}
     </div>
   )

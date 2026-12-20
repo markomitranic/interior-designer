@@ -1,14 +1,15 @@
 import { Camera, CircleHelp, History, MessageSquarePlus } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import { toast } from './toast'
+import type { Panel } from './Workspace'
 import './ActionBar.css'
 
 type Props = {
   session: Session
   state: SessionState
   name: string
-  panel: 'history' | 'help' | null
-  toggle: (panel: 'history' | 'help') => void
+  panel: Panel
+  toggle: (panel: Panel) => void
 }
 
 export function ActionBar({ session, state, name, panel, toggle }: Props) {

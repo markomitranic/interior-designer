@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import { isTyping } from '../dom'
 import type { Session, SessionState } from '../session/session'
 import type { WallMode } from '../viewer/viewer'
+import type { Panel } from './Workspace'
 
 type Panels = {
-  panel: 'history' | 'help' | null
-  toggle: (panel: 'history' | 'help') => void
+  panel: Panel
+  toggle: (panel: Panel) => void
   close: () => void
 }
 
