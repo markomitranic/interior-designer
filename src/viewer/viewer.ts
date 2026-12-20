@@ -155,7 +155,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     scene.add(next)
 
     levels = findLevels(next)
-    level = levels.includes(level ?? NaN) ? level : levels.at(-1) ?? null
+    level = level !== null && levels.includes(level) ? level : levels.at(-1) ?? null
     showLevel(next, level)
 
     walls = createWalls(next)

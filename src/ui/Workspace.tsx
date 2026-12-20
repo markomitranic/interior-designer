@@ -47,7 +47,7 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   const [panel, setPanel] = useState<Panel>(project.fresh ? 'welcome' : null)
   const toggle = (next: Panel) => setPanel(current => current === next ? null : next)
 
-  useShortcuts(session, state, { toggle, close: () => setPanel(null), panel })
+  useShortcuts(session, panel, setPanel)
 
   return (
     <div className={`overlays ${state.placing ? 'placing' : ''}`}>

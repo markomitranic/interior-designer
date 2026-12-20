@@ -1,48 +1,59 @@
 import { useEffect } from 'react'
 import { isTyping } from '../dom'
-import type { Session, SessionState } from '../session/session'
+import type { Session } from '../session/session'
 import type { WallMode } from '../viewer/viewer'
 import type { Panel } from './Workspace'
 
-type Panels = {
-  panel: Panel
-  toggle: (panel: Panel) => void
-  close: () => void
-}
-
 const nextWalls: Record<WallMode, WallMode> = { up: 'cutaway', cutaway: 'down', down: 'up' }
 
-export function useShortcuts(session: Session, state: SessionState, panels: Panels) {
+export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: Panel) => void) {
   useEffect(() => {
+    const toggle = (next: Panel) => setPanel(panel === next ? null : next)
+
     const handle = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
 
-      const levelIndex = state.levels.indexOf(state.level ?? NaN)
+      const state = session.store.get()
+      const index = state.level === null ? -1 : state.levels.indexOf(state.level)
 
-      if (event.key === 'Escape') {
-        if (state.placing || state.draft) session.cancelNote()
-        else if (panels.panel) panels.close()
-        else session.clearSelection()
-      } else if (event.key === 'f' || event.key === 'F') {
-        session.frame()
-      } else if (event.key === 'r' || event.key === 'R') {
-        session.resetCamera()
-      } else if (event.key === 'p' || event.key === 'P') {
-        session.setPlan(!state.plan)
-      } else if (event.key === 'n' || event.key === 'N') {
-        session.startNote()
-      } else if (event.key === 'h' || event.key === 'H') {
-        panels.toggle('history')
-      } else if (event.key === '?') {
-        panels.toggle('help')
-      } else if ((event.key === 'c' || event.key === 'C') && state.hasWalls) {
-        session.setWalls(nextWalls[state.walls])
-      } else if (event.key === 'PageUp' && levelIndex >= 0 && levelIndex < state.levels.length - 1) {
-        session.setLevel(state.levels[levelIndex + 1])
-      } else if (event.key === 'PageDown' && levelIndex > 0) {
-        session.setLevel(state.levels[levelIndex - 1])
-      } else {
-        return
+      switch (event.key.toLowerCase()) {
+        case 'escape':
+          if (state.placing || state.draft) session.cancelNote()
+          else if (panel) setPanel(null)
+          else session.clearSelection()
+          break
+        case 'f':
+          session.frame()
+          break
+        case 'r':
+          session.resetCamera()
+          break
+        case 'p':
+          session.setPlan(!state.plan)
+          break
+        case 'n':
+          session.startNote()
+          break
+        case 'h':
+          toggle('history')
+          break
+        case '?':
+          toggle('help')
+          break
+        case 'c':
+          if (!state.hasWalls) return
+          session.setWalls(nextWalls[state.walls])
+          break
+        case 'pageup':
+          if (index < 0 || index === state.levels.length - 1) return
+          session.setLevel(state.levels[index + 1])
+          break
+        case 'pagedown':
+          if (index <= 0) return
+          session.setLevel(state.levels[index - 1])
+          break
+        default:
+          return
       }
 
       event.preventDefault()
@@ -50,5 +61,5 @@ export function useShortcuts(session: Session, state: SessionState, panels: Pane
 
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [session, state, panels])
+  }, [session, panel, setPanel])
 }
