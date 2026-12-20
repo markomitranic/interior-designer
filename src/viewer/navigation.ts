@@ -269,7 +269,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   function frameFrom(box: THREE.Box3, pivot: THREE.Vector3, direction: THREE.Vector3, animate: boolean) {
     const sphere = box.getBoundingSphere(new THREE.Sphere())
-    const distance = fitDistance(perspective, sphere) + pivot.distanceTo(sphere.center)
+    const around = new THREE.Sphere(pivot, sphere.radius + pivot.distanceTo(sphere.center))
+    const distance = fitDistance(perspective, around)
     fly({ target: pivot, position: pivot.clone().addScaledVector(direction, distance) }, animate)
     return distance
   }
