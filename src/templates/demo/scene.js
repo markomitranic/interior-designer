@@ -6,7 +6,7 @@ const north = -DEPTH / 2
 
 const option = (decision, name, ...objects) => {
   const group = new THREE.Group()
-  group.add(...objects)
+  for (const object of objects) group.add(object)
   group.userData.decision = decision
   group.userData.option = name
   return group
