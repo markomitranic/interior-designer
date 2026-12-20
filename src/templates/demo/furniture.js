@@ -21,7 +21,7 @@ export function sofa(x, z) {
 }
 
 export function armchair(x, z, turn) {
-  const legs = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([lx, lz]) => rod(0.18, 0.018, [lx, 0, lz], look.oak))
+  const legs = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].map(([lx, lz]) => rod(0.18, 0.018, [lx, 0, lz], look.turned))
 
   return named('Armchair 80×80', [
     ...legs,
@@ -38,7 +38,7 @@ export function coffeeTable(x, z) {
 
   const legs = [0, 1, 2].map(index => {
     const angle = index * Math.PI * 2 / 3
-    return rod(0.36, 0.022, [Math.cos(angle) * 0.3, 0, Math.sin(angle) * 0.3], look.oak)
+    return rod(0.36, 0.022, [Math.cos(angle) * 0.3, 0, Math.sin(angle) * 0.3], look.turned)
   })
 
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), look.ceramic)
@@ -113,7 +113,7 @@ export function plant(x, z) {
     const angle = index * 2.4 + next() * 0.4
     const reach = 0.12 + next() * 0.22
 
-    const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 10), look.leaf)
+    const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 10), look.leaves[index % look.leaves.length])
     leafMesh.scale.set(0.62, 0.06, 1)
     leafMesh.position.set(Math.cos(angle) * reach, height, Math.sin(angle) * reach)
     leafMesh.rotation.set(-0.4 + next() * 0.3, -angle + Math.PI / 2, 0.3)
@@ -129,27 +129,19 @@ export function diningTable(x, z) {
 }
 
 export function chair(name, x, z, turn) {
-  const tube = (from, to) => {
-    const start = new THREE.Vector3(...from)
-    const end = new THREE.Vector3(...to)
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, start.distanceTo(end), 10), look.chrome)
-    mesh.position.copy(start).add(end).multiplyScalar(0.5)
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize())
-    return mesh
-  }
+  const legs = [[-0.19, 0.19], [0.19, 0.19]].map(([lx, lz]) => rod(0.44, 0.016, [lx, 0, lz], look.turned))
+  const posts = [-0.18, 0.18].map(lx => rod(0.86, 0.016, [lx, 0, -0.19], look.turned))
 
   return named(name, [
-    tube([-0.21, 0.01, 0.24], [0.21, 0.01, 0.24]),
-    tube([-0.21, 0.01, 0.24], [-0.21, 0.44, 0.22]),
-    tube([0.21, 0.01, 0.24], [0.21, 0.44, 0.22]),
-    tube([-0.21, 0.44, 0.22], [-0.21, 0.44, -0.18]),
-    tube([0.21, 0.44, 0.22], [0.21, 0.44, -0.18]),
-    tube([-0.21, 0.44, -0.18], [-0.21, 0.84, -0.22]),
-    tube([0.21, 0.44, -0.18], [0.21, 0.84, -0.22]),
-    soft([0.46, 0.03, 0.42], [0, 0.44, 0.02], look.steel, 0.012),
-    block([0.4, 0.01, 0.37], [0, 0.472, 0.02], look.cane),
-    soft([0.46, 0.2, 0.03], [0, 0.62, -0.2], look.steel, 0.012),
-    block([0.4, 0.15, 0.01], [0, 0.645, -0.185], look.cane),
+    ...legs,
+    ...posts,
+    soft([0.44, 0.03, 0.42], [0, 0.44, 0], look.oak, 0.012),
+    soft([0.38, 0.012, 0.36], [0, 0.468, 0.01], look.cane, 0.004),
+    soft([0.4, 0.09, 0.022], [0, 0.72, -0.19], look.oak, 0.008),
+    soft([0.36, 0.025, 0.018], [0, 0.56, -0.19], look.oak, 0.006),
+    block([0.36, 0.015, 0.015], [0, 0.16, 0.19], look.oak),
+    block([0.015, 0.015, 0.36], [-0.19, 0.16, 0], look.oak),
+    block([0.015, 0.015, 0.36], [0.19, 0.16, 0], look.oak),
   ], [x, z], turn)
 }
 

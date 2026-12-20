@@ -53,7 +53,7 @@ test('an open decision shows one option at a time and tells the agent what the p
 
   await page.getByRole('button', { name: 'Bedroom storage' }).hover()
   await page.getByRole('button', { name: 'White' }).click()
-  await expect.poll(() => project.read('.studio/decisions.json').then(text => JSON.parse(text ?? '{}')))
+  await expect.poll(() => project.read('.studio/decisions.json').then(text => JSON.parse(text || '{}')))
     .toEqual({ 'Bedroom storage': 'White', 'Mirror': 'Full height' })
 
   await clickCentre(page)

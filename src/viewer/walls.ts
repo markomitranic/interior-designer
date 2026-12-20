@@ -31,7 +31,7 @@ if (!gl_FrontFacing && abs(toward.y) > 0.0001) {
   vec3 lid = vLidWorld + toward * ((lidHeight - vLidWorld.y) / toward.y);
   vec4 clip = projectionMatrix * viewMatrix * vec4(lid, 1.0);
   gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
-  gl_FragColor = vec4(0.43, 0.41, 0.38, 1.0);
+  gl_FragColor = vec4(diffuseColor.rgb * 0.9, 1.0);
 }
 `
 

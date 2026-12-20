@@ -9,11 +9,21 @@ const themes = {
 }
 
 const lights = {
-  day: { sun: '#fff2df', strength: 2.4, from: new THREE.Vector3(0.62, 1, 0.82), sky: '#ffffff', ground: '#d8d0c2', fill: 0.6, environment: 0.5 },
+  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3 },
   evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14 },
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')
+
+const EXPOSURE = 1.15
+
+function beforeToneMapping(hex: string) {
+  const color = new THREE.Color(hex)
+  const darkest = Math.min(color.r, color.g, color.b)
+  if (darkest >= 0.04) return color
+
+  return color.addScalar(Math.sqrt(darkest / 6.25) - darkest).multiplyScalar(1 / EXPOSURE)
+}
 
 const gridVertex = `
 #include <project_vertex>
@@ -26,9 +36,10 @@ gl_FragColor.a *= 1.0 - smoothstep(gridFade.z, gridFade.z * 2.0, distance(vGridS
 `
 
 function createGrid(major: string, minor: string, fade: { value: THREE.Vector3 }) {
-  const grid = new THREE.GridHelper(240, 240, major, minor)
+  const grid = new THREE.GridHelper(240, 240, beforeToneMapping(major), beforeToneMapping(minor))
   const material = grid.material as THREE.LineBasicMaterial
   material.transparent = true
+  material.opacity = 0.5
   material.depthWrite = false
   material.onBeforeCompile = shader => {
     shader.uniforms.gridFade = fade
@@ -38,10 +49,11 @@ function createGrid(major: string, minor: string, fade: { value: THREE.Vector3 }
   return grid
 }
 
-export function createStage(renderer: THREE.WebGLRenderer) {
+export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = EXPOSURE
   renderer.localClippingEnabled = true
 
   const scene = new THREE.Scene()
@@ -59,7 +71,7 @@ export function createStage(renderer: THREE.WebGLRenderer) {
   sun.shadow.mapSize.set(4096, 4096)
   sun.shadow.bias = -0.0003
   sun.shadow.normalBias = 0.02
-  sun.shadow.radius = 3
+  sun.shadow.radius = 5
 
   const sky = new THREE.HemisphereLight()
 
@@ -84,8 +96,8 @@ export function createStage(renderer: THREE.WebGLRenderer) {
 
   function paint() {
     const theme = darkScheme.matches ? themes.dark : themes.light
-    paper.set(theme.paper)
-    fog.color.set(theme.paper)
+    paper.copy(beforeToneMapping(theme.paper))
+    fog.color.copy(paper)
     shadows.opacity = theme.shadow
 
     scene.remove(grid)
@@ -93,6 +105,7 @@ export function createStage(renderer: THREE.WebGLRenderer) {
     grid = createGrid(theme.major, theme.minor, fade)
     grid.position.y = ground.position.y + 0.001
     scene.add(grid)
+    onChange()
   }
 
   function setDaylight(next: Daylight) {
@@ -106,6 +119,7 @@ export function createStage(renderer: THREE.WebGLRenderer) {
     sky.intensity = look.fill
     scene.environmentIntensity = look.environment
     placeSun()
+    onChange()
   }
 
   function fit(box: THREE.Box3) {

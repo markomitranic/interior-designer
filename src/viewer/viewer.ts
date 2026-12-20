@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
+import { createFilm } from './film'
 import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage, type Daylight } from './stage'
@@ -19,6 +20,10 @@ export type Described = {
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0)
+
+const SETTLE_FRAMES = 32
+
+const PHOTO_FRAMES = 8
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
@@ -80,14 +85,18 @@ function isShown(object: THREE.Object3D) {
 }
 
 export function createViewer(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-  const stage = createStage(renderer)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
+  let stale = true
+  const invalidate = () => { stale = true }
+
+  const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
+  const film = createFilm(renderer, scene)
   const navigation = createNavigation(canvas, heightsBelow)
 
   const outline = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, transparent: true }),
+    new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, depthWrite: false, transparent: true }),
   )
   outline.matrixAutoUpdate = false
   outline.renderOrder = 10
@@ -125,11 +134,35 @@ export function createViewer(canvas: HTMLCanvasElement) {
       if (followsLevel(object) || isOption(object)) object.visible = levelShows(object, level) && optionShows(object, chosen)
     })
     cutWalls(navigation.camera())
+    invalidate()
   }
 
   function render(camera: THREE.Camera) {
     cutWalls(camera)
-    renderer.render(scene, camera)
+    film.render(camera)
+  }
+
+  const shown = { camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0 }
+
+  function moved(camera: THREE.Camera) {
+    const still = shown.camera === camera && shown.place.equals(camera.matrixWorld) && shown.lens.equals(camera.projectionMatrix)
+    shown.camera = camera
+    shown.place.copy(camera.matrixWorld)
+    shown.lens.copy(camera.projectionMatrix)
+    return !still
+  }
+
+  function draw() {
+    const camera = navigation.camera()
+    camera.updateMatrixWorld()
+
+    if (stale) film.restart()
+    if (moved(camera) || stale) shown.settling = SETTLE_FRAMES
+    stale = false
+    if (shown.settling === 0) return
+
+    shown.settling--
+    render(camera)
   }
 
   function resize() {
@@ -138,6 +171,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(width, height, false)
     navigation.resize(width / height)
+    invalidate()
   }
 
   const observer = new ResizeObserver(resize)
@@ -147,7 +181,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   renderer.setAnimationLoop(now => {
     navigation.tick(now)
     if (highlighted) wrap(highlighted)
-    render(navigation.camera())
+    draw()
     frameListeners.forEach(listener => listener())
   })
 
@@ -251,6 +285,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
   function highlight(object: THREE.Object3D | null) {
     highlighted = object
     outline.visible = Boolean(object)
+    if (object) wrap(object)
+    invalidate()
   }
 
   function focus(object: THREE.Object3D) {
@@ -267,19 +303,19 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (pixelRatio) setRatio(pixelRatio)
 
     outline.visible = false
-    render(camera)
+    for (let frame = 0; frame < PHOTO_FRAMES; frame++) render(camera)
 
     const scale = Math.min(1, width / canvas.width)
-    const film = document.createElement('canvas')
-    film.width = Math.round(canvas.width * scale)
-    film.height = Math.round(canvas.height * scale)
-    film.getContext('2d')!.drawImage(canvas, 0, 0, film.width, film.height)
+    const print = document.createElement('canvas')
+    print.width = Math.round(canvas.width * scale)
+    print.height = Math.round(canvas.height * scale)
+    print.getContext('2d')!.drawImage(canvas, 0, 0, print.width, print.height)
 
     if (pixelRatio) setRatio(ratio)
     outline.visible = Boolean(highlighted)
-    render(navigation.camera())
+    invalidate()
 
-    return new Promise<Blob>((resolve, reject) => film.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
+    return new Promise<Blob>((resolve, reject) => print.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
   }
 
   function photograph(kind: Photo, width = 1280, type = 'image/png') {
@@ -310,6 +346,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     stage.dispose()
     walls?.dispose()
     if (model) release(model)
+    film.dispose()
     renderer.dispose()
   }
 
@@ -323,6 +360,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setWalls(mode: WallMode) {
       wallMode = mode
       cutWalls(navigation.camera())
+      invalidate()
     },
     setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
     setDaylight: stage.setDaylight,

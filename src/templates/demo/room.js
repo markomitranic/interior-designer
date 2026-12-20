@@ -53,6 +53,8 @@ function floor() {
   const group = new THREE.Group()
   group.name = `Floor – oak planks ${WIDTH * 100}×${DEPTH * 100}`
 
+  group.add(block([WIDTH, 0.01, DEPTH], [0, -0.025, 0], look.subfloor))
+
   const plank = 0.18
   for (let row = 0; row * plank < DEPTH; row++) {
     let x = -WIDTH / 2 - next() * 1.2
