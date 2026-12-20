@@ -238,10 +238,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.focus(boundsOf(object))
   }
 
-  function capture(camera: THREE.Camera, { width = Infinity, pixelRatio = renderer.getPixelRatio(), type = 'image/png' } = {}) {
-    const ratio = renderer.getPixelRatio()
-    renderer.setPixelRatio(pixelRatio)
+  function setRatio(ratio: number) {
+    renderer.setPixelRatio(ratio)
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+  }
+
+  function capture(camera: THREE.Camera, { width = Infinity, pixelRatio = 0, type = 'image/png' } = {}) {
+    const ratio = renderer.getPixelRatio()
+    if (pixelRatio) setRatio(pixelRatio)
 
     outline.visible = false
     render(camera)
@@ -252,8 +256,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     film.height = Math.round(canvas.height * scale)
     film.getContext('2d')!.drawImage(canvas, 0, 0, film.width, film.height)
 
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+    if (pixelRatio) setRatio(ratio)
     outline.visible = Boolean(highlighted)
     render(navigation.camera())
 
