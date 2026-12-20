@@ -31,7 +31,7 @@ export function ActionBar({ session, state, name, panel, toggle }: Props) {
         <History size={18} />
         {state.history.length > 0 && <span className="count">{state.history.length}</span>}
       </button>
-      <button className="icon-button" onClick={screenshot} disabled={!state.hasModel} data-tip="Save a picture" data-tip-side="left" aria-label="Save a picture">
+      <button className="icon-button" onClick={screenshot} disabled={!state.updatedAt} data-tip="Save a picture" data-tip-side="left" aria-label="Save a picture">
         <Camera size={18} />
       </button>
       <button className="icon-button" aria-pressed={panel === 'help'} onClick={() => toggle('help')} data-tip="How it works  ?" data-tip-side="left" aria-label="How it works">

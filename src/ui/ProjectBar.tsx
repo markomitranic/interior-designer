@@ -20,9 +20,11 @@ function useNow(every = 1000) {
 export function ProjectBar({ name, state, onLeave }: Props) {
   const now = useNow()
 
+  const phase = state.error ? 'error' : state.updatedAt ? 'live' : 'loading'
+
   const label =
-    state.phase === 'error' ? 'Error in the model'
-    : state.phase === 'loading' ? 'Loading'
+    phase === 'error' ? 'Error in the model'
+    : phase === 'loading' ? 'Loading'
     : state.preview ? 'Viewing an older version'
     : `Live · updated ${ago(state.updatedAt ?? now, now)}`
 
@@ -30,8 +32,8 @@ export function ProjectBar({ name, state, onLeave }: Props) {
     <header className="project-bar glass">
       <img src="/favicon.svg" alt="" width={22} height={22} />
       <strong title={name}>{name}</strong>
-      <span className={`status ${state.phase}`} data-testid="status">
-        <i key={state.reloads} className="dot" />
+      <span className={`status ${phase}`} data-testid="status">
+        <i key={state.updatedAt} className="dot" />
         {label}
       </span>
       <button className="icon-button small" onClick={onLeave} data-tip="Switch project" aria-label="Switch project">

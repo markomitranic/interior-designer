@@ -16,10 +16,7 @@ export type Draft = { at: number[], object: string | null }
 export type ShownError = SceneError & { excerpt: { number: number, text: string }[] | null }
 
 export type SessionState = {
-  phase: 'loading' | 'live' | 'error'
   updatedAt: number | null
-  reloads: number
-  hasModel: boolean
   error: ShownError | null
   levels: number[]
   levelNames: Record<number, string>
@@ -41,10 +38,7 @@ const affectsModel = (path: string) => path !== 'notes.json' && !path.endsWith('
 
 export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
-    phase: 'loading',
     updatedAt: null,
-    reloads: 0,
-    hasModel: false,
     error: null,
     levels: [],
     levelNames: {},
@@ -81,7 +75,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const stopListening = viewer.onCameraChange(() => {
     clearTimeout(rest)
     rest = setTimeout(() => {
-      if (store.get().phase !== 'live' || store.get().preview) return
+      const { error, updatedAt, preview } = store.get()
+      if (error || !updatedAt || preview) return
       enqueue(() => writeView(folder, viewer))
     }, REST_MS)
   })
@@ -101,7 +96,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     if (disposed) return null
 
     if (!result.ok) {
-      store.set({ phase: 'error', error: { ...result.error, excerpt: await excerpt(root, result.error) } })
+      store.set({ error: { ...result.error, excerpt: await excerpt(root, result.error) } })
       return result
     }
 
@@ -109,18 +104,15 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const keep = selected?.name ? viewer.findByName(selected.name) : null
     select(keep, keep ? store.get().selection?.point ?? null : null)
 
-    store.set(state => ({
-      phase: 'live',
+    store.set({
       error: null,
       updatedAt: Date.now(),
-      reloads: state.reloads + 1,
-      hasModel: true,
       preview,
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
       hasWalls: shown.hasWalls,
-    }))
+    })
 
     return { ...result, levels: shown.levels }
   }

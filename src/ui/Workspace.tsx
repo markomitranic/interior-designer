@@ -76,11 +76,11 @@ function Overlays({ session, project, onLeave, canvas }: OverlayProps) {
       <ActionBar session={session} state={state} panel={panel} toggle={toggle} name={project.name} />
       <Notes session={session} state={state} />
       {state.selection && !state.draft && <SelectionCard session={session} selection={state.selection} />}
-      {state.error && <ErrorSheet error={state.error} hasModel={state.hasModel} />}
+      {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
       <GetStarted project={project} open={panel === 'help'} onClose={() => setPanel(null)} />
-      {state.phase === 'loading' && !state.hasModel && <div className="loading">Loading the model…</div>}
+      {!state.updatedAt && !state.error && <div className="loading">Loading the model…</div>}
     </div>
   )
 }
