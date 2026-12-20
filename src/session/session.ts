@@ -4,9 +4,11 @@ import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
+import { readChoices, writeChoices } from '../studio/choices'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
-import { createViewer, type Daylight, type Described, type WallMode } from '../viewer/viewer'
+import { chosenIn } from '../viewer/decisions'
+import { createViewer, type Choices, type Daylight, type Decision, type Described, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
 
 export type Selection = Described & { point: Vector3Tuple }
@@ -22,6 +24,8 @@ export type SessionState = {
   levelNames: Record<number, string>
   level: number | null
   hasWalls: boolean
+  decisions: Decision[]
+  choices: Choices
   walls: WallMode
   daylight: Daylight
   plan: boolean
@@ -46,6 +50,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     levelNames: {},
     level: null,
     hasWalls: false,
+    decisions: [],
+    choices: {},
     walls: 'cutaway',
     daylight: 'day',
     plan: false,
@@ -68,6 +74,12 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   const historyReady = listSnapshots(folder).then(history => store.set({ history }))
+
+  let saved: Choices = {}
+  const choicesReady = readChoices(folder).then(read => {
+    saved = read
+    viewer.setChoices(saved)
+  })
 
   const stopWatching = watch(folder, changed => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
@@ -97,6 +109,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
     const result = await loadScene(root, fallback)
+    await choicesReady
     if (disposed) return null
 
     if (!result.ok) {
@@ -116,9 +129,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       levelNames: shown.levelNames,
       level: shown.level,
       hasWalls: shown.hasWalls,
+      decisions: shown.decisions,
+      choices: chosenIn(shown.decisions, saved),
     })
 
-    return { ...result, levels: shown.levels }
+    return { ...result, levels: shown.levels, decisions: shown.decisions }
   }
 
   async function reload() {
@@ -136,7 +151,19 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ history: await takeSnapshot(folder, sources, photograph, store.get().history) })
 
     await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, logs: result.logs, levels: result.levels, objects: viewer.inventory() })
+    await writeStatus(folder, { ok: true, logs: result.logs, levels: result.levels, decisions: result.decisions, objects: viewer.inventory() })
+  }
+
+  function choose(decision: string, option: string) {
+    saved = { ...saved, [decision]: option }
+    viewer.setChoices(saved)
+    store.set(state => ({ choices: chosenIn(state.decisions, saved) }))
+
+    enqueue(async () => {
+      await writeChoices(folder, store.get().choices)
+      const { error, preview } = store.get()
+      if (!error && !preview) await writePhotos(folder, viewer)
+    })
   }
 
   async function preview(snapshot: Snapshot) {
@@ -208,6 +235,10 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       viewer.setDaylight(daylight)
       store.set({ daylight })
     },
+    tryOption(decision: string, option: string | null) {
+      viewer.setChoices(option ? { ...saved, [decision]: option } : saved)
+    },
+    choose,
     setPlan(plan: boolean) {
       viewer.setPlan(plan)
       store.set({ plan })

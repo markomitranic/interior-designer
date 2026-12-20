@@ -3,6 +3,7 @@ import type { Opened } from '../folder/projects'
 import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { ActionBar } from './ActionBar'
+import { Decisions } from './Decisions'
 import { ErrorSheet } from './ErrorSheet'
 import { GetStarted } from './GetStarted'
 import { HistoryPanel, PreviewBanner } from './History'
@@ -54,6 +55,7 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
       <ActionBar session={session} state={state} panel={panel} toggle={toggle} name={project.name} />
+      <Decisions session={session} state={state} />
       <Notes session={session} state={state} />
       {state.selection && !state.draft && <SelectionCard session={session} selection={state.selection} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}

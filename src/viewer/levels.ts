@@ -22,12 +22,13 @@ export function findLevels(model: Object3D) {
   return [...levels].sort((a, b) => a - b)
 }
 
-export function showLevel(model: Object3D, active: number | null) {
-  model.traverse(object => {
-    const level = own(object)
-    if (level !== null) object.visible = active === null || level <= active
-    if (object.userData.roof === true) object.visible = active === null
-  })
+export const followsLevel = (object: Object3D) => own(object) !== null || object.userData.roof === true
+
+export function levelShows(object: Object3D, active: number | null) {
+  if (active === null) return true
+
+  const level = own(object)
+  return object.userData.roof !== true && (level === null || level <= active)
 }
 
 export function levelNames(model: Object3D) {

@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
-import { findLevels, floorOf, levelNames, levelOf, showLevel } from './levels'
+import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
+import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage, type Daylight } from './stage'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
-export type { Daylight, WallMode }
+export type { Choices, Daylight, Decision, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -106,12 +107,24 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let walls: ReturnType<typeof createWalls> | null = null
   let levels: number[] = []
   let level: number | null = null
+  let decisions: Decision[] = []
+  let choices: Choices = {}
   let wallMode: WallMode = 'cutaway'
   let highlighted: THREE.Object3D | null = null
   const frameListeners = new Set<() => void>()
 
   function cutWalls(camera: THREE.Camera) {
     walls?.update(camera, wallMode, level, levels[0] ?? null)
+  }
+
+  function reveal() {
+    if (!model) return
+
+    const chosen = chosenIn(decisions, choices)
+    model.traverse(object => {
+      if (followsLevel(object) || isOption(object)) object.visible = levelShows(object, level) && optionShows(object, chosen)
+    })
+    cutWalls(navigation.camera())
   }
 
   function render(camera: THREE.Camera) {
@@ -163,21 +176,21 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     levels = findLevels(next)
     level = !first && (level === null || levels.includes(level)) ? level : levels.at(-1)!
-    showLevel(next, level)
+    decisions = findDecisions(next)
 
     walls = createWalls(next)
+    reveal()
     fit(boundsOf(next))
     if (first) navigation.reset(visibleBounds(next), false)
 
-    return { levels, levelNames: levelNames(next), level, hasWalls: walls.count > 0 }
+    return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0 }
   }
 
   function setLevel(next: number | null) {
     level = next
     if (!model) return
 
-    showLevel(model, level)
-    cutWalls(navigation.camera())
+    reveal()
     const floor = level === null ? null : floorOf(model, level)
     if (floor !== null) navigation.stand(floor)
   }
@@ -303,6 +316,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
   return {
     show,
     setLevel,
+    setChoices(next: Choices) {
+      choices = next
+      reveal()
+    },
     setWalls(mode: WallMode) {
       wallMode = mode
       cutWalls(navigation.camera())

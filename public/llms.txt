@@ -38,17 +38,26 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
 - `userData.roof = true` on the roof. It only shows in Full, so the person can look into the top floor.
 - `userData.wall = true` on walls, and on anything that should hide with them: windows, doors, frames, skirting, pictures on the wall. The person can then cut the walls down like in The Sims: all of them, or only the ones facing the camera. Build each wall from its floor upwards as a closed mesh.
 
+## Open decisions
+
+When the person wants to compare options, such as the sofa on the left or on the right, a pendant or spotlights, a wall here or not, build every option into the same model and tag it. Only do this when they ask for options.
+
+- Set `userData.decision = 'Living room seating'` and `userData.option = 'Sofa left'` on each option. Everything with the same decision and option belongs together, and the viewer shows one option of each decision at a time. Tag a group and its children follow.
+- Give a decision two or three options. For "nothing here", make the option an empty `THREE.Group`, like `'No wall'`.
+- The person flips between the options in the Open Decisions rail on the left of the viewer. Their picks are in `.studio/decisions.json`, like `{ "Living room seating": "Sofa right" }`. A decision that isn't in there shows its first option.
+- When the person settles a decision, keep the option they picked, delete the others and remove both tags.
+
 ## The loop
 
 After each edit, wait until `.studio/status.json` is newer than your edit, then read it. It is written last, after the pictures.
 
-- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, and the centre and size of every named object in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95.
+- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, the open decisions with their options, and the centre and size of every named object in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95.
 - `.studio/view.png`: what the person sees right now. It also updates when they move the camera.
 - `.studio/overview.png`: the whole model from above at an angle, always from the same direction, with the walls the way the person has them set.
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.
 - `.studio/selection.json`: the object the person last clicked, and the exact point on it.
 
-The pictures show the floor the person is looking at and the floors below it, in the light they picked, day or evening. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, in the light they picked, day or evening, with the option they picked for each open decision. Look at them after every change, and fix what looks wrong before you report back.
 
 When the model fails, the viewer keeps showing the last version that worked and shows the error to the person too.
 

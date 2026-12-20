@@ -7,6 +7,7 @@ export type Status = {
   renderedAt: string
   error?: { message: string, file: string | null, line: number | null, column: number | null }
   logs: { level: string, text: string }[]
+  decisions?: { name: string, options: string[] }[]
   objects?: { name: string, centre: number[], size: number[] }[]
 }
 

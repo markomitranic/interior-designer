@@ -2,10 +2,10 @@ import { writeFile, type Folder } from '../folder/files'
 import type { Vector3Tuple } from 'three'
 import type { Log } from '../runtime/load'
 import type { SceneError } from '../runtime/errors'
-import type { Described, Viewer } from '../viewer/viewer'
+import type { Decision, Described, Viewer } from '../viewer/viewer'
 
 type Status =
-  | { ok: true, logs: Log[], levels: number[], objects: Described[] }
+  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
 export async function writeStatus(folder: Folder, status: Status) {

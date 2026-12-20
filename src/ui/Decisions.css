@@ -1,0 +1,155 @@
+.decisions {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  display: grid;
+  gap: 4px;
+  padding: 5px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  animation: fade 0.3s var(--ease);
+}
+
+.decision {
+  position: relative;
+}
+
+.decision:hover,
+.decision:has(:focus-visible) {
+  z-index: 1;
+}
+
+.decision-tile {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 640;
+  letter-spacing: 0.01em;
+  color: var(--ink-soft);
+  transition: background 0.15s, color 0.15s;
+}
+
+.decision:hover .decision-tile,
+.decision:has(:focus-visible) .decision-tile {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.pips {
+  display: flex;
+  gap: 3px;
+}
+
+.pips i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: background 0.15s;
+}
+
+.pips i.on {
+  background: var(--ink);
+}
+
+.decision-menu {
+  position: absolute;
+  top: -5px;
+  left: 100%;
+  padding-left: 12px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-4px);
+  transition: opacity 0.14s 0.12s, transform 0.14s var(--ease) 0.12s, visibility 0s 0.26s;
+}
+
+.decision:hover .decision-menu,
+.decision:has(:focus-visible) .decision-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.14s, transform 0.14s var(--ease), visibility 0s;
+}
+
+.decision-menu > div {
+  width: 252px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+}
+
+.decision-menu header {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px 8px;
+}
+
+.decision-menu header small {
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 620;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.decision-menu header strong {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 10px 5px 5px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.option:hover {
+  background: var(--hover);
+}
+
+.swatch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--well);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 640;
+  transition: background 0.15s, color 0.15s;
+}
+
+.option:hover .swatch {
+  color: var(--ink);
+}
+
+.option[aria-pressed='true'] .swatch {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 540;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
