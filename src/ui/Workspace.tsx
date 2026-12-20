@@ -15,8 +15,6 @@ import './Workspace.css'
 
 type Props = { project: Opened, onLeave: () => void }
 
-const CLICK_SLOP = 5
-
 export function Workspace({ project, onLeave }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [session, setSession] = useState<Session | null>(null)
@@ -35,37 +33,17 @@ export function Workspace({ project, onLeave }: Props) {
   return (
     <div className="workspace">
       <canvas ref={canvas} className="stage" tabIndex={-1} />
-      {session && <Overlays session={session} project={project} onLeave={onLeave} canvas={canvas.current!} />}
+      {session && <Overlays session={session} project={project} onLeave={onLeave} />}
     </div>
   )
 }
 
-type OverlayProps = { session: Session, project: Opened, onLeave: () => void, canvas: HTMLCanvasElement }
+type OverlayProps = { session: Session, project: Opened, onLeave: () => void }
 
-function Overlays({ session, project, onLeave, canvas }: OverlayProps) {
+function Overlays({ session, project, onLeave }: OverlayProps) {
   const state = useStore(session.store)
   const [panel, setPanel] = useState<'history' | 'help' | null>(null)
   const toggle = (next: 'history' | 'help') => setPanel(current => current === next ? null : next)
-
-  useEffect(() => {
-    let down = { x: 0, y: 0 }
-    const press = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY } }
-    const release = (event: PointerEvent) => {
-      if (event.button !== 0 || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return
-      session.click(event.clientX, event.clientY)
-    }
-    const focus = (event: MouseEvent) => session.focus(event.clientX, event.clientY)
-
-    canvas.addEventListener('pointerdown', press)
-    canvas.addEventListener('pointerup', release)
-    canvas.addEventListener('dblclick', focus)
-
-    return () => {
-      canvas.removeEventListener('pointerdown', press)
-      canvas.removeEventListener('pointerup', release)
-      canvas.removeEventListener('dblclick', focus)
-    }
-  }, [session, canvas])
 
   useShortcuts(session, state, { toggle, close: () => setPanel(null), panel })
 
