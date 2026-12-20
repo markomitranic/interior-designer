@@ -14,7 +14,7 @@ test('a new project in an empty folder gets a starter model and the guide for ag
   const project = await openProject(page, 'Kitchen')
 
   await expect(page.getByTestId('get-started')).toContainText('Your project is ready')
-  await expect(page.getByText('Kitchen').first()).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('Kitchen')
 
   const status = await project.rendered()
   expect(status.ok).toBe(true)
@@ -97,7 +97,7 @@ test('the last project opens again after a reload, and switching goes back to th
   await openProject(page, 'Bedroom')
   await page.reload()
   await expect(page.getByTestId('status')).toBeVisible()
-  await expect(page.getByText('Bedroom').first()).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText('Bedroom')
 
   await page.getByRole('button', { name: 'Switch project' }).click()
   await expect(page.getByRole('button', { name: /^Bedroom/ })).toBeVisible()

@@ -95,6 +95,11 @@ export function folder(page: Page, name: string) {
   }
 }
 
+export async function clickCentre(page: Page) {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.click(width / 2, height / 2)
+}
+
 export async function openProject(page: Page, name: string, files: Files = {}) {
   await page.goto('/')
   const project = folder(page, name)

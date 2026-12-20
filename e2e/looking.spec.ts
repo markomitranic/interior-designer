@@ -1,10 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { openProject, scene } from './folder'
-
-const clickCentre = async (page: Page) => {
-  const { width, height } = page.viewportSize()!
-  await page.mouse.click(width / 2, height / 2)
-}
+import { expect, test } from '@playwright/test'
+import { clickCentre, openProject, scene } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()

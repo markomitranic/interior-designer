@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openProject, scene } from './folder'
+import { clickCentre, openProject, scene } from './folder'
 
 test('a note pinned on the model lands in notes.json, and disappears when the agent removes it', async ({ page }) => {
   const project = await openProject(page, 'Notes', {
@@ -13,8 +13,7 @@ export default shelf
   await project.rendered()
 
   await page.keyboard.press('n')
-  const { width, height } = page.viewportSize()!
-  await page.mouse.click(width / 2, height / 2)
+  await clickCentre(page)
   await page.getByPlaceholder('What should change here?').fill('Make this 180 cm wide')
   await page.getByRole('button', { name: 'Pin note' }).click()
 
@@ -38,8 +37,7 @@ export default cabinet
   })
   await project.rendered()
 
-  const { width, height } = page.viewportSize()!
-  await page.mouse.click(width / 2, height / 2)
+  await clickCentre(page)
   await page.getByRole('button', { name: 'Note here' }).click()
   await page.getByPlaceholder('What should change here?').fill('Walnut instead')
   await page.keyboard.press('Meta+Enter')
