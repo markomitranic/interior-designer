@@ -40,11 +40,11 @@ export function ViewBar({ session, state }: { session: Session, state: SessionSt
         <button aria-pressed={state.plan} onClick={() => session.setPlan(true)}>Plan</button>
       </div>
 
-      <button className="icon-button" onClick={session.frame} data-tip="Show everything  F" aria-label="Show everything">
+      <button className="icon-button" onClick={session.viewer.frame} data-tip="Show everything  F" aria-label="Show everything">
         <Maximize size={17} />
       </button>
 
-      <button className="icon-button" onClick={session.resetCamera} data-tip="Reset camera  R" aria-label="Reset camera">
+      <button className="icon-button" onClick={session.viewer.resetCamera} data-tip="Reset camera  R" aria-label="Reset camera">
         <RotateCcw size={17} />
       </button>
     </nav>

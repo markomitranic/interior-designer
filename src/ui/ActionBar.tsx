@@ -14,7 +14,7 @@ type Props = {
 
 export function ActionBar({ session, state, name, panel, toggle }: Props) {
   async function screenshot() {
-    const blob = await session.screenshot()
+    const blob = await session.viewer.screenshot()
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
     link.download = `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.png`

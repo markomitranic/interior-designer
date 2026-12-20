@@ -23,10 +23,10 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           else session.clearSelection()
           break
         case 'f':
-          session.frame()
+          session.viewer.frame()
           break
         case 'r':
-          session.resetCamera()
+          session.viewer.resetCamera()
           break
         case 'p':
           session.setPlan(!state.plan)

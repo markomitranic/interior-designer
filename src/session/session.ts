@@ -194,8 +194,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     viewer,
 
     clearSelection: () => select(null),
-    frame: () => viewer.frame(),
-    resetCamera: () => viewer.resetCamera(),
     setWalls(walls: WallMode) {
       viewer.setWalls(walls)
       store.set({ walls })
@@ -224,8 +222,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       await restoreSnapshot(folder, snapshot)
       await reload()
     }),
-
-    screenshot: () => viewer.screenshot(),
 
     dispose() {
       disposed = true
