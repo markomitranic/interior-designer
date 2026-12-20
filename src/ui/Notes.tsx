@@ -1,10 +1,11 @@
 import { Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { Vector3Tuple } from 'three'
 import type { Session, SessionState } from '../session/session'
 import { ago } from './time'
 import './Notes.css'
 
-type PinProps = { session: Session, at: number[], className: string, children: ReactNode }
+type PinProps = { session: Session, at: Vector3Tuple, className: string, children: ReactNode }
 
 function Pin({ session, at, className, children }: PinProps) {
   const element = useRef<HTMLDivElement>(null)
@@ -45,7 +46,7 @@ export function Notes({ session, state }: { session: Session, state: SessionStat
   )
 }
 
-function Composer({ session, at, object }: { session: Session, at: number[], object: string | null }) {
+function Composer({ session, at, object }: { session: Session, at: Vector3Tuple, object: string | null }) {
   const [text, setText] = useState('')
 
   function keys(event: KeyboardEvent) {

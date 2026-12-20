@@ -1,4 +1,5 @@
 import { writeFile, type Folder } from '../folder/files'
+import type { Vector3Tuple } from 'three'
 import type { Log } from '../runtime/load'
 import type { SceneError } from '../runtime/errors'
 import type { Described, Viewer } from '../viewer/viewer'
@@ -22,7 +23,7 @@ export async function writePhotos(folder: Folder, viewer: Viewer) {
   await writeFile(folder, '.studio/top.png', await viewer.photograph('top'))
 }
 
-export async function writeSelection(folder: Folder, selection: Described & { point: number[] }) {
+export async function writeSelection(folder: Folder, selection: Described & { point: Vector3Tuple }) {
   const report = { pickedAt: new Date().toISOString(), ...selection }
   await writeFile(folder, '.studio/selection.json', `${JSON.stringify(report, null, 2)}\n`)
 }

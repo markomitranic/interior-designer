@@ -1,9 +1,10 @@
+import type { Vector3Tuple } from 'three'
 import { readText, writeFile, type Folder } from '../folder/files'
 
 export type Note = {
   id: string
   text: string
-  at: number[]
+  at: Vector3Tuple
   object: string | null
   createdAt: string
 }

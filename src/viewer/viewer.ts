@@ -11,15 +11,17 @@ export type Photo = 'view' | 'overview' | 'top'
 
 export type Described = {
   name: string
-  centre: number[]
-  size: number[]
+  centre: THREE.Vector3Tuple
+  size: THREE.Vector3Tuple
   level?: number
   wall?: true
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0)
 
-const metres = (vector: THREE.Vector3) => vector.toArray().map(value => Math.round(value * 1000) / 1000)
+const round = (value: number) => Math.round(value * 1000) / 1000
+
+const metres = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [round(x), round(y), round(z)]
 
 const ROOM = new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
 
@@ -270,7 +272,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   const projected = new THREE.Vector3()
 
-  function toScreen([x, y, z]: number[]) {
+  function toScreen([x, y, z]: THREE.Vector3Tuple) {
     projected.set(x, y, z).project(navigation.camera())
     return {
       x: (projected.x + 1) / 2 * canvas.clientWidth,

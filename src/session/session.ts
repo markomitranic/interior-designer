@@ -1,4 +1,4 @@
-import type { Object3D } from 'three'
+import type { Object3D, Vector3Tuple } from 'three'
 import { watch } from '../bridge/watch'
 import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
@@ -9,9 +9,9 @@ import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/r
 import { createViewer, type Described, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
 
-export type Selection = Described & { point: number[] }
+export type Selection = Described & { point: Vector3Tuple }
 
-export type Draft = { at: number[], object: string | null }
+export type Draft = { at: Vector3Tuple, object: string | null }
 
 export type ShownError = SceneError & { excerpt: { number: number, text: string }[] | null }
 
@@ -85,7 +85,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ notes: await readNotes(folder) })
   }
 
-  function select(picked: { object: Object3D | null, point: number[] } | null) {
+  function select(picked: { object: Object3D | null, point: Vector3Tuple } | null) {
     const selection = picked?.object ? { ...viewer.describe(picked.object), point: picked.point } : null
 
     viewer.highlight(picked?.object ?? null)
