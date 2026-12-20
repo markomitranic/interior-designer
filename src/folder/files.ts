@@ -5,11 +5,7 @@ export type ProjectFile = { path: string, file: File }
 async function locate(folder: Folder, path: string, create = false) {
   const parts = path.split('/').filter(Boolean)
   const name = parts.pop() ?? ''
-
-  let directory = folder
-  for (const part of parts) directory = await directory.getDirectoryHandle(part, { create })
-
-  return { directory, name }
+  return { directory: await openFolder(folder, parts.join('/'), create), name }
 }
 
 export async function readFile(folder: Folder, path: string) {
