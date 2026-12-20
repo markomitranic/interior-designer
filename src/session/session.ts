@@ -66,7 +66,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   const historyReady = listSnapshots(folder).then(history => store.set({ history }))
 
-  const stopWatching = watch(folder, ({ changed }) => {
+  const stopWatching = watch(folder, changed => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
     if (changed.some(affectsModel)) enqueue(reload)
   })

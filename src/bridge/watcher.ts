@@ -1,23 +1,29 @@
-import { listFiles, type Folder } from '../folder/files'
+import { listFiles, type Folder, type ProjectFile } from '../folder/files'
 
-export type Listing = [path: string, modified: number, size: number][]
+type Stamps = Map<string, string>
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
+const stampsOf = (files: ProjectFile[]): Stamps => new Map(files.map(({ path, file }) => [path, `${file.lastModified}:${file.size}`]))
+
+const differences = (before: Stamps, after: Stamps) =>
+  [...new Set([...before.keys(), ...after.keys()])].filter(path => before.get(path) !== after.get(path))
+
 onmessage = async ({ data: folder }: MessageEvent<Folder>) => {
-  let previous = ''
-  let posted = ''
+  let known: Stamps = new Map()
+  let previous: Stamps = new Map()
 
   for (;;) {
     const files = await listFiles(folder).catch(() => null)
-    const signature = files ? JSON.stringify(files.map(({ path, file }) => [path, file.lastModified, file.size])) : previous
+    const current = files ? stampsOf(files) : previous
 
-    if (signature === previous && signature !== posted) {
-      posted = signature
-      postMessage(JSON.parse(signature))
+    if (!differences(previous, current).length) {
+      const changed = differences(known, current)
+      if (changed.length) postMessage(changed)
+      known = current
     }
 
-    previous = signature
+    previous = current
     await sleep(200)
   }
 }
