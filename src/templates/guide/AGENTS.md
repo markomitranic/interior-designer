@@ -8,8 +8,9 @@ You are the editor. The person only looks: they orbit the camera, click objects 
 
 - `scene.js` is an ES module. Its default export is a `THREE.Object3D` (usually a `THREE.Group`), or a function, sync or async, that returns one.
 - Import three.js as `import * as THREE from 'three'`. Add-ons come from `three/addons/...`, for example `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'`. Both are the viewer's own copy, three.js r187.
-- Split the model into as many files as you like and import them with relative paths, such as `import { sofa } from './furniture/sofa.js'`. Any `.js` or `.mjs` file in the folder can be imported. Other packages can come from a CDN by full URL, such as `https://esm.sh/...`.
+- Split the model into as many files as you like and import them with relative paths, such as `import { sofa } from './furniture/sofa.js'`. Any `.js` or `.mjs` file in the folder can be imported.
 - Load assets relative to the module: `new URL('./assets/oak.jpg', import.meta.url)`. Textures, `.glb` models and anything else in the folder are served this way.
+- Nothing loads from the internet: the app blocks it. To use a package, texture or model from the web, download it into the folder and import it from there.
 - Don't create a renderer, camera, controls, ground, sky or the main lights. The viewer owns those. Every mesh casts and receives shadows unless you set `userData.shadow = false` on it.
 - You may add small lights, such as a `THREE.PointLight` inside a lamp. Leave `castShadow` off on them.
 

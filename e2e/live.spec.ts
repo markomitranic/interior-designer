@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openProject, scene } from './folder'
+import { folder, openProject, scene } from './folder'
 
 const boxAt = (x: number) => scene(`
 const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), new THREE.MeshStandardMaterial())
@@ -14,6 +14,25 @@ test('the model reloads when the agent edits scene.js', async ({ page }) => {
 
   const moved = await project.edit('scene.js', boxAt(3))
   expect(moved.objects?.[0].centre).toEqual([3, 0.5, 0])
+})
+
+test('two projects can be open side by side in two tabs', async ({ page, context }) => {
+  const first = await openProject(page, 'First', { 'scene.js': boxAt(0) })
+  await first.rendered()
+
+  const tab = await context.newPage()
+  await tab.goto('/')
+  await tab.getByRole('button', { name: 'Switch project' }).click()
+  const second = folder(tab, 'Second')
+  await second.fill({ 'scene.js': boxAt(5) })
+  await second.offerToPicker()
+  await tab.getByRole('button', { name: 'Open project' }).click()
+  await tab.getByRole('dialog').getByRole('button', { name: 'Open project' }).click()
+  expect((await second.rendered()).objects?.[0].centre).toEqual([5, 0.5, 0])
+
+  const moved = await first.edit('scene.js', boxAt(3))
+  expect(moved.objects?.[0].centre).toEqual([3, 0.5, 0])
+  expect((await second.status())?.objects?.[0].centre).toEqual([5, 0.5, 0])
 })
 
 test('editing a module that scene.js imports reloads the model too', async ({ page }) => {
@@ -72,4 +91,17 @@ test('every render leaves pictures for the agent', async ({ page }) => {
   await project.rendered()
 
   expect(await project.list('.studio')).toEqual(expect.arrayContaining(['overview.png', 'status.json', 'top.png', 'view.png']))
+})
+
+test('a model cannot reach the internet, only its own folder', async ({ page }) => {
+  const project = await openProject(page, 'Offline', {
+    'scene.js': scene(`
+const reached = await fetch('https://example.com/', { mode: 'no-cors' }).then(() => 'reached', () => 'blocked')
+const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())
+box.name = 'Internet ' + reached
+export default box
+`),
+  })
+
+  expect((await project.rendered()).objects?.[0].name).toBe('Internet blocked')
 })
