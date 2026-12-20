@@ -20,11 +20,11 @@ const DOWN = new THREE.Vector3(0, -1, 0)
 
 const metres = (vector: THREE.Vector3) => vector.toArray().map(value => Math.round(value * 1000) / 1000)
 
-function boundsOf(object: THREE.Object3D) {
-  const box = new THREE.Box3().setFromObject(object)
-  if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
-  return box
-}
+const ROOM = new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
+
+const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
+
+const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
 
 function visibleBounds(root: THREE.Object3D) {
   const box = new THREE.Box3()
@@ -32,8 +32,7 @@ function visibleBounds(root: THREE.Object3D) {
     if ((node as THREE.Mesh).isMesh) box.expandByObject(node)
   })
 
-  if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
-  return box
+  return orRoom(box)
 }
 
 function ownBox(object: THREE.Object3D) {
@@ -132,7 +131,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   })
 
   function bounds() {
-    return model ? visibleBounds(model) : boundsOf(new THREE.Object3D())
+    return model ? visibleBounds(model) : ROOM.clone()
   }
 
   function show(next: THREE.Object3D) {
