@@ -9,9 +9,9 @@ const clickCentre = async (page: Page) => {
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
 const wall = (name, [width, depth], [x, z]) => {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 3, depth), plaster)
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 4, depth), plaster)
   mesh.name = name
-  mesh.position.set(x, 1.5, z)
+  mesh.position.set(x, 2, z)
   mesh.userData.wall = true
   return mesh
 }
@@ -48,21 +48,21 @@ export default house
 test('clicking an object shows its size and tells the agent what was clicked', async ({ page }) => {
   const project = await openProject(page, 'Clicking', {
     'scene.js': scene(`
-const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.95), new THREE.MeshStandardMaterial())
-sofa.name = 'Sofa 220×95'
-sofa.position.y = 0.4
-export default sofa
+const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial())
+wardrobe.name = 'Wardrobe 220×60'
+wardrobe.position.y = 1.05
+export default wardrobe
 `),
   })
   await project.rendered()
 
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Sofa 220×95')
+  await expect(page.getByTestId('selection')).toContainText('Wardrobe 220×60')
   await expect(page.getByTestId('selection')).toContainText('220cm')
 
-  await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') || '{}').name).toBe('Sofa 220×95')
+  await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') || '{}').name).toBe('Wardrobe 220×60')
   const selection = JSON.parse((await project.read('.studio/selection.json'))!)
-  expect(selection.size).toEqual([2.2, 0.8, 0.95])
+  expect(selection.size).toEqual([2.2, 2.1, 0.6])
   expect(selection.point).toHaveLength(3)
 
   await page.keyboard.press('Escape')

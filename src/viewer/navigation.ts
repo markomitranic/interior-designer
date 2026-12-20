@@ -285,8 +285,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     if (planView) return frame(box, animate)
 
     const centre = box.getCenter(new THREE.Vector3())
-    const heights = heightsBelow(new THREE.Vector3(centre.x, box.max.y + 1, centre.z))
-    ground = heights.length ? Math.min(...heights) : box.min.y
+    ground = box.min.y
 
     const pivot = new THREE.Vector3(centre.x, head(), centre.z)
     farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate) * 3)
