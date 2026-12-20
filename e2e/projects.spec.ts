@@ -10,7 +10,7 @@ export default column
 
 const guide = (page: Page) => page.evaluate(() => fetch('/llms.txt').then(response => response.text()))
 
-test('a new project in an empty folder gets a starter model and the guide for agents', async ({ page }) => {
+test('a new project in an empty folder starts as a copy of the demo room, with the guide for agents', async ({ page }) => {
   const project = await openProject(page, 'Kitchen')
 
   await expect(page.getByTestId('get-started')).toContainText('Your project is ready')
@@ -18,9 +18,24 @@ test('a new project in an empty folder gets a starter model and the guide for ag
 
   const status = await project.rendered()
   expect(status.ok).toBe(true)
-  expect(status.objects?.map(object => object.name)).toEqual(['Floor 400×300'])
+  expect(status.logs).toEqual([])
+  expect(status.objects?.map(object => object.name)).toContain('Sofa 220×95')
   expect(await project.read('AGENTS.md')).toContain('You are the editor')
   expect(await project.read('CLAUDE.md')).toBe('@AGENTS.md\n')
+})
+
+test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
+  const project = await openProject(page, 'Studio')
+  await project.rendered()
+
+  await project.write('scene.js', column)
+  await project.remove('furniture.js')
+  await expect.poll(async () => (await project.status())?.objects?.map(object => object.name)).toEqual(['Column 100×100'])
+
+  await page.reload()
+  await expect(page.getByTestId('status')).toBeVisible()
+  expect(await project.read('furniture.js')).toBeNull()
+  expect(await project.read('scene.js')).toBe(column)
 })
 
 test('opening a folder that already has a model asks for trust first', async ({ page }) => {

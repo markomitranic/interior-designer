@@ -3,7 +3,7 @@ import type { Opened } from '../folder/projects'
 import { toast } from './toast'
 import './GetStarted.css'
 
-const PROMPT = 'Read AGENTS.md in this folder. Then build a 3D model of my living room. Ask me for the measurements and the furniture you need first.'
+const PROMPT = 'Read AGENTS.md in this folder. Then replace the sample room with a 3D model of my living room. Ask me for the measurements and the furniture you need first.'
 
 const camera = [
   ['Drag', 'Orbit'],

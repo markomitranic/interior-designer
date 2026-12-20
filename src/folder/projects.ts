@@ -1,6 +1,6 @@
 import { hasPermission, listFiles, type Folder } from './files'
 import { findRecent, rememberRecent } from './recents'
-import { resetGuide, seed, type Template } from './templates'
+import { copyDemo, resetGuide } from './templates'
 
 export type Opened = { folder: Folder, name: string, fresh: boolean }
 
@@ -27,20 +27,21 @@ export async function inspect(folder: Folder) {
   return { found, known: Boolean(await findRecent(folder)), agentFiles: [...settings.sort(), ...guides] }
 }
 
-async function prepare(folder: Folder, template: Template) {
-  await seed(folder, template)
+async function prepare(folder: Folder) {
   await resetGuide(folder)
   await rememberRecent(folder)
 }
 
 export async function startProject(folder: Folder): Promise<Opened> {
-  await prepare(folder, 'new')
+  await copyDemo(folder, { replace: false })
+  await prepare(folder)
   return { folder, name: folder.name, fresh: true }
 }
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
   if (!await hasPermission(folder, true)) throw new Error(`Interior Designer needs permission to edit “${folder.name}”.`)
-  await prepare(folder, await isDemo(folder) ? 'demo' : 'new')
+  if (await isDemo(folder)) await copyDemo(folder, { replace: true })
+  await prepare(folder)
   return { folder, name: folder.name, fresh: false }
 }
 
@@ -59,7 +60,8 @@ async function isDemo(folder: Folder) {
 export async function openDemo(): Promise<Opened> {
   const storage = await navigator.storage.getDirectory()
   const folder = await storage.getDirectoryHandle(DEMO, { create: true })
-  await prepare(folder, 'demo')
+  await copyDemo(folder, { replace: true })
+  await prepare(folder)
   return { folder, name: DEMO, fresh: false }
 }
 

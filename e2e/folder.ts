@@ -38,6 +38,13 @@ export function folder(page: Page, name: string) {
     }, { name, path })
   }
 
+  async function remove(path: string) {
+    await page.evaluate(async ({ name, path }) => {
+      const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+      await directory.removeEntry(path)
+    }, { name, path })
+  }
+
   async function list(path = '') {
     return page.evaluate(async ({ name, path }) => {
       try {
@@ -61,6 +68,7 @@ export function folder(page: Page, name: string) {
     name,
     write,
     read,
+    remove,
     list,
     status,
 

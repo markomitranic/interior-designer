@@ -1,17 +1,12 @@
 import { readFile, writeFile, type Folder } from './files'
 
-const sources = import.meta.glob<string>('../templates/**/*', { query: '?raw', import: 'default', eager: true })
+const demo = import.meta.glob<string>('../demo/*', { query: '?raw', import: 'default', eager: true })
 
-export type Template = 'new' | 'demo'
-
-export async function seed(folder: Folder, template: Template) {
-  for (const [source, content] of Object.entries(sources)) {
-    const [, , set, ...parts] = source.split('/')
-    const path = parts.join('/')
-    if (set !== template) continue
-
+export async function copyDemo(folder: Folder, { replace }: { replace: boolean }) {
+  for (const [source, content] of Object.entries(demo)) {
+    const path = source.split('/').pop()!
     const exists = await readFile(folder, path).then(() => true, () => false)
-    if (template === 'demo' || !exists) await writeFile(folder, path, content)
+    if (replace || !exists) await writeFile(folder, path, content)
   }
 }
 
