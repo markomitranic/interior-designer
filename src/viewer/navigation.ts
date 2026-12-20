@@ -15,6 +15,8 @@ const WALK_SPEED = 2
 const CLIMB_SPEED = 1.5
 const TURN_SPEED = 1.5
 const LEVEL_VIEW = 0.25
+const FIELD_OF_VIEW = 105
+const WIDEST_VERTICAL = 100
 
 export type HeightsBelow = (point: THREE.Vector3) => number[]
 
@@ -23,6 +25,12 @@ type Pose = { target: THREE.Vector3, position: THREE.Vector3 }
 type Flight = { from: Pose, to: Pose, start: number }
 
 const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+
+function verticalFieldOfView(aspect: number) {
+  const across = THREE.MathUtils.degToRad(FIELD_OF_VIEW)
+  const vertical = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across / 2) / aspect))
+  return Math.min(vertical, WIDEST_VERTICAL)
+}
 
 function fitDistance(camera: THREE.PerspectiveCamera, sphere: THREE.Sphere) {
   const vertical = THREE.MathUtils.degToRad(camera.fov)
@@ -316,6 +324,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   function resize(aspect: number) {
     perspective.aspect = aspect
+    perspective.fov = verticalFieldOfView(aspect)
     perspective.updateProjectionMatrix()
 
     plan.left = -aspect
