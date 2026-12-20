@@ -127,7 +127,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   canvas.addEventListener('wheel', wheel, { passive: false })
 
   function followGround() {
-    const near = heightsBelow(orbit.target).filter(y => Math.abs(y - ground) <= STEP)
+    const near = heightsBelow(orbit.target).filter(y => y <= ground + STEP)
     if (near.length) ground = Math.max(...near)
 
     const lift = head() - orbit.target.y
