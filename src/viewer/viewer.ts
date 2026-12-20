@@ -108,8 +108,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const frameListeners = new Set<() => void>()
 
   function render(camera: THREE.Camera) {
-    const standing = camera === navigation.camera() && navigation.isWalking()
-    walls?.update(camera, standing ? 'up' : wallMode, level, levels[0] ?? null)
+    walls?.update(camera, wallMode, level, levels[0] ?? null)
     renderer.render(scene, camera)
   }
 
@@ -161,7 +160,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     walls = createWalls(next)
     fit(boundsOf(next))
-    if (first) navigation.frame(visibleBounds(next), false)
+    if (first) navigation.reset(visibleBounds(next), false)
 
     return { levels, levelNames: levelNames(next), level, hasWalls: walls.count > 0 }
   }
@@ -232,12 +231,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function focus(object: THREE.Object3D) {
-    if (navigation.isPlan()) return
-    const box = boundsOf(object)
-    const size = box.getSize(new THREE.Vector3()).length()
-    const target = box.getCenter(new THREE.Vector3())
-    const current = navigation.camera().position.clone().sub(target).normalize()
-    navigation.fly({ target, position: target.clone().addScaledVector(current, Math.max(size * 1.6, 1.2)) })
+    navigation.focus(boundsOf(object))
   }
 
   function photograph(kind: Photo, width = 1280, type = 'image/png') {
@@ -317,7 +311,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     toScreen,
     findByName: (name: string) => model?.getObjectByName(name) ?? null,
     onCameraChange: navigation.onChange,
-    onWalkChange: navigation.onWalkChange,
     onFrame(listener: () => void) {
       frameListeners.add(listener)
       return () => { frameListeners.delete(listener) }

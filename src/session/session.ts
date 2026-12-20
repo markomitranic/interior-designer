@@ -27,7 +27,6 @@ export type SessionState = {
   hasWalls: boolean
   walls: WallMode
   plan: boolean
-  walking: boolean
   selection: Selection | null
   notes: Note[]
   placing: boolean
@@ -53,7 +52,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     hasWalls: false,
     walls: 'cutaway',
     plan: false,
-    walking: false,
     selection: null,
     notes: [],
     placing: false,
@@ -79,8 +77,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
     if (changed.some(affectsModel)) enqueue(() => render(null))
   })
-
-  const stopWalking = viewer.onWalkChange(walking => store.set({ walking }))
 
   const stopListening = viewer.onCameraChange(() => {
     clearTimeout(rest)
@@ -216,7 +212,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       clearTimeout(rest)
       stopWatching()
       stopListening()
-      stopWalking()
       viewer.dispose()
     },
   }

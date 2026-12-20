@@ -43,33 +43,6 @@
   animation: rise 0.2s var(--ease);
 }
 
-.walking-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  font-size: 13.5px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  animation: rise 0.25s var(--ease);
-  pointer-events: none;
-}
-
-.walking-hint > span:first-child {
-  font-weight: 620;
-}
-
-.walking-keys {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-}
-
 .loading {
   position: absolute;
   inset: 0;
