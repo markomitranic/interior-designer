@@ -9,6 +9,8 @@ export type Loaded =
   | { ok: true, model: Object3D, logs: Log[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
+const PATIENCE_MS = 20_000
+
 let version = 0
 
 function format(value: unknown) {
@@ -20,6 +22,21 @@ function format(value: unknown) {
   } catch {
     return String(value)
   }
+}
+
+function giveUp() {
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`scene.js didn’t finish within ${PATIENCE_MS / 1000} seconds. Something in it waits forever, often a loader without an error callback.`)), PATIENCE_MS)
+  })
+
+  return { expired, cancel: () => clearTimeout(timer) }
+}
+
+async function build(url: string) {
+  const module = await import(/* @vite-ignore */ `${url}scene.js`)
+  return typeof module.default === 'function' ? await module.default() : module.default
 }
 
 function captureConsole(logs: Log[]) {
@@ -37,16 +54,17 @@ export async function loadScene(root: Folder, fallback: Folder | null): Promise<
   const { url, missing } = mount(++version, root, fallback)
   const logs: Log[] = []
   const restore = captureConsole(logs)
+  const patience = giveUp()
 
   try {
-    const module = await import(/* @vite-ignore */ `${url}scene.js`)
-    const made = typeof module.default === 'function' ? await module.default() : module.default
+    const made = await Promise.race([build(url), patience.expired])
     if (!made?.isObject3D) throw new ShapeError()
 
     return { ok: true, model: made, logs }
   } catch (thrown) {
     return { ok: false, error: await describeError(thrown, root, missing), logs }
   } finally {
+    patience.cancel()
     restore()
   }
 }

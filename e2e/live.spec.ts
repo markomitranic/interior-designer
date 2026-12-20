@@ -64,6 +64,20 @@ export default shelf
   expect((await project.rendered()).objects?.[0].size[0]).toBe(1.5)
 })
 
+test('a model that never finishes loading reports an error instead of hanging', async ({ page }) => {
+  test.slow()
+  const project = await openProject(page, 'Stuck', {
+    'scene.js': scene(`
+await new Promise(() => {})
+export default new THREE.Group()
+`),
+  })
+
+  const status = await project.rendered()
+  expect(status.ok).toBe(false)
+  expect(status.error?.message).toContain('didn’t finish')
+})
+
 test('a model can use three.js add-ons, textures from its folder and an async default export', async ({ page }) => {
   const project = await openProject(page, 'Textured')
   await project.rendered()
