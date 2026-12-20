@@ -129,7 +129,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   canvas.addEventListener('wheel', wheel, { passive: false })
 
   function followGround() {
-    const near = heightsBelow(orbit.target).filter(y => y <= ground + STEP)
+    const eyes = new THREE.Vector3(orbit.target.x, head(), orbit.target.z)
+    const near = heightsBelow(eyes).filter(y => y <= ground + STEP)
     if (near.length) ground = Math.max(...near)
 
     const lift = head() - orbit.target.y
