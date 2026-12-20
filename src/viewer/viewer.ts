@@ -193,7 +193,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       if (current.name) named = current
     }
 
-    return { object: named, point: hit.point }
+    return { object: named, point: metres(hit.point) }
   }
 
   function heightsBelow(point: THREE.Vector3) {

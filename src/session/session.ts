@@ -141,14 +141,13 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   function click(clientX: number, clientY: number) {
     const hit = viewer.pick(clientX, clientY)
-    const point = hit ? hit.point.toArray().map(value => Math.round(value * 1000) / 1000) : null
 
     if (store.get().placing) {
-      if (point) store.set({ placing: false, draft: { at: point, object: hit?.object?.name ?? null } })
+      if (hit) store.set({ placing: false, draft: { at: hit.point, object: hit.object?.name ?? null } })
       return
     }
 
-    select(hit?.object ?? null, point)
+    select(hit?.object ?? null, hit?.point ?? null)
     const selection = store.get().selection
     if (selection?.point) enqueue(() => writeSelection(folder, { ...selection, point: selection.point! }))
   }
