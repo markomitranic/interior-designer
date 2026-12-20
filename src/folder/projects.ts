@@ -8,17 +8,21 @@ export type Found = 'empty' | 'project' | 'other'
 
 const DEMO = 'Demo room'
 
-const agentSettings = ['.agents', '.claude', '.codex', '.cursor', '.cursorrules', '.gemini', '.mcp.json', '.windsurfrules', 'CLAUDE.local.md', 'GEMINI.md']
+const agentSettings = [
+  '.agents', '.claude', '.clinerules', '.codex', '.cursor', '.cursorrules', '.gemini', '.github', '.kiro', '.mcp.json',
+  '.roo', '.vscode', '.windsurf', '.windsurfrules', 'AGENT.md', 'CLAUDE.local.md', 'GEMINI.md', 'opencode.json',
+]
 
 export async function inspect(folder: Folder) {
   const files = await listFiles(folder)
-  const hasScene = files.some(file => file.path === 'scene.js')
-  const found: Found = hasScene ? 'project' : files.length ? 'other' : 'empty'
 
   const settings: string[] = []
   for await (const name of folder.keys()) if (agentSettings.includes(name)) settings.push(name)
 
-  const guides = files.map(file => file.path).filter(path => /\/(AGENTS|CLAUDE)\.md$/.test(path))
+  const guides = files.map(file => file.path).filter(path => /\/(AGENTS?|CLAUDE|GEMINI)\.md$/.test(path))
+
+  const hasScene = files.some(file => file.path === 'scene.js')
+  const found: Found = hasScene ? 'project' : files.length || settings.length ? 'other' : 'empty'
 
   return { found, known: Boolean(await findRecent(folder)), agentFiles: [...settings.sort(), ...guides] }
 }

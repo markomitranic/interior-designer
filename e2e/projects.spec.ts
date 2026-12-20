@@ -82,6 +82,17 @@ test('opening someone else\'s folder names the settings for AI tools it carries'
   await expect(files).toHaveText(['.claude', 'GEMINI.md', 'furniture/CLAUDE.md'])
 })
 
+test('a folder that only holds settings for AI tools is not treated as empty', async ({ page }) => {
+  await page.goto('/')
+  const project = folder(page, 'Hidden')
+  await project.fill({ '.claude/settings.json': '{}', '.mcp.json': '{}' })
+  await project.offerToPicker()
+
+  await page.getByRole('button', { name: 'New project' }).click()
+  const files = page.getByRole('dialog').locator('.agent-files li')
+  await expect(files).toHaveText(['.claude', '.mcp.json'])
+})
+
 test('the last project opens again after a reload, and switching goes back to the start', async ({ page }) => {
   await openProject(page, 'Bedroom')
   await page.reload()
