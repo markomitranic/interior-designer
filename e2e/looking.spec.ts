@@ -99,6 +99,33 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('Full shows the whole house with its roof, and a floor hides the roof', async ({ page }) => {
+  const project = await openProject(page, 'Roofed', {
+    'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
+roof.userData.roof = true
+house.add(roof)
+export default house`),
+  })
+  await project.rendered()
+
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Upper block')
+
+  await page.keyboard.press('PageUp')
+  await expect(page.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Roof')
+})
+
+test('a model without floors still gets Ground and Full', async ({ page }) => {
+  const project = await openProject(page, 'Flat', { 'scene.js': house.replace(/mesh.userData.level = level\n/, '') })
+  await project.rendered()
+
+  const floors = page.getByRole('group', { name: 'Floor' }).getByRole('button')
+  await expect(floors).toHaveText(['Ground', 'Full'])
+  await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('floors use the names the model gives them', async ({ page }) => {
   const project = await openProject(page, 'Named levels', {
     'scene.js': house.replace("block('Upper block', 1, 1.2))", "block('Upper block', 1, 1.2))\nhouse.children[1].userData.levelName = 'Attic'"),

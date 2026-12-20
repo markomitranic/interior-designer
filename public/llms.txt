@@ -34,7 +34,8 @@ Give every object the person might talk about a `name` that says what it is and 
 
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
 
-- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on. Set it on a group and its children follow. With more than one level the person gets a floor switcher, and choosing a floor hides the ones above it. Put a roof on the level above the top floor. Name a level for the switcher with `userData.levelName`, such as `'Roof'`, on the object that sets its `level`.
+- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. The person switches between Ground, each floor and Full, like in The Sims: a floor shows itself and the floors below it, and Full shows the whole house. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
+- `userData.roof = true` on the roof. It only shows in Full, so the person can look into the top floor.
 - `userData.wall = true` on walls, and on anything that should hide with them: windows, doors, frames, skirting, pictures on the wall. The person can then cut the walls down like in The Sims: all of them, or only the ones facing the camera. Build each wall from its floor upwards as a closed mesh.
 
 ## The loop

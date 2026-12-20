@@ -15,17 +15,18 @@ const wallModes: { mode: WallMode, label: string, tip: string }[] = [
 export function ViewBar({ session, state }: { session: Session, state: SessionState }) {
   return (
     <nav className="view-bar glass" aria-label="View">
-      {state.levels.length > 1 && (
-        <div className="segmented" role="group" aria-label="Floor">
-          {state.levels.map(level => (
-            <button key={level} aria-pressed={state.level === level} onClick={() => session.setLevel(level)}>
-              {state.levelNames[level] ?? defaultName(level)}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="segmented" role="group" aria-label="Floor">
+        {state.levels.map(level => (
+          <button key={level} aria-pressed={state.level === level} onClick={() => session.setLevel(level)}>
+            {state.levelNames[level] ?? defaultName(level)}
+          </button>
+        ))}
+        <button aria-pressed={state.level === null} onClick={() => session.setLevel(null)} title="The whole house, roof and all">
+          Full
+        </button>
+      </div>
 
-      {state.hasWalls && !state.plan && (
+      {state.hasWalls && !state.plan && state.level !== null && (
         <div className="segmented" role="group" aria-label="Walls">
           {wallModes.map(({ mode, label, tip }) => (
             <button key={mode} aria-pressed={state.walls === mode} onClick={() => session.setWalls(mode)} title={tip}>

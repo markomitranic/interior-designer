@@ -200,7 +200,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       viewer.setWalls(walls)
       store.set({ walls })
     },
-    setLevel(level: number) {
+    setLevel(level: number | null) {
       viewer.setLevel(level)
       store.set({ level })
     },

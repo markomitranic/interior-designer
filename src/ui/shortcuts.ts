@@ -14,7 +14,8 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
       if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
 
       const state = session.store.get()
-      const index = state.level === null ? -1 : state.levels.indexOf(state.level)
+      const floors = [...state.levels, null]
+      const index = floors.indexOf(state.level)
 
       switch (event.key.toLowerCase()) {
         case 'escape':
@@ -44,16 +45,16 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           toggle('help')
           break
         case 'c':
-          if (!state.hasWalls) return
+          if (!state.hasWalls || state.level === null) return
           session.setWalls(nextWalls[state.walls])
           break
         case 'pageup':
-          if (index < 0 || index === state.levels.length - 1) return
-          session.setLevel(state.levels[index + 1])
+          if (index === floors.length - 1) return
+          session.setLevel(floors[index + 1])
           break
         case 'pagedown':
           if (index <= 0) return
-          session.setLevel(state.levels[index - 1])
+          session.setLevel(floors[index - 1])
           break
         default:
           return

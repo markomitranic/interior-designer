@@ -158,7 +158,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     scene.add(next)
 
     levels = findLevels(next)
-    level = level !== null && levels.includes(level) ? level : levels.at(-1) ?? null
+    level = !first && (level === null || levels.includes(level)) ? level : levels.at(-1)!
     showLevel(next, level)
 
     walls = createWalls(next)
@@ -168,12 +168,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return { levels, levelNames: levelNames(next), level, hasWalls: walls.count > 0 }
   }
 
-  function setLevel(next: number) {
+  function setLevel(next: number | null) {
     level = next
     if (!model) return
 
     showLevel(model, level)
-    const floor = floorOf(model, level)
+    const floor = level === null ? null : floorOf(model, level)
     if (floor !== null) navigation.stand(floor)
   }
 

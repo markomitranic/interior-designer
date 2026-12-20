@@ -12,7 +12,7 @@ export function levelOf(object: Object3D) {
 }
 
 export function findLevels(model: Object3D) {
-  const levels = new Set<number>()
+  const levels = new Set([0])
 
   model.traverse(object => {
     const level = own(object)
@@ -26,6 +26,7 @@ export function showLevel(model: Object3D, active: number | null) {
   model.traverse(object => {
     const level = own(object)
     if (level !== null) object.visible = active === null || level <= active
+    if (object.userData.roof === true) object.visible = active === null
   })
 }
 

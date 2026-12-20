@@ -127,7 +127,7 @@ export function createWalls(model: THREE.Object3D) {
     }
 
     for (const wall of walls) {
-      const onLevel = level === null || (wall.level ?? lowest) === level
+      const onLevel = level !== null && (wall.level ?? lowest) === level
       const floor = floors.get(wall.level)!
 
       if (!onLevel) setCut(wall, false)
