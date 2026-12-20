@@ -238,9 +238,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.focus(boundsOf(object))
   }
 
-  function photograph(kind: Photo, width = 1280, type = 'image/png') {
-    const aspect = canvas.width / canvas.height
-    const camera = kind === 'view' ? navigation.camera() : kind === 'top' ? planCamera(bounds(), aspect) : overviewCamera(bounds(), aspect)
+  function capture(camera: THREE.Camera, { width = Infinity, pixelRatio = renderer.getPixelRatio(), type = 'image/png' } = {}) {
+    const ratio = renderer.getPixelRatio()
+    renderer.setPixelRatio(pixelRatio)
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
 
     outline.visible = false
     render(camera)
@@ -251,31 +252,22 @@ export function createViewer(canvas: HTMLCanvasElement) {
     film.height = Math.round(canvas.height * scale)
     film.getContext('2d')!.drawImage(canvas, 0, 0, film.width, film.height)
 
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
     outline.visible = Boolean(highlighted)
     render(navigation.camera())
 
     return new Promise<Blob>((resolve, reject) => film.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
   }
 
+  function photograph(kind: Photo, width = 1280, type = 'image/png') {
+    const aspect = canvas.width / canvas.height
+    const camera = kind === 'view' ? navigation.camera() : kind === 'top' ? planCamera(bounds(), aspect) : overviewCamera(bounds(), aspect)
+    return capture(camera, { width, type })
+  }
+
   function screenshot() {
-    const ratio = renderer.getPixelRatio()
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio * 2, 4))
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
-
-    outline.visible = false
-    render(navigation.camera())
-
-    const film = document.createElement('canvas')
-    film.width = canvas.width
-    film.height = canvas.height
-    film.getContext('2d')!.drawImage(canvas, 0, 0)
-
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
-    outline.visible = Boolean(highlighted)
-    render(navigation.camera())
-
-    return new Promise<Blob>((resolve, reject) => film.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), 'image/png'))
+    return capture(navigation.camera(), { pixelRatio: Math.min(window.devicePixelRatio * 2, 4) })
   }
 
   const projected = new THREE.Vector3()
