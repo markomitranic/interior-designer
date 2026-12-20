@@ -4,6 +4,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
 const FLIGHT_MS = 650
+const NOTCH = Math.log(1 / 0.8)
+const ZOOM_EASE = 18
+const NEAREST = 0.3
+
+type Zoom = { centre: THREE.Vector3, remaining: number }
+
+export type Probe = (clientX: number, clientY: number) => THREE.Vector3 | null
 
 type Flight = {
   from: { target: THREE.Vector3, position: THREE.Vector3 }
@@ -56,7 +63,7 @@ export function planCamera(box: THREE.Box3, aspect: number) {
   return camera
 }
 
-export function createNavigation(canvas: HTMLCanvasElement) {
+export function createNavigation(canvas: HTMLCanvasElement, probe: Probe) {
   const perspective = new THREE.PerspectiveCamera(40, 1, 0.05, 2000)
   perspective.position.set(8, 7, 10)
 
@@ -65,7 +72,7 @@ export function createNavigation(canvas: HTMLCanvasElement) {
   const orbit = new OrbitControls(perspective, canvas)
   orbit.enableDamping = true
   orbit.dampingFactor = 0.09
-  orbit.zoomToCursor = true
+  orbit.enableZoom = false
   orbit.screenSpacePanning = false
   orbit.maxPolarAngle = Math.PI / 2 - 0.02
   orbit.minDistance = 0.25
@@ -75,17 +82,18 @@ export function createNavigation(canvas: HTMLCanvasElement) {
   map.enabled = false
   map.enableDamping = true
   map.dampingFactor = 0.12
-  map.zoomToCursor = true
+  map.enableZoom = false
   map.screenSpacePanning = true
   map.minPolarAngle = 0
   map.maxPolarAngle = 0
-  map.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
+  map.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE }
   map.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
 
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
   let planView = false
   let flight: Flight | null = null
+  let zoom: Zoom | null = null
   let last = performance.now()
 
   const notify = () => listeners.forEach(listener => listener())
@@ -105,13 +113,14 @@ export function createNavigation(canvas: HTMLCanvasElement) {
   window.addEventListener('keydown', press)
   window.addEventListener('keyup', release)
   window.addEventListener('blur', forget)
+  canvas.addEventListener('wheel', wheel, { passive: false })
 
   const held = (...codes: string[]) => codes.some(code => keys.has(code)) ? 1 : 0
 
   function walk(delta: number) {
     const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
-    const turn = held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight')
-    const strafe = held('KeyE') - held('KeyQ')
+    const strafe = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+    const turn = held('KeyQ') - held('KeyE')
     if (!forward && !turn && !strafe) return
 
     flight = null
@@ -139,6 +148,67 @@ export function createNavigation(canvas: HTMLCanvasElement) {
     notify()
   }
 
+  function wheel(event: WheelEvent) {
+    event.preventDefault()
+
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1
+    const pinch = event.ctrlKey ? 8 : 1
+    const notches = event.deltaY * unit * pinch / 100
+
+    flight = null
+    zoom = { centre: zoomCentre(event.clientX, event.clientY), remaining: (zoom?.remaining ?? 0) + notches * NOTCH }
+  }
+
+  function zoomCentre(clientX: number, clientY: number) {
+    const rect = canvas.getBoundingClientRect()
+    const pointer = new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(pointer, planView ? plan : perspective)
+
+    const level = new THREE.Plane(UP, planView ? -map.target.y : 0)
+    const onFloor = ray.ray.intersectPlane(level, new THREE.Vector3())
+    if (planView) return onFloor ?? map.target.clone()
+
+    const reach = perspective.position.distanceTo(orbit.target)
+    const fallback = ray.ray.at(reach, new THREE.Vector3())
+    const floorNearby = onFloor && onFloor.distanceTo(perspective.position) < reach * 4 ? onFloor : null
+
+    return probe(clientX, clientY) ?? floorNearby ?? fallback
+  }
+
+  function scaleAbout(centre: THREE.Vector3, scale: number) {
+    if (planView) {
+      const next = THREE.MathUtils.clamp(plan.zoom / scale, 0.002, 40)
+      const applied = plan.zoom / next
+      plan.zoom = next
+      plan.updateProjectionMatrix()
+
+      for (const point of [plan.position, map.target]) {
+        point.x = centre.x + (point.x - centre.x) * applied
+        point.z = centre.z + (point.z - centre.z) * applied
+      }
+      return
+    }
+
+    const toCentre = perspective.position.distanceTo(centre)
+    const toTarget = perspective.position.distanceTo(orbit.target)
+    const smallest = Math.max(NEAREST / toCentre, orbit.minDistance / toTarget)
+    const applied = Math.min(Math.max(scale, Math.min(1, smallest)), orbit.maxDistance / toTarget)
+
+    perspective.position.sub(centre).multiplyScalar(applied).add(centre)
+    orbit.target.sub(centre).multiplyScalar(applied).add(centre)
+  }
+
+  function dolly(delta: number) {
+    if (!zoom) return
+
+    const portion = Math.abs(zoom.remaining) < 0.002 ? zoom.remaining : zoom.remaining * (1 - Math.exp(-ZOOM_EASE * delta))
+    zoom.remaining -= portion
+    scaleAbout(zoom.centre, Math.exp(portion))
+    if (!zoom.remaining) zoom = null
+    notify()
+  }
+
   function glide(now: number) {
     if (!flight) return
 
@@ -156,6 +226,7 @@ export function createNavigation(canvas: HTMLCanvasElement) {
 
     glide(now)
     walk(delta)
+    dolly(delta)
     ;(planView ? map : orbit).update()
   }
 
@@ -209,6 +280,7 @@ export function createNavigation(canvas: HTMLCanvasElement) {
     window.removeEventListener('keydown', press)
     window.removeEventListener('keyup', release)
     window.removeEventListener('blur', forget)
+    canvas.removeEventListener('wheel', wheel)
     orbit.dispose()
     map.dispose()
   }

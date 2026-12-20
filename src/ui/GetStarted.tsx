@@ -10,9 +10,8 @@ const camera = [
   ['Drag', 'Orbit'],
   ['Right-drag', 'Pan'],
   ['Scroll', 'Zoom'],
-  ['W S', 'Walk'],
-  ['A D', 'Turn'],
-  ['Q E', 'Step sideways'],
+  ['W A S D', 'Walk'],
+  ['Q E', 'Turn'],
   ['Double-click', 'Fly to an object'],
 ]
 

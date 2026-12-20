@@ -77,7 +77,7 @@ function isShown(object: THREE.Object3D) {
 export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   const { scene, fit } = createStage(renderer)
-  const navigation = createNavigation(canvas)
+  const navigation = createNavigation(canvas, (clientX, clientY) => pick(clientX, clientY)?.point ?? null)
 
   const outline = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
