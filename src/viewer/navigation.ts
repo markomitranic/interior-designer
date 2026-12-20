@@ -295,6 +295,12 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate) * 3)
   }
 
+  function stand(floor: number) {
+    flight = null
+    ground = floor
+    rise = 0
+  }
+
   function focus(box: THREE.Box3) {
     if (planView) return
 
@@ -338,6 +344,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     tick,
     frame,
     reset,
+    stand,
     focus,
     setPlan,
     resize,

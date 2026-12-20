@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { findLevels, levelNames, levelOf, showLevel } from './levels'
+import { findLevels, floorOf, levelNames, levelOf, showLevel } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage } from './stage'
 import { createWalls, isClippedAway, type WallMode } from './walls'
@@ -165,9 +165,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return { levels, levelNames: levelNames(next), level, hasWalls: walls.count > 0 }
   }
 
-  function setLevel(next: number | null) {
+  function setLevel(next: number) {
     level = next
-    if (model) showLevel(model, level)
+    if (!model) return
+
+    showLevel(model, level)
+    const floor = floorOf(model, level)
+    if (floor !== null) navigation.stand(floor)
   }
 
   function pick(clientX: number, clientY: number) {

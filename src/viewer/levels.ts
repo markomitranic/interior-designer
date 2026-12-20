@@ -1,4 +1,4 @@
-import type { Object3D } from 'three'
+import { Box3, type Object3D } from 'three'
 
 const own = (object: Object3D) => typeof object.userData.level === 'number' ? object.userData.level as number : null
 
@@ -39,4 +39,14 @@ export function levelNames(model: Object3D) {
   })
 
   return names
+}
+
+export function floorOf(model: Object3D, level: number) {
+  const box = new Box3()
+
+  model.traverse(object => {
+    if (own(object) === level) box.expandByObject(object)
+  })
+
+  return box.isEmpty() ? null : box.min.y
 }
