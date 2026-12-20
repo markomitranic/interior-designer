@@ -11,7 +11,7 @@ export async function seed(folder: Folder, template: Template) {
     if (set !== template) continue
 
     const exists = await readFile(folder, path).then(() => true, () => false)
-    if (!exists) await writeFile(folder, path, content)
+    if (template === 'demo' || !exists) await writeFile(folder, path, content)
   }
 }
 

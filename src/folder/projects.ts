@@ -40,12 +40,20 @@ export async function startProject(folder: Folder): Promise<Opened> {
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
   if (!await hasPermission(folder, true)) throw new Error(`Interior Designer needs permission to edit “${folder.name}”.`)
-  await prepare(folder, 'new')
+  await prepare(folder, await isDemo(folder) ? 'demo' : 'new')
   return { folder, name: folder.name, fresh: false }
 }
 
 export function canUseBrowserStorage() {
   return typeof navigator.storage?.getDirectory === 'function' && window.isSecureContext
+}
+
+async function isDemo(folder: Folder) {
+  if (!canUseBrowserStorage()) return false
+
+  const storage = await navigator.storage.getDirectory()
+  const demo = await storage.getDirectoryHandle(DEMO).catch(() => null)
+  return Boolean(demo && await demo.isSameEntry(folder))
 }
 
 export async function openDemo(): Promise<Opened> {

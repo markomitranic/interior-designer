@@ -116,3 +116,21 @@ test('the demo room renders without errors', async ({ page }) => {
   expect(status.objects?.map(object => object.name)).toContain('Sofa 220×95')
   await expect(page.getByRole('navigation', { name: 'Open decisions' }).getByRole('button')).toHaveText([/^Ru/, /^RC/, /^DL/])
 })
+
+test('a demo room from an older version of the app gets the latest demo when it reopens', async ({ page }) => {
+  test.slow()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the demo room' }).click()
+  const demo = folder(page, 'Demo room')
+  await demo.rendered()
+
+  await demo.write('scene.js', scene(`
+const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())
+box.name = 'Old demo'
+export default box
+`))
+  await expect.poll(async () => (await demo.status())?.objects?.map(object => object.name), { timeout: 60_000 }).toEqual(['Old demo'])
+
+  await page.reload()
+  await expect.poll(async () => (await demo.status())?.objects?.map(object => object.name), { timeout: 60_000 }).toContain('Sofa 220×95')
+})
