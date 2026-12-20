@@ -30,7 +30,7 @@ function fitDistance(camera: THREE.PerspectiveCamera, sphere: THREE.Sphere) {
   return Math.max(sphere.radius, 0.4) / Math.sin(Math.min(vertical, horizontal) / 2) * 0.82
 }
 
-export function fitPerspective(camera: THREE.PerspectiveCamera, box: THREE.Box3, direction = OVERVIEW) {
+function fitPerspective(camera: THREE.PerspectiveCamera, box: THREE.Box3, direction = OVERVIEW) {
   const sphere = box.getBoundingSphere(new THREE.Sphere())
 
   return {
@@ -334,7 +334,6 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   return {
     camera: () => planView ? plan : perspective,
-    isPlan: () => planView,
     onChange(listener: () => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }

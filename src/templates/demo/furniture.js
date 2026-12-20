@@ -49,9 +49,7 @@ export function coffeeTable(x, z) {
 }
 
 export function rug(x, z) {
-  const mesh = soft([2.4, 0.012, 1.7], [0, 0, 0], look.wool, 0.005)
-  mesh.castShadow = false
-  return named('Rug 240×170', [mesh], [x, z])
+  return named('Rug 240×170', [soft([2.4, 0.012, 1.7], [0, 0, 0], look.wool, 0.005)], [x, z])
 }
 
 export function floorLamp(x, z) {

@@ -4,7 +4,7 @@ import { resetGuide, seed, type Template } from './templates'
 
 export type Opened = { folder: Folder, name: string, fresh: boolean }
 
-export type Found = 'empty' | 'project' | 'other'
+type Found = 'empty' | 'project' | 'other'
 
 const DEMO = 'Demo room'
 

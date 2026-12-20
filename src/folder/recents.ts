@@ -43,7 +43,6 @@ export async function rememberRecent(handle: Folder) {
 
   await run('recents', 'readwrite', store => store.put(recent))
   await run('settings', 'readwrite', store => store.put(recent.id, 'last'))
-  return recent
 }
 
 export async function forgetRecent(id: string) {

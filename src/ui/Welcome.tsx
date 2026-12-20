@@ -21,7 +21,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     listRecents().then(setRecents)
   }, [])
 
-  async function attempt(action: () => Promise<Opened | null | void>) {
+  async function attempt(action: () => Promise<Opened | null>) {
     setProblem('')
     setBusy(true)
 
