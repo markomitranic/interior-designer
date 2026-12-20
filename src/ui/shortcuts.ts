@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isTyping } from '../dom'
 import type { Session, SessionState } from '../session/session'
 import type { WallMode } from '../viewer/viewer'
 
@@ -7,9 +8,6 @@ type Panels = {
   toggle: (panel: 'history' | 'help') => void
   close: () => void
 }
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 const nextWalls: Record<WallMode, WallMode> = { up: 'cutaway', cutaway: 'down', down: 'up' }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pointerOf } from '../dom'
 import { findLevels, floorOf, levelNames, levelOf, showLevel } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage } from './stage'
@@ -176,10 +177,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
   function pick(clientX: number, clientY: number) {
     if (!model) return null
 
-    const rect = canvas.getBoundingClientRect()
-    const pointer = new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
     const raycaster = new THREE.Raycaster()
-    raycaster.setFromCamera(pointer, navigation.camera())
+    raycaster.setFromCamera(pointerOf(canvas, clientX, clientY), navigation.camera())
 
     const hit = raycaster
       .intersectObject(model, true)

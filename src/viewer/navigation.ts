@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { isTyping, pointerOf } from '../dom'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
@@ -20,9 +21,6 @@ export type HeightsBelow = (point: THREE.Vector3) => number[]
 type Pose = { target: THREE.Vector3, position: THREE.Vector3 }
 
 type Flight = { from: Pose, to: Pose, start: number }
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -199,10 +197,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   }
 
   function underCursor(event: WheelEvent) {
-    const rect = canvas.getBoundingClientRect()
-    const pointer = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
     const ray = new THREE.Raycaster()
-    ray.setFromCamera(pointer, plan)
+    ray.setFromCamera(pointerOf(canvas, event.clientX, event.clientY), plan)
     return ray.ray.intersectPlane(new THREE.Plane(UP, -map.target.y), new THREE.Vector3()) ?? map.target.clone()
   }
 
