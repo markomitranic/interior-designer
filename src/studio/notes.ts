@@ -8,7 +8,10 @@ export type Note = {
   createdAt: string
 }
 
-const isNote = (value: Note) => typeof value?.text === 'string' && Array.isArray(value.at) && value.at.length === 3
+function isNote(value: unknown): value is Note {
+  const note = value as Partial<Note> | null
+  return typeof note?.text === 'string' && Array.isArray(note.at) && note.at.length === 3
+}
 
 export async function readNotes(folder: Folder) {
   const parsed = await readText(folder, 'notes.json').then(JSON.parse).catch(() => [])
