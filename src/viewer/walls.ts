@@ -12,23 +12,40 @@ type Wall = {
   cut: boolean
 }
 
-type Floor = { plane: THREE.Plane, bottom: number, centre: THREE.Vector3 }
+type Floor = { plane: THREE.Plane, height: { value: number }, bottom: number, centre: THREE.Vector3 }
 
 const STUB = 0.2
 const PLAN_CUT = 1.2
 const OUTER_MARGIN = 0.4
 
-const cap = '#include <dithering_fragment>\n\tif (!gl_FrontFacing) gl_FragColor = vec4(0.43, 0.41, 0.38, 1.0);'
+const lidVertex = `
+#include <project_vertex>
+vLidWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+`
+
+const lidFragment = `
+#include <dithering_fragment>
+gl_FragDepth = gl_FragCoord.z;
+vec3 toward = isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(vLidWorld - cameraPosition);
+if (!gl_FrontFacing && abs(toward.y) > 0.0001) {
+  vec3 lid = vLidWorld + toward * ((lidHeight - vLidWorld.y) / toward.y);
+  vec4 clip = projectionMatrix * viewMatrix * vec4(lid, 1.0);
+  gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
+  gl_FragColor = vec4(0.43, 0.41, 0.38, 1.0);
+}
+`
 
 const isWallRoot = (object: THREE.Object3D) => object.userData.wall === true && !object.parent?.userData.wall
 
-function cutMaterial(material: THREE.Material, plane: THREE.Plane) {
+function cutMaterial(material: THREE.Material, floor: Floor) {
   const clone = material.clone()
   clone.side = THREE.DoubleSide
-  clone.clippingPlanes = [plane]
+  clone.clippingPlanes = [floor.plane]
   clone.clipShadows = true
   clone.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', cap)
+    shader.uniforms.lidHeight = floor.height
+    shader.vertexShader = `varying vec3 vLidWorld;\n${shader.vertexShader.replace('#include <project_vertex>', lidVertex)}`
+    shader.fragmentShader = `uniform float lidHeight;\nuniform mat4 projectionMatrix;\nvarying vec3 vLidWorld;\n${shader.fragmentShader.replace('#include <dithering_fragment>', lidFragment)}`
   }
   clone.customProgramCacheKey = () => 'wall-cut'
   return clone
@@ -68,7 +85,7 @@ export function createWalls(model: THREE.Object3D) {
     for (const wall of walls) if (wall.level === level) around.union(wall.box)
     for (const wall of walls) if (wall.level === level) wall.outer = isOuter(wall.box, around)
 
-    floors.set(level, { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), bottom: around.min.y, centre: around.getCenter(new THREE.Vector3()) })
+    floors.set(level, { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), height: { value: 0 }, bottom: around.min.y, centre: around.getCenter(new THREE.Vector3()) })
   }
 
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
@@ -78,7 +95,7 @@ export function createWalls(model: THREE.Object3D) {
 
   function clipped(material: THREE.Material, wall: Wall) {
     const id = `${material.uuid}:${wall.level}`
-    if (!clones.has(id)) clones.set(id, cutMaterial(material, floors.get(wall.level)!.plane))
+    if (!clones.has(id)) clones.set(id, cutMaterial(material, floors.get(wall.level)!))
     return clones.get(id)!
   }
 
@@ -104,7 +121,10 @@ export function createWalls(model: THREE.Object3D) {
     const plan = (camera as THREE.OrthographicCamera).isOrthographicCamera
     camera.getWorldDirection(ahead).setY(0).normalize()
 
-    for (const floor of floors.values()) floor.plane.constant = floor.bottom + (plan ? PLAN_CUT : STUB)
+    for (const floor of floors.values()) {
+      floor.plane.constant = floor.bottom + (plan ? PLAN_CUT : STUB)
+      floor.height.value = floor.plane.constant
+    }
 
     for (const wall of walls) {
       const onLevel = level === null || (wall.level ?? lowest) === level
