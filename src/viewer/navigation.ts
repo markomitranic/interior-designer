@@ -115,10 +115,20 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   const head = () => ground + EYE + rise
   const held = (...codes: string[]) => codes.some(code => keys.has(code)) ? 1 : 0
 
-  orbit.addEventListener('change', notify)
-  map.addEventListener('change', notify)
-  orbit.addEventListener('start', () => { flight = null; dragging = true })
-  orbit.addEventListener('end', () => { dragging = false })
+  for (const controls of [orbit, map]) {
+    controls.addEventListener('change', () => {
+      if (dragging) canvas.style.cursor = 'none'
+      notify()
+    })
+    controls.addEventListener('start', () => {
+      flight = null
+      dragging = true
+    })
+    controls.addEventListener('end', () => {
+      dragging = false
+      canvas.style.cursor = ''
+    })
+  }
 
   const press = (event: KeyboardEvent) => {
     if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
