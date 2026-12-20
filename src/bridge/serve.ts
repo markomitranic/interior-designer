@@ -6,23 +6,28 @@ const mounts = new Map<number, Mount>()
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-async function answer({ data, ports: [port] }: MessageEvent<{ path: string }>) {
-  const [, , version, ...rest] = data.path.split('/')
-  const path = rest.map(decodeURIComponent).join('/')
+const decode = (part: string) => part.replace(/(%[0-9a-f]{2})+/gi, decodeURIComponent)
+
+async function respond(path: string) {
+  const [, , version, ...rest] = path.split('/')
+  const relative = rest.map(decode).join('/')
   const mount = mounts.get(Number(version))
 
-  const file = mount && await readFile(mount.root, path)
-    .catch(() => mount.fallback ? readFile(mount.fallback, path) : null)
+  const file = mount && await readFile(mount.root, relative)
+    .catch(() => mount.fallback ? readFile(mount.fallback, relative) : null)
     .catch(() => null)
 
   if (!file) {
-    mount?.missing.add(path)
-    port.postMessage({ status: 404, body: `${path} is not in this project.` })
-    return
+    mount?.missing.add(relative)
+    return { status: 404, body: `${relative} is not in this project.` }
   }
 
-  const body = await file.arrayBuffer()
-  port.postMessage({ status: 200, body }, [body])
+  return { status: 200, body: await file.arrayBuffer() }
+}
+
+async function answer({ data, ports: [port] }: MessageEvent<{ path: string }>) {
+  const reply = await respond(data.path).catch(() => ({ status: 500, body: `${data.path} could not be read.` }))
+  port.postMessage(reply, typeof reply.body === 'string' ? [] : [reply.body])
 }
 
 export async function startServing() {

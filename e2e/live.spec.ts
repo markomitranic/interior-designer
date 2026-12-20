@@ -51,6 +51,19 @@ export default shelf
   expect(wider.objects?.[0].size[0]).toBe(1.8)
 })
 
+test('a file with a percent sign in its name loads', async ({ page }) => {
+  const project = await openProject(page, 'Percent', {
+    'scene.js': `import { width } from './50% wider.js'\n${scene(`
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(width, 0.04, 0.3), new THREE.MeshStandardMaterial())
+shelf.name = 'Shelf'
+export default shelf
+`)}`,
+    '50% wider.js': 'export const width = 1.5\n',
+  })
+
+  expect((await project.rendered()).objects?.[0].size[0]).toBe(1.5)
+})
+
 test('a model can use three.js add-ons, textures from its folder and an async default export', async ({ page }) => {
   const project = await openProject(page, 'Textured')
   await project.rendered()
