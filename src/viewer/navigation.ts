@@ -98,6 +98,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
   let planView = false
+  let dragging = false
   let flight: Flight | null = null
   let ground = 0
   let rise = 0
@@ -110,7 +111,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   orbit.addEventListener('change', notify)
   map.addEventListener('change', notify)
-  orbit.addEventListener('start', () => { flight = null })
+  orbit.addEventListener('start', () => { flight = null; dragging = true })
+  orbit.addEventListener('end', () => { dragging = false })
 
   const press = (event: KeyboardEvent) => {
     if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
@@ -146,7 +148,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const strafe = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     const turn = held('KeyQ') - held('KeyE')
-    const climb = planView ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
+    const climb = planView || dragging ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
     if (!forward && !strafe && !turn && !climb) return
 
     flight = null
