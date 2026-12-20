@@ -213,6 +213,8 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
       point.x = centre.x + (point.x - centre.x) * applied
       point.z = centre.z + (point.z - centre.z) * applied
     }
+
+    plan.updateMatrixWorld()
   }
 
   function glide(now: number) {
