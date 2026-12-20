@@ -8,7 +8,7 @@ Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, 
 
 ```
 my-living-room/
-  AGENTS.md      the guide for agents, written when the project starts
+  AGENTS.md      the guide for agents, rewritten every time the project opens
   CLAUDE.md      points Claude Code at AGENTS.md
   scene.js       export default a THREE.Object3D
   notes.json     notes the person pinned in the model
@@ -19,7 +19,7 @@ my-living-room/
 - A service worker serves the folder to the page, so `scene.js` can import other files and load textures by relative path. An import map gives projects the page's own copy of three.js and its add-ons.
 - A worker polls the folder, and every change reloads the model. After each render the page writes the pictures and `status.json`, which carries errors with their file and line.
 
-[`src/templates/guide/AGENTS.md`](src/templates/guide/AGENTS.md) is the contract with the agent.
+[`public/llms.txt`](public/llms.txt) is the contract with the agent. The app writes it into every project as `AGENTS.md` each time the project opens, replacing whatever was there, so a downloaded project can't swap in its own AGENTS.md or CLAUDE.md.
 
 ## Development
 

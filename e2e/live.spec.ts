@@ -17,6 +17,7 @@ test('the model reloads when the agent edits scene.js', async ({ page }) => {
 })
 
 test('two projects can be open side by side in two tabs', async ({ page, context }) => {
+  test.slow()
   const first = await openProject(page, 'First', { 'scene.js': boxAt(0) })
   await first.rendered()
 
@@ -27,7 +28,7 @@ test('two projects can be open side by side in two tabs', async ({ page, context
   await second.fill({ 'scene.js': boxAt(5) })
   await second.offerToPicker()
   await tab.getByRole('button', { name: 'Open project' }).click()
-  await tab.getByRole('dialog').getByRole('button', { name: 'Open project' }).click()
+  await tab.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   expect((await second.rendered()).objects?.[0].centre).toEqual([5, 0.5, 0])
 
   const moved = await first.edit('scene.js', boxAt(3))

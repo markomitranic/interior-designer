@@ -7,7 +7,7 @@ import { Dialog } from './Dialog'
 import { ago } from './time'
 import './Welcome.css'
 
-type Asking = { kind: 'trust' | 'other', folder: Folder } | null
+type Asking = { kind: 'trust' | 'other', folder: Folder, agentFiles: string[] } | null
 
 const canPick = typeof window.showDirectoryPicker === 'function'
 
@@ -39,11 +39,11 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     const folder = await pickFolder()
     if (!folder) return null
 
-    const { found, known } = await inspect(folder)
+    const { found, known, agentFiles } = await inspect(folder)
     if (found === 'empty') return startProject(folder)
     if (found === 'project' && known) return resumeProject(folder)
 
-    setAsking({ kind: found === 'project' ? 'trust' : 'other', folder })
+    setAsking({ kind: found === 'project' ? 'trust' : 'other', folder, agentFiles })
     return null
   })
 
@@ -145,20 +145,35 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
       {asking && (
         <Dialog
           icon={<ShieldAlert size={22} />}
-          title={asking.kind === 'trust' ? `Open “${asking.folder.name}”?` : `Start a project in “${asking.folder.name}”?`}
-          confirm={asking.kind === 'trust' ? 'Open project' : 'Start project'}
+          title={asking.kind === 'trust' ? `Is “${asking.folder.name}” yours?` : `Start a project in “${asking.folder.name}”?`}
+          confirm={asking.kind === 'trust' ? 'It’s mine, open it' : 'Start project'}
           onConfirm={confirm}
           onCancel={() => setAsking(null)}
         >
           {asking.kind === 'trust' ? (
-            <p>
-              This folder already has a model. A model is code that runs in this tab, so only open projects that you or your AI made, or that come from someone you trust.
-            </p>
+            <>
+              <p><strong>Only open projects you made yourself.</strong> Never open one from someone else, not even a friend.</p>
+              <p>A project is code, and your AI works freely inside it. A project made by someone else could:</p>
+              <ul className="risks">
+                <li><strong>Give your AI hidden instructions.</strong> Your AI can use your whole computer, so this is the worst one.</li>
+                <li><strong>Change or delete your other projects.</strong></li>
+                <li><strong>Run code in this tab</strong> that you never see.</li>
+              </ul>
+              <p>To help, we replace <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> with our own every time a project opens. Other files can still carry instructions.</p>
+            </>
           ) : (
             <>
-              <p>This folder already has other files in it.</p>
-              <p>We'll add <strong>scene.js</strong>, <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> next to them and won't touch anything else.</p>
+              <p>This folder already has other files in it. We'll add <strong>scene.js</strong> and keep them.</p>
+              <p><strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> belong to Interior Designer. We write ours every time the project opens and replace any that are there.</p>
             </>
+          )}
+          {asking.agentFiles.length > 0 && (
+            <div className="agent-files">
+              <p>This folder also has instructions or settings for AI tools, which we leave alone. They can make your AI run commands. Look inside before you start your AI here.</p>
+              <ul>
+                {asking.agentFiles.map(name => <li key={name}><code>{name}</code></li>)}
+              </ul>
+            </div>
           )}
         </Dialog>
       )}

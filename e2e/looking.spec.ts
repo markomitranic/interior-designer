@@ -60,7 +60,7 @@ export default sofa
   await expect(page.getByTestId('selection')).toContainText('Sofa 220×95')
   await expect(page.getByTestId('selection')).toContainText('220cm')
 
-  await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') ?? '{}').name).toBe('Sofa 220×95')
+  await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') || '{}').name).toBe('Sofa 220×95')
   const selection = JSON.parse((await project.read('.studio/selection.json'))!)
   expect(selection.size).toEqual([2.2, 0.8, 0.95])
   expect(selection.point).toHaveLength(3)

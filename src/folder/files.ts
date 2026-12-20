@@ -42,7 +42,7 @@ export async function openFolder(folder: Folder, path: string, create = false) {
   return directory
 }
 
-const skipped = (name: string) => name.startsWith('.') || name === 'node_modules'
+const skipped = (name: string) => name.startsWith('.') || name.endsWith('.crswap') || name === 'node_modules'
 
 export async function listFiles(folder: Folder, prefix = ''): Promise<ProjectFile[]> {
   const found: ProjectFile[] = []
@@ -51,9 +51,10 @@ export async function listFiles(folder: Folder, prefix = ''): Promise<ProjectFil
     if (skipped(name)) continue
 
     if (handle.kind === 'directory') {
-      found.push(...await listFiles(handle as Folder, `${prefix}${name}/`))
+      found.push(...await listFiles(handle as Folder, `${prefix}${name}/`).catch(() => []))
     } else {
-      found.push({ path: `${prefix}${name}`, file: await (handle as FileSystemFileHandle).getFile() })
+      const file = await (handle as FileSystemFileHandle).getFile().catch(() => null)
+      if (file) found.push({ path: `${prefix}${name}`, file })
     }
   }
 

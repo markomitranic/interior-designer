@@ -1,6 +1,6 @@
-import { hasPermission, listFiles, readFile, type Folder } from './files'
+import { hasPermission, listFiles, type Folder } from './files'
 import { findRecent, rememberRecent } from './recents'
-import { seed } from './templates'
+import { resetGuide, seed, type Template } from './templates'
 
 export type Opened = { folder: Folder, name: string, fresh: boolean }
 
@@ -8,24 +8,35 @@ export type Found = 'empty' | 'project' | 'other'
 
 const DEMO = 'Demo room'
 
+const agentSettings = ['.agents', '.claude', '.codex', '.cursor', '.cursorrules', '.gemini', '.mcp.json', '.windsurfrules', 'CLAUDE.local.md', 'GEMINI.md']
+
 export async function inspect(folder: Folder) {
-  const hasScene = await readFile(folder, 'scene.js').then(() => true, () => false)
-  const files = hasScene ? [] : await listFiles(folder)
+  const files = await listFiles(folder)
+  const hasScene = files.some(file => file.path === 'scene.js')
   const found: Found = hasScene ? 'project' : files.length ? 'other' : 'empty'
 
-  return { found, known: Boolean(await findRecent(folder)) }
+  const settings: string[] = []
+  for await (const name of folder.keys()) if (agentSettings.includes(name)) settings.push(name)
+
+  const guides = files.map(file => file.path).filter(path => /\/(AGENTS|CLAUDE)\.md$/.test(path))
+
+  return { found, known: Boolean(await findRecent(folder)), agentFiles: [...settings.sort(), ...guides] }
+}
+
+async function prepare(folder: Folder, template: Template) {
+  await seed(folder, template)
+  await resetGuide(folder)
+  await rememberRecent(folder)
 }
 
 export async function startProject(folder: Folder): Promise<Opened> {
-  await seed(folder, 'new')
-  await rememberRecent(folder)
+  await prepare(folder, 'new')
   return { folder, name: folder.name, fresh: true }
 }
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
   if (!await hasPermission(folder, true)) throw new Error(`Interior Designer needs permission to edit “${folder.name}”.`)
-  await readFile(folder, 'scene.js').catch(() => seed(folder, 'new'))
-  await rememberRecent(folder)
+  await prepare(folder, 'new')
   return { folder, name: folder.name, fresh: false }
 }
 
@@ -36,8 +47,7 @@ export function canUseBrowserStorage() {
 export async function openDemo(): Promise<Opened> {
   const storage = await navigator.storage.getDirectory()
   const folder = await storage.getDirectoryHandle(DEMO, { create: true })
-  await seed(folder, 'demo')
-  await rememberRecent(folder)
+  await prepare(folder, 'demo')
   return { folder, name: DEMO, fresh: false }
 }
 

@@ -102,7 +102,7 @@ export async function openProject(page: Page, name: string, files: Files = {}) {
   await project.offerToPicker()
   await page.getByRole('button', { name: 'Open project' }).click()
 
-  if (files['scene.js']) await page.getByRole('dialog').getByRole('button', { name: 'Open project' }).click()
+  if (files['scene.js']) await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   await expect(page.getByTestId('status')).toBeVisible()
   return project
 }

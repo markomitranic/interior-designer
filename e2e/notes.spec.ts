@@ -19,7 +19,7 @@ export default bed
   await page.getByRole('button', { name: 'Pin note' }).click()
 
   await expect(page.getByTestId('pin')).toHaveCount(1)
-  await expect.poll(async () => JSON.parse(await project.read('notes.json') ?? '[]')).toEqual([
+  await expect.poll(async () => JSON.parse(await project.read('notes.json') || '[]')).toEqual([
     expect.objectContaining({ text: 'Make this a 180 cm bed', object: 'Bed 160×200', at: expect.any(Array) }),
   ])
 
