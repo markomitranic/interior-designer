@@ -35,4 +35,7 @@ test('a version that renders the same model again is not kept twice', async ({ p
 
   await project.edit('assets/colours.txt', 'oak, linen\n')
   expect(await project.list('.studio/history')).toHaveLength(1)
+
+  await project.edit('scene.js', tableOf(2.4))
+  expect(await project.list('.studio/history')).toHaveLength(2)
 })

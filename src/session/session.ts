@@ -3,7 +3,7 @@ import { watch } from '../bridge/watch'
 import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene } from '../runtime/load'
-import { listSnapshots, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
+import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { createViewer, type Described, type WallMode } from '../viewer/viewer'
@@ -75,7 +75,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   const stopWatching = watch(folder, ({ changed }) => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
-    if (changed.some(affectsModel)) enqueue(() => render(null))
+    if (changed.some(affectsModel)) enqueue(reload)
   })
 
   const stopListening = viewer.onCameraChange(() => {
@@ -96,15 +96,13 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ selection: object ? { ...viewer.describe(object), point } : null })
   }
 
-  async function render(snapshot: Snapshot | null) {
-    const root = snapshot ? await snapshotFolder(folder, snapshot) : folder
-    const result = await loadScene(root, snapshot ? folder : null)
-    if (disposed) return
+  async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
+    const result = await loadScene(root, fallback)
+    if (disposed) return null
 
     if (!result.ok) {
       store.set({ phase: 'error', error: { ...result.error, excerpt: await excerpt(root, result.error) } })
-      if (!snapshot) await writeStatus(folder, { ok: false, error: result.error, logs: result.logs })
-      return
+      return result
     }
 
     const shown = viewer.show(result.model)
@@ -117,21 +115,36 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       updatedAt: Date.now(),
       reloads: state.reloads + 1,
       hasModel: true,
-      preview: snapshot,
+      preview,
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
       hasWalls: shown.hasWalls,
     }))
 
-    if (snapshot) return
+    return { ...result, levels: shown.levels }
+  }
 
-    await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, logs: result.logs, levels: shown.levels, objects: viewer.inventory() })
+  async function reload() {
+    const sources = await readSources(folder)
+    const result = await show(folder, null, null)
+    if (!result) return
+
+    if (!result.ok) {
+      await writeStatus(folder, { ok: false, error: result.error, logs: result.logs })
+      return
+    }
 
     await historyReady
-    const thumb = await viewer.photograph('overview', 480, 'image/jpeg')
-    store.set({ history: await takeSnapshot(folder, thumb, store.get().history) })
+    const photograph = () => viewer.photograph('overview', 480, 'image/jpeg')
+    store.set({ history: await takeSnapshot(folder, sources, photograph, store.get().history) })
+
+    await writePhotos(folder, viewer)
+    await writeStatus(folder, { ok: true, logs: result.logs, levels: result.levels, objects: viewer.inventory() })
+  }
+
+  async function preview(snapshot: Snapshot) {
+    await show(await snapshotFolder(folder, snapshot), folder, snapshot)
   }
 
   function click(clientX: number, clientY: number) {
@@ -198,11 +211,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     saveNote: (text: string) => enqueue(() => saveNote(text)),
     deleteNote: (id: string) => enqueue(() => deleteNote(id)),
 
-    preview: (snapshot: Snapshot) => enqueue(() => render(snapshot)),
-    backToLive: () => enqueue(() => render(null)),
+    preview: (snapshot: Snapshot) => enqueue(() => preview(snapshot)),
+    backToLive: () => enqueue(reload),
     restore: (snapshot: Snapshot) => enqueue(async () => {
       await restoreSnapshot(folder, snapshot)
-      await render(null)
+      await reload()
     }),
 
     screenshot: () => viewer.screenshot(),

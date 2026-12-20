@@ -13,7 +13,7 @@ function stamp(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}-${pad(date.getMilliseconds(), 3)}`
 }
 
-async function fingerprint(sources: [string, string][]) {
+async function fingerprint(sources: Sources) {
   const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(sources)))
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -36,12 +36,18 @@ export async function listSnapshots(folder: Folder) {
   return found.sort((a, b) => b.createdAt - a.createdAt)
 }
 
-export async function takeSnapshot(folder: Folder, thumb: Blob, history: Snapshot[]) {
+export type Sources = [path: string, text: string][]
+
+export async function readSources(folder: Folder): Promise<Sources> {
   const files = (await listFiles(folder)).filter(({ path }) => isSource(path))
-  const sources = await Promise.all(files.map(async ({ path, file }) => [path, await file.text()] as [string, string]))
+  return Promise.all(files.map(async ({ path, file }) => [path, await file.text()] as [string, string]))
+}
+
+export async function takeSnapshot(folder: Folder, sources: Sources, photograph: () => Promise<Blob>, history: Snapshot[]) {
   const hash = await fingerprint(sources)
   if (history[0]?.hash === hash) return history
 
+  const thumb = await photograph()
   const createdAt = Date.now()
   const id = stamp(new Date(createdAt))
   const target = await openFolder(folder, `${ROOT}/${id}`, true)
