@@ -1,7 +1,7 @@
-import { Group } from 'three'
+import * as THREE from 'three'
 
-export function decide(name, options) {
-  const decision = new Group()
+export function decide(name: string, options: Record<string, () => THREE.Object3D>) {
+  const decision = new THREE.Group()
 
   for (const [option, build] of Object.entries(options)) {
     const built = build()

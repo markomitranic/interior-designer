@@ -10,3 +10,4 @@ interface Window {
 }
 
 declare var __three: typeof import('three')
+declare var __kit: typeof import('./kit')

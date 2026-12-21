@@ -29,3 +29,11 @@
   background: var(--on-ink);
   color: var(--ink);
 }
+
+.action-bar .spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

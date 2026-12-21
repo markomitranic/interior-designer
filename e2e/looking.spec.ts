@@ -145,3 +145,27 @@ test('the plan view looks straight down and keeps working with clicks', async ({
   await clickCentre(page)
   await expect(page.getByTestId('selection')).toContainText('Upper block')
 })
+
+test('an agent can ask for close-ups of named objects and gets a picture of each', async ({ page }) => {
+  const project = await openProject(page, 'Close-ups', {
+    'scene.js': scene(`
+const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial())
+wardrobe.name = 'Wardrobe 220×60'
+wardrobe.position.y = 1.05
+export default wardrobe
+`),
+  })
+  await project.rendered()
+
+  await project.write('.studio/look.json', JSON.stringify([
+    { object: 'Wardrobe 220×60', from: 'left', alone: true },
+    { object: 'Sofa' },
+  ]))
+
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+  const { pictures } = JSON.parse((await project.read('.studio/looked.json'))!)
+
+  expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
+  expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
+  expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
+})

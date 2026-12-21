@@ -79,7 +79,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
         <h1>Design your home with your AI.</h1>
         <p className="lede">
-          Your project is a folder on your computer. Your AI builds the 3D model in it, and you walk through it here.
+          Your project is a folder on your computer. Your AI builds the 3D model in it, and you look around it here.
           Free, open source, and nothing leaves your computer.
         </p>
 

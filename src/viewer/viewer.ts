@@ -4,12 +4,32 @@ import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Deci
 import { createFilm } from './film'
 import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
-import { createStage, type Daylight } from './stage'
+import { createStage, EXPOSURE, type Daylight } from './stage'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
 export type { Choices, Daylight, Decision, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
+
+export type Side = 'front' | 'back' | 'left' | 'right' | 'above'
+
+export type Look = {
+  object?: string
+  from?: Side | THREE.Vector3Tuple
+  at?: THREE.Vector3Tuple
+  alone?: boolean
+  traced?: boolean
+}
+
+const sides: Record<Side, THREE.Vector3Tuple> = {
+  front: [0.35, 0.3, 1],
+  back: [-0.35, 0.3, -1],
+  left: [-1, 0.3, 0.35],
+  right: [1, 0.3, -0.35],
+  above: [0, 1, 0.01],
+}
+
+const LOOK_LENS = 40
 
 export type Described = {
   name: string
@@ -19,11 +39,12 @@ export type Described = {
   wall?: true
 }
 
-const DOWN = new THREE.Vector3(0, -1, 0)
 
 const SETTLE_FRAMES = 32
 
 const PHOTO_FRAMES = 8
+const SCREENSHOT_SAMPLES = 256
+const LOOK_SAMPLES = 128
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
@@ -35,12 +56,22 @@ const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
 
 const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
 
-function visibleBounds(root: THREE.Object3D) {
-  const box = new THREE.Box3()
-  root.traverseVisible(node => {
-    if ((node as THREE.Mesh).isMesh) box.expandByObject(node)
-  })
+function inBackdrop(object: THREE.Object3D) {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
+    if (current.userData.backdrop === true) return true
+  }
 
+  return false
+}
+
+function modelBounds(root: THREE.Object3D, visibleOnly = true) {
+  const box = new THREE.Box3()
+  const add = (node: THREE.Object3D) => {
+    if ((node as THREE.Mesh).isMesh && !inBackdrop(node)) box.expandByObject(node)
+  }
+
+  if (visibleOnly) root.traverseVisible(add)
+  else root.traverse(add)
   return orRoom(box)
 }
 
@@ -92,7 +123,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
   const film = createFilm(renderer, scene)
-  const navigation = createNavigation(canvas, heightsBelow)
+  const navigation = createNavigation(canvas)
 
   const outline = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
@@ -186,7 +217,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   })
 
   function bounds() {
-    return model ? visibleBounds(model) : ROOM.clone()
+    return model ? modelBounds(model) : ROOM.clone()
   }
 
   function show(next: THREE.Object3D) {
@@ -200,7 +231,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     next.traverse(node => {
       if (!(node as THREE.Mesh).isMesh) return
-      const shadow = node.userData.shadow !== false
+      const shadow = node.userData.shadow !== false && !inBackdrop(node)
       node.castShadow = shadow
       node.receiveShadow = shadow
     })
@@ -212,10 +243,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
     level = !first && (level === null || levels.includes(level)) ? level : levels.at(-1)!
     decisions = findDecisions(next)
 
+    let backdrop = false
+    next.traverse(node => { backdrop ||= node.userData.backdrop === true })
+    stage.setBackdrop(backdrop)
+
     walls = createWalls(next)
     reveal()
-    fit(boundsOf(next))
-    if (first) navigation.reset(visibleBounds(next), false)
+    fit(modelBounds(next, false))
+    if (first) navigation.reset(modelBounds(next), false)
 
     return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0 }
   }
@@ -226,7 +261,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     reveal()
     const floor = level === null ? null : floorOf(model, level)
-    if (floor !== null) navigation.stand(floor)
+    if (floor !== null) navigation.toFloor(floor)
   }
 
   function pick(clientX: number, clientY: number) {
@@ -237,7 +272,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     const hit = raycaster
       .intersectObject(model, true)
-      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate))
+      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate) && !inBackdrop(candidate.object))
 
     if (!hit) return null
 
@@ -247,15 +282,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
 
     return { object: named, point: metres(hit.point) }
-  }
-
-  function heightsBelow(point: THREE.Vector3) {
-    if (!model) return []
-
-    return new THREE.Raycaster(point, DOWN)
-      .intersectObject(model, true)
-      .filter(hit => isShown(hit.object) && !isClippedAway(hit))
-      .map(hit => hit.point.y)
   }
 
   function describe(object: THREE.Object3D): Described {
@@ -324,8 +350,89 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return capture(camera, { width, type })
   }
 
+  function aimLook(look: Look) {
+    if (!model) throw new Error('There is no model to look at yet.')
+
+    const camera = new THREE.PerspectiveCamera(LOOK_LENS, canvas.width / canvas.height, 0.01, 2000)
+    const subject = look.object ? model.getObjectByName(look.object) : null
+
+    if (look.object && !subject) throw new Error(`There is no object named “${look.object}”.`)
+    if (subject && !isShown(subject)) throw new Error(`“${look.object}” isn’t showing: it is on another floor, or in an option that isn’t picked.`)
+
+    if (Array.isArray(look.from)) {
+      const at = look.at ?? (subject && metres(boundsOf(subject).getCenter(new THREE.Vector3())))
+      if (!at) throw new Error('Give an object to look at, or both at and from as [x, y, z].')
+
+      camera.position.set(...look.from)
+      camera.lookAt(...at)
+      return { camera, subject }
+    }
+
+    if (!subject) throw new Error('Give an object to look at, or both at and from as [x, y, z].')
+
+    const side = look.from ?? 'front'
+    if (!(side in sides)) throw new Error(`from is one of ${Object.keys(sides).join(', ')}, or a point [x, y, z].`)
+
+    const sphere = boundsOf(subject).getBoundingSphere(new THREE.Sphere())
+    const direction = new THREE.Vector3(...sides[side]).normalize().applyQuaternion(subject.getWorldQuaternion(new THREE.Quaternion()))
+    const narrowest = Math.min(LOOK_LENS, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(LOOK_LENS) / 2) * camera.aspect)))
+    const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(narrowest) / 2) * 1.05
+
+    camera.position.copy(sphere.center).addScaledVector(direction, distance)
+    camera.lookAt(sphere.center)
+    return { camera, subject }
+  }
+
+  function hideAllBut(subject: THREE.Object3D) {
+    const hidden: THREE.Object3D[] = []
+
+    model?.traverse(node => {
+      if (!(node as THREE.Mesh).isMesh || !node.visible) return
+      for (let current: THREE.Object3D | null = node; current; current = current.parent) if (current === subject) return
+      node.visible = false
+      hidden.push(node)
+    })
+
+    return () => hidden.forEach(node => { node.visible = true })
+  }
+
+  async function look(request: Look) {
+    const { camera, subject } = aimLook(request)
+    camera.updateMatrixWorld()
+
+    const mode = wallMode
+    const show = request.alone && subject ? hideAllBut(subject) : () => {}
+    wallMode = 'cutaway'
+
+    try {
+      return request.traced ? await traced(camera, LOOK_SAMPLES) : await capture(camera, { width: 1280 })
+    } finally {
+      show()
+      wallMode = mode
+      cutWalls(navigation.camera())
+      invalidate()
+    }
+  }
+
+  async function traced(camera: THREE.Camera, samples: number) {
+    cutWalls(camera)
+    outline.visible = false
+    const restoreStage = stage.forTracing()
+    const restoreWalls = walls?.forTracing() ?? (() => {})
+
+    try {
+      const { trace } = await import('./trace')
+      return await trace(scene, camera, { width: canvas.width, height: canvas.height, samples, exposure: EXPOSURE })
+    } finally {
+      restoreWalls()
+      restoreStage()
+      outline.visible = Boolean(highlighted)
+      invalidate()
+    }
+  }
+
   function screenshot() {
-    return capture(navigation.camera(), { pixelRatio: Math.min(window.devicePixelRatio * 2, 4) })
+    return traced(navigation.camera(), SCREENSHOT_SAMPLES)
   }
 
   const projected = new THREE.Vector3()
@@ -372,6 +479,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     inventory,
     highlight,
     photograph,
+    look,
     screenshot,
     toScreen,
     findByName: (name: string) => model?.getObjectByName(name) ?? null,

@@ -5,6 +5,7 @@ import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
+import { answerLooks, LOOK_REQUEST } from '../studio/look'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { chosenIn } from '../viewer/decisions'
@@ -40,7 +41,7 @@ export type SessionState = {
 const REST_MS = 700
 const CLICK_SLOP = 5
 
-const affectsModel = (path: string) => path !== 'notes.json' && !path.endsWith('.md')
+const affectsModel = (path: string) => path !== 'notes.json' && path !== LOOK_REQUEST && !path.endsWith('.md')
 
 export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
@@ -84,6 +85,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const stopWatching = watch(folder, changed => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
     if (changed.some(affectsModel)) enqueue(reload)
+    if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
   })
 
   const stopListening = viewer.onCameraChange(() => {
@@ -198,14 +200,18 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     await writeNotes(folder, notes)
   }
 
-  let down = { x: 0, y: 0 }
+  let travel = 0
 
-  function press(event: PointerEvent) {
-    down = { x: event.clientX, y: event.clientY }
+  function press() {
+    travel = 0
+  }
+
+  function track(event: PointerEvent) {
+    if (event.buttons) travel += Math.hypot(event.movementX, event.movementY)
   }
 
   function release(event: PointerEvent) {
-    if (event.button !== 0 || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return
+    if (event.button !== 0 || travel > CLICK_SLOP) return
     click(event.clientX, event.clientY)
   }
 
@@ -215,6 +221,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   canvas.addEventListener('pointerdown', press)
+  canvas.addEventListener('pointermove', track)
   canvas.addEventListener('pointerup', release)
   canvas.addEventListener('dblclick', focus)
 
@@ -270,6 +277,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       stopWatching()
       stopListening()
       canvas.removeEventListener('pointerdown', press)
+      canvas.removeEventListener('pointermove', track)
       canvas.removeEventListener('pointerup', release)
       canvas.removeEventListener('dblclick', focus)
       viewer.dispose()

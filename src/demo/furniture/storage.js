@@ -1,109 +1,52 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
-import { block, lathe, named, padded, place, random, rod, soft, tube } from '../shapes.js'
+import { block, lathe, named, place, random, rod, soft, tube } from '../shapes.js'
+import { library } from './books.js'
 
-const VASES = [
-  [[0, 0], [0.05, 0], [0.07, 0.05], [0.07, 0.12], [0.04, 0.2], [0.03, 0.24], [0.035, 0.25]],
-  [[0, 0], [0.04, 0], [0.09, 0.06], [0.08, 0.1], [0.03, 0.12]],
-  [[0, 0], [0.035, 0], [0.045, 0.1], [0.04, 0.22], [0.02, 0.3], [0.025, 0.31]],
-  [[0, 0], [0.06, 0], [0.085, 0.03], [0.09, 0.06], [0.085, 0.062], [0.075, 0.035], [0, 0.03]],
-]
-
-function shelfOfThings(spaces, seed) {
-  const next = random(seed)
-  const book = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), 600)
-  const pose = new THREE.Object3D()
-  const color = new THREE.Color()
-  const extras = []
-  let count = 0
-
-  const add = ([width, height, depth], [x, y, z], tilt = 0, tone) => {
-    pose.position.set(x, y + height / 2, z)
-    pose.rotation.set(0, 0, tilt)
-    pose.scale.set(width, height, depth)
-    pose.updateMatrix()
-    book.setMatrixAt(count, pose.matrix)
-    book.setColorAt(count, color.set(tone ?? look.books[Math.floor(next() * look.books.length)]).offsetHSL(0, 0, (next() - 0.5) * 0.06))
-    count++
-  }
-
-  for (const { from, to, bottom, clearance, back } of spaces) {
-    let cursor = from + 0.01
-    const ornament = next() < 0.55
-    const stop = ornament ? from + (to - from) * (0.45 + next() * 0.25) : to - 0.02
-
-    while (cursor < stop) {
-      const thick = 0.018 + next() * 0.03
-      const tall = Math.min(clearance - 0.03, 0.19 + next() * 0.11)
-      const deep = 0.15 + next() * 0.07
-      add([thick, tall, deep], [cursor + thick / 2, bottom, back + deep / 2 + 0.02])
-      cursor += thick + 0.002
-    }
-
-    if (next() < 0.5) {
-      const thick = 0.025
-      const tall = 0.22
-      add([thick, tall, 0.17], [cursor + 0.06, bottom - 0.004, back + 0.105], -0.3)
-      cursor += 0.1
-    }
-
-    if (!ornament) continue
-
-    if (next() < 0.5) {
-      let stack = bottom
-      for (let lying = 0; lying < 2 + Math.floor(next() * 3); lying++) {
-        const thick = 0.025 + next() * 0.02
-        add([0.2 + next() * 0.04, thick, 0.15 + next() * 0.04], [cursor + 0.14, stack, back + 0.12])
-        stack += thick
-      }
-      cursor += 0.26
-    }
-
-    const shape = VASES[Math.floor(next() * VASES.length)]
-    const vase = lathe(shape, look.ceramics[Math.floor(next() * look.ceramics.length)])
-    extras.push(place(vase, [Math.min(cursor + 0.1, to - 0.1), bottom, back + 0.14]))
-  }
-
-  book.count = count
-  book.instanceMatrix.needsUpdate = true
-  return [book, ...extras]
-}
+const KNOB = [[0, 0], [0.009, 0], [0.009, 0.004], [0.005, 0.008], [0.005, 0.016], [0.011, 0.021], [0.012, 0.026], [0.009, 0.03], [0, 0.031]]
 
 export function bookcase(x, z) {
   const width = 2.46
   const height = 2.4
   const depth = 0.34
-  const bay = width / 3
-  const levels = [0.78, 1.18, 1.58, 1.98]
-  const back = -depth / 2 + 0.012
+  const board = 0.024
+  const bay = (width - board) / 3
+  const plinth = 0.08
+  const cupboard = 0.72
+  const levels = [cupboard + board, 1.17, 1.57, 1.97]
+  const front = depth / 2
+  const gap = 0.003
+  const panel = (size, at) => soft(size, at, look.oak, 0.0025)
 
-  const uprights = [0, 1, 2, 3].map(index => block([0.024, height, depth], [-width / 2 + index * bay, 0, 0], look.oak))
-  const shelves = [...levels, height - 0.024].map(y => block([width, 0.024, depth], [0, y - 0.024, 0], look.oak))
-  const doors = [0, 1, 2, 3, 4, 5].map(index => {
-    const left = -width / 2 + index * (bay / 2)
-    return padded([bay / 2 - 0.008, 0.64, 0.02], look.oak, { radius: 0.003 }).translateX(left + bay / 4).translateY(0.42).translateZ(depth / 2 - 0.01)
+  const uprights = [0, 1, 2, 3].map(index => panel([board, height - plinth, depth], [-width / 2 + board / 2 + index * bay, plinth, 0]))
+  const shelves = [plinth, cupboard, ...levels.slice(1).map(y => y - board), height - board].map(y => panel([width - board * 2 + 0.002, board, depth - 0.014], [0, y, 0.007]))
+
+  const doors = [0, 1, 2].flatMap(index => {
+    const left = -width / 2 + board + index * bay
+    const leaf = (bay - board) / 2 - gap * 1.5
+    return [0, 1].map(side => panel([leaf, cupboard - plinth - board - gap * 2, 0.019], [left + gap + leaf / 2 + side * (leaf + gap), plinth + board + gap, front + 0.0095]))
   })
-  const knobs = [0, 1, 2].map(index => [-width / 2 + index * bay + bay / 2 - 0.03, -width / 2 + index * bay + bay / 2 + 0.03])
-    .flat()
-    .map(knobX => rod(0.05, 0.007, [knobX, 0.62, depth / 2 + 0.006], look.brass).rotateX(Math.PI / 2))
+
+  const knobs = [0, 1, 2].flatMap(index => {
+    const middle = -width / 2 + board + index * bay + (bay - board) / 2
+    return [-1, 1].map(side => place(lathe(KNOB, look.brass, 32), [middle + side * 0.035, 0.55, front + 0.019], [Math.PI / 2, 0, 0]))
+  })
 
   const spaces = levels.flatMap(bottom => [0, 1, 2].map(index => ({
-    from: -width / 2 + index * bay + 0.012,
-    to: -width / 2 + (index + 1) * bay - 0.012,
+    from: -width / 2 + board + index * bay,
+    to: -width / 2 + (index + 1) * bay,
     bottom,
-    clearance: 0.376,
-    back,
+    clearance: (levels.find(level => level > bottom) ?? height) - board - bottom,
   })))
 
   return named('Bookcase wall 246×240', [
-    block([width, 0.08, depth - 0.04], [0, 0, -0.02], look.oak),
-    block([width, height, 0.012], [0, 0, back - 0.006], look.oak),
+    block([width - 0.06, plinth, depth - 0.06], [0, 0, -0.03], look.blackened),
+    panel([width, height - plinth, 0.012], [0, plinth, -depth / 2 + 0.006]),
     ...uprights,
     ...shelves,
-    block([width, 0.024, depth], [0, 0.08, 0], look.oak),
     ...doors,
     ...knobs,
-    ...shelfOfThings(spaces, 11),
+    ...library(spaces, { front, seed: 11 }),
   ], [x, z])
 }
 

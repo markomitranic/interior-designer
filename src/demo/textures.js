@@ -16,64 +16,134 @@ function painted(width, height, paint, [across, along] = [1, 1]) {
   return texture
 }
 
-export function grain(tone, seed, repeat) {
-  const next = random(seed)
+const loader = new THREE.TextureLoader()
 
-  return painted(1024, 128, (pen, width, height) => {
-    pen.fillStyle = tone
-    pen.fillRect(0, 0, width, height)
-
-    for (let line = 0; line < 90; line++) {
-      const y = next() * height
-      const swell = 1 + next() * 4
-      const stretch = 120 + next() * 260
-      const phase = next() * Math.PI * 2
-      const dark = next() < 0.65
-
-      pen.strokeStyle = dark ? `rgba(92, 58, 28, ${0.04 + next() * 0.12})` : `rgba(255, 244, 226, ${0.04 + next() * 0.1})`
-      pen.lineWidth = 0.6 + next() * 2.2
-      pen.beginPath()
-      for (let x = -8; x <= width + 8; x += 8) pen.lineTo(x, y + Math.sin(x / stretch + phase) * swell)
-      pen.stroke()
-    }
-
-    for (let knot = 0; knot < 2; knot++) {
-      if (next() < 0.5) continue
-      const x = next() * width
-      const y = next() * height
-      for (let ring = 0; ring < 5; ring++) {
-        pen.strokeStyle = `rgba(92, 58, 28, ${0.12 - ring * 0.02})`
-        pen.lineWidth = 1
-        pen.beginPath()
-        pen.ellipse(x, y, 6 + ring * 7, 2 + ring * 2.2, 0, 0, Math.PI * 2)
-        pen.stroke()
-      }
-    }
-  }, repeat)
+export async function photo(file, metres = 1) {
+  const texture = await loader.loadAsync(new URL(`./assets/${file}`, import.meta.url).href)
+  texture.colorSpace = file.includes('-normal') || file.includes('-surface') ? THREE.NoColorSpace : THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = 8
+  texture.repeat.setScalar(1 / metres)
+  return texture
 }
 
-export function weave(tone, seed, repeat = [3, 3]) {
+export async function artwork(file) {
+  const texture = await photo(file)
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
+  return texture
+}
+
+export async function surface(name, metres) {
+  const [map, normalMap, roughnessMap] = await Promise.all([
+    photo(`${name}-colour.webp`, metres),
+    photo(`${name}-normal.webp`, metres),
+    photo(`${name}-surface.webp`, metres),
+  ])
+
+  return { map, normalMap, roughnessMap, aoMap: roughnessMap }
+}
+
+const TITLES = [
+  ['Moby-Dick', 'Herman Melville'], ['Middlemarch', 'George Eliot'], ['The Waves', 'Virginia Woolf'], ['Ulysses', 'James Joyce'],
+  ['Hunger', 'Knut Hamsun'], ['Pelle the Conqueror', 'Martin Andersen Nexø'], ['Fear and Trembling', 'Søren Kierkegaard'], ['The Trial', 'Franz Kafka'],
+  ['Anna Karenina', 'Leo Tolstoy'], ['Stoner', 'John Williams'], ['The Leopard', 'Giuseppe di Lampedusa'], ['Out of Africa', 'Karen Blixen'],
+  ['Danish Modern', 'Andrew Hollingsworth'], ['Towards a New Architecture', 'Le Corbusier'], ['A Pattern Language', 'Christopher Alexander'], ['In Praise of Shadows', 'Jun’ichirō Tanizaki'],
+  ['The Remains of the Day', 'Kazuo Ishiguro'], ['Pnin', 'Vladimir Nabokov'], ['The Copenhagen Trilogy', 'Tove Ditlevsen'], ['Kristin Lavransdatter', 'Sigrid Undset'],
+  ['Jerusalem', 'Selma Lagerlöf'], ['The Magic Mountain', 'Thomas Mann'], ['Swann’s Way', 'Marcel Proust'], ['Mrs Dalloway', 'Virginia Woolf'],
+  ['Silk', 'Alessandro Baricco'], ['Norwegian Wood', 'Haruki Murakami'], ['The Hobbit', 'J. R. R. Tolkien'], ['Dune', 'Frank Herbert'],
+  ['A Little Life', 'Hanya Yanagihara'], ['The Road', 'Cormac McCarthy'], ['Beloved', 'Toni Morrison'], ['Lolita', 'Vladimir Nabokov'],
+  ['The Plague', 'Albert Camus'], ['Siddhartha', 'Hermann Hesse'], ['Steppenwolf', 'Hermann Hesse'], ['Ways of Seeing', 'John Berger'],
+  ['Atlas of Remote Islands', 'Judith Schalansky'], ['Wolf Hall', 'Hilary Mantel'], ['The Summer Book', 'Tove Jansson'], ['Salt', 'Mark Kurlansky'],
+  ['Kitchen', 'Banana Yoshimoto'], ['Kinfolk Home', 'Nathan Williams'], ['Alvar Aalto', 'Göran Schildt'], ['Finn Juhl', 'Per H. Hansen'],
+  ['Arne Jacobsen', 'Carsten Thau'], ['Poul Kjærholm', 'Michael Sheridan'], ['Hans J. Wegner', 'Christian Holmsted Olesen'], ['Vilhelm Hammershøi', 'Felix Krämer'],
+]
+
+const BINDINGS = [
+  { cloth: '#2f3b4f', ink: '#d8c48a' }, { cloth: '#6b2f2a', ink: '#e2cf9a' }, { cloth: '#3f5a46', ink: '#e8dcc0' }, { cloth: '#e9e2d2', ink: '#2a2826' },
+  { cloth: '#c9b48c', ink: '#3a2f25' }, { cloth: '#1f1f22', ink: '#d9c08a' }, { cloth: '#8a6a4b', ink: '#f1e6cf' }, { cloth: '#d55c2b', ink: '#f6efe4' },
+  { cloth: '#f2efe6', ink: '#b5402c' }, { cloth: '#7d8c95', ink: '#1d2328' }, { cloth: '#a8463a', ink: '#efe4cc' }, { cloth: '#e3d3b0', ink: '#41392e' },
+  { cloth: '#5a6b5a', ink: '#efe8d6' }, { cloth: '#26364a', ink: '#f2ede2' }, { cloth: '#b99a5b', ink: '#1f1c18' }, { cloth: '#ece4d4', ink: '#225a73' },
+]
+
+export const SPINES = TITLES.length
+
+export function spines(seed) {
+  const next = random(seed)
+  const column = 48
+
+  return painted(column * SPINES, 1024, (pen, width, height) => {
+    TITLES.forEach(([title, author], index) => {
+      const left = index * column
+      const { cloth, ink } = BINDINGS[Math.floor(next() * BINDINGS.length)]
+      const hardback = next() < 0.6
+
+      pen.fillStyle = cloth
+      pen.fillRect(left, 0, column, height)
+
+      const wear = pen.createLinearGradient(left, 0, left + column, 0)
+      wear.addColorStop(0, 'rgba(0, 0, 0, 0.22)')
+      wear.addColorStop(0.18, 'rgba(255, 255, 255, 0.05)')
+      wear.addColorStop(0.5, 'rgba(255, 255, 255, 0.09)')
+      wear.addColorStop(0.82, 'rgba(255, 255, 255, 0.03)')
+      wear.addColorStop(1, 'rgba(0, 0, 0, 0.25)')
+      pen.fillStyle = wear
+      pen.fillRect(left, 0, column, height)
+
+      for (let speck = 0; speck < 140; speck++) {
+        pen.fillStyle = `rgba(${next() < 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${0.03 + next() * 0.05})`
+        pen.fillRect(left + next() * column, next() * height, 1 + next() * 2, 1 + next() * 3)
+      }
+
+      pen.fillStyle = ink
+      if (hardback) {
+        for (const y of [38, 46, height - 46, height - 38]) pen.fillRect(left + 3, y, column - 6, 2)
+      } else {
+        pen.fillRect(left, height - 120, column, 4)
+      }
+
+      pen.save()
+      pen.translate(left + column / 2, 90)
+      pen.rotate(Math.PI / 2)
+      pen.textBaseline = 'middle'
+      pen.fillStyle = ink
+      pen.font = `${hardback ? '600' : '700'} 21px ${hardback ? 'Georgia, serif' : 'Helvetica, Arial, sans-serif'}`
+      pen.fillText(hardback ? title.toUpperCase() : title, 0, -5, 560)
+      pen.font = `400 14px ${hardback ? 'Georgia, serif' : 'Helvetica, Arial, sans-serif'}`
+      pen.globalAlpha = 0.85
+      pen.fillText(author, 0, 14, 560)
+      pen.restore()
+
+      pen.fillStyle = ink
+      pen.globalAlpha = 0.8
+      pen.beginPath()
+      pen.arc(left + column / 2, height - 70, 8, 0, Math.PI * 2)
+      pen.fill()
+      pen.globalAlpha = 1
+    })
+  })
+}
+
+export function pageEdges(seed) {
   const next = random(seed)
 
-  return painted(256, 256, (pen, width, height) => {
-    pen.fillStyle = tone
+  return painted(512, 64, (pen, width, height) => {
+    pen.fillStyle = '#efe7d6'
     pen.fillRect(0, 0, width, height)
 
-    for (let y = 0; y < height; y += 2) {
-      pen.fillStyle = `rgba(0, 0, 0, ${next() * 0.08})`
+    for (let y = 0; y < height; y += 1) {
+      pen.fillStyle = `rgba(120, 100, 70, ${next() * 0.14})`
       pen.fillRect(0, y, width, 1)
     }
 
-    for (let x = 0; x < width; x += 2) {
-      pen.fillStyle = `rgba(255, 255, 255, ${next() * 0.08})`
-      pen.fillRect(x, 0, 1, height)
-    }
-
-    for (let fleck = 0; fleck < 900; fleck++) {
-      pen.fillStyle = next() < 0.5 ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.07)'
-      pen.fillRect(next() * width, next() * height, 1 + next() * 3, 1)
-    }
-  }, repeat)
+    const age = pen.createLinearGradient(0, 0, 0, height)
+    age.addColorStop(0, 'rgba(160, 130, 80, 0.18)')
+    age.addColorStop(0.2, 'rgba(160, 130, 80, 0)')
+    age.addColorStop(0.8, 'rgba(160, 130, 80, 0)')
+    age.addColorStop(1, 'rgba(160, 130, 80, 0.18)')
+    pen.fillStyle = age
+    pen.fillRect(0, 0, width, height)
+  })
 }
 
 export function cane(repeat) {
@@ -152,30 +222,87 @@ export function jute(seed, repeat) {
   }, repeat)
 }
 
-export function leather(tone, seed) {
-  const next = random(seed)
+function normalsFrom(relief, size, strength, repeat) {
+  const normalMap = painted(size, size, pen => {
+    const image = pen.createImageData(size, size)
+    const at = (x, y) => relief[((y + size) % size) * size + (x + size) % size]
 
-  return painted(512, 512, (pen, size) => {
-    pen.fillStyle = tone
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const slopeX = (at(x - 1, y) - at(x + 1, y)) * strength
+        const slopeY = (at(x, y + 1) - at(x, y - 1)) * strength
+        const length = Math.hypot(slopeX, slopeY, 1)
+        const index = (y * size + x) * 4
+        image.data[index] = (slopeX / length * 0.5 + 0.5) * 255
+        image.data[index + 1] = (slopeY / length * 0.5 + 0.5) * 255
+        image.data[index + 2] = (1 / length * 0.5 + 0.5) * 255
+        image.data[index + 3] = 255
+      }
+    }
+
+    pen.putImageData(image, 0, 0)
+  }, repeat)
+
+  normalMap.colorSpace = THREE.NoColorSpace
+  return normalMap
+}
+
+export function yellowBricks(seed) {
+  const next = random(seed)
+  const size = 1024
+  const courses = 16
+  const perRow = 4
+  const course = size / courses
+  const length = size / perRow
+  const joint = 10
+  const relief = new Float32Array(size * size)
+  const repeat = [1 / 0.952, 1 / 1.024]
+
+  const map = painted(size, size, pen => {
+    pen.fillStyle = '#b8b2a5'
     pen.fillRect(0, 0, size, size)
 
-    for (let patch = 0; patch < 140; patch++) {
-      const x = next() * size
-      const y = next() * size
-      const reach = 20 + next() * 70
-      const shade = pen.createRadialGradient(x, y, 0, x, y, reach)
-      const color = next() < 0.5 ? '40, 18, 5' : '255, 220, 170'
-      shade.addColorStop(0, `rgba(${color}, ${0.02 + next() * 0.03})`)
-      shade.addColorStop(1, `rgba(${color}, 0)`)
-      pen.fillStyle = shade
-      pen.fillRect(x - reach, y - reach, reach * 2, reach * 2)
-    }
-
-    for (let pore = 0; pore < 9000; pore++) {
-      pen.fillStyle = next() < 0.5 ? 'rgba(0, 0, 0, 0.07)' : 'rgba(255, 255, 255, 0.05)'
+    for (let speck = 0; speck < 9000; speck++) {
+      pen.fillStyle = next() < 0.5 ? 'rgba(90, 84, 74, 0.25)' : 'rgba(235, 230, 220, 0.3)'
       pen.fillRect(next() * size, next() * size, 1.5, 1.5)
     }
-  })
+
+    for (let row = 0; row < courses; row++) {
+      const shift = row % 2 ? length / 2 : 0
+
+      for (let column = -1; column < perRow; column++) {
+        const left = column * length + shift + joint / 2
+        const top = row * course + joint / 2
+        const wide = length - joint
+        const tall = course - joint
+        const fired = next()
+        const light = 66 + (next() - 0.5) * 8 - (fired > 0.93 ? 9 : 0)
+        const hue = 41 + (next() - 0.5) * 6
+        const saturation = 38 + (next() - 0.5) * 10
+
+        for (const offset of [0, size]) {
+          pen.fillStyle = `hsl(${hue}, ${saturation}%, ${light}%)`
+          pen.fillRect(left + offset - size * (left + wide > size ? 1 : 0), top, wide, tall)
+        }
+
+        for (let speck = 0; speck < 90; speck++) {
+          const x = (left + next() * wide + size) % size
+          const y = top + next() * tall
+          pen.fillStyle = next() < 0.6 ? `hsla(${hue - 8}, 35%, ${light - 18}%, 0.35)` : `hsla(${hue + 4}, 45%, ${light + 10}%, 0.35)`
+          pen.fillRect(x, y, 1 + next() * 2, 1 + next() * 2)
+        }
+
+        for (let y = Math.floor(top); y < top + tall; y++) {
+          for (let x = Math.floor(left); x < left + wide; x++) {
+            const edge = Math.min(x - left, left + wide - x, y - top, top + tall - y)
+            relief[y * size + (x + size) % size] = Math.min(1, 0.35 + edge / 4) + (next() - 0.5) * 0.04
+          }
+        }
+      }
+    }
+  }, repeat)
+
+  return { map, normalMap: normalsFrom(relief, size, 1.6, repeat) }
 }
 
 export function grass(seed, repeat) {
@@ -322,6 +449,60 @@ export function blades(seed, repeat) {
   return texture
 }
 
+export function leafCluster(seed) {
+  const next = random(seed)
+
+  return painted(256, 256, (pen, size) => {
+    const middle = size / 2
+
+    for (let leaf = 0; leaf < 900; leaf++) {
+      const angle = next() * Math.PI * 2
+      const reach = Math.sqrt(next()) * middle * 0.92
+      const light = next()
+      const shade = Math.round(70 + light * 120)
+      pen.fillStyle = `rgb(${Math.round(shade * 0.62)}, ${shade}, ${Math.round(shade * 0.38)})`
+      pen.beginPath()
+      pen.ellipse(middle + Math.cos(angle) * reach, middle + Math.sin(angle) * reach, 3 + next() * 4, 1.5 + next() * 2.5, next() * Math.PI, 0, Math.PI * 2)
+      pen.fill()
+    }
+  })
+}
+
+export function bough(seed) {
+  const next = random(seed)
+
+  return painted(256, 128, (pen, width, height) => {
+    const middle = height / 2
+    pen.lineCap = 'round'
+
+    for (let twig = 0; twig < 46; twig++) {
+      const along = 8 + next() * (width - 20)
+      const spread = (1 - along / width) * middle * 0.9 + 6
+      const side = next() < 0.5 ? -1 : 1
+      const tip = [along + 10 + next() * 24, middle + side * spread * (0.4 + next() * 0.6)]
+
+      for (let needle = 0; needle < 26; needle++) {
+        const share = next()
+        const at = [along + (tip[0] - along) * share, middle + (tip[1] - middle) * share]
+        const shade = Math.round(40 + next() * 60)
+        pen.strokeStyle = `rgb(${Math.round(shade * 0.55)}, ${shade}, ${Math.round(shade * 0.5)})`
+        pen.lineWidth = 1.4
+        pen.beginPath()
+        pen.moveTo(...at)
+        pen.lineTo(at[0] + 3 + next() * 4, at[1] + (next() - 0.5) * 8)
+        pen.stroke()
+      }
+    }
+
+    pen.strokeStyle = '#3b3026'
+    pen.lineWidth = 2.5
+    pen.beginPath()
+    pen.moveTo(0, middle)
+    pen.lineTo(width - 6, middle)
+    pen.stroke()
+  })
+}
+
 export function foliage(seed, tone, repeat = [2, 2]) {
   const next = random(seed)
 
@@ -351,176 +532,6 @@ export function birch(seed) {
       pen.fillRect(next() * width, next() * height, 6 + next() * 30, 1 + next() * 4)
     }
   })
-}
-
-function contour(pen, points, fill) {
-  pen.beginPath()
-  pen.moveTo(...points[0])
-  for (const point of points.slice(1)) pen.lineTo(...point)
-  pen.closePath()
-  pen.fillStyle = fill
-  pen.fill()
-  pen.strokeStyle = '#2f2a26'
-  pen.lineWidth = 4
-  pen.stroke()
-}
-
-export function whiteJug() {
-  const texture = painted(400, 520, pen => {
-    contour(pen, [[0, 0], [400, 0], [400, 300], [0, 330]], '#7f97a6')
-    contour(pen, [[220, 0], [400, 0], [400, 260], [250, 300]], '#c9a45e')
-    contour(pen, [[0, 330], [400, 290], [400, 520], [0, 520]], '#8c5c3c')
-    contour(pen, [[40, 360], [330, 320], [370, 470], [70, 500]], '#ece6da')
-    contour(pen, [[150, 170], [250, 170], [262, 230], [280, 330], [255, 400], [140, 400], [118, 330], [135, 230]], '#f4f0e8')
-    contour(pen, [[140, 230], [190, 230], [180, 400], [140, 400], [118, 330]], '#d5d3cc')
-    contour(pen, [[250, 200], [310, 215], [300, 300], [268, 300], [285, 260], [258, 240]], '#f4f0e8')
-    contour(pen, [[150, 170], [120, 150], [175, 160]], '#f4f0e8')
-    contour(pen, [[60, 410], [110, 395], [115, 440], [65, 450]], '#c3462f')
-    contour(pen, [[300, 380], [345, 372], [352, 420], [305, 428]], '#e1a23a')
-  })
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
-  return texture
-}
-
-export function orangeAndBook() {
-  const texture = painted(400, 520, pen => {
-    contour(pen, [[0, 0], [400, 0], [400, 280], [0, 250]], '#c9a45e')
-    contour(pen, [[0, 0], [170, 0], [140, 260], [0, 250]], '#3f5873')
-    contour(pen, [[0, 250], [400, 280], [400, 520], [0, 520]], '#6f4a33')
-    contour(pen, [[50, 300], [260, 270], [300, 400], [80, 440]], '#e8e1d1')
-    contour(pen, [[80, 440], [300, 400], [302, 420], [84, 462]], '#b44a35')
-    for (let page = 0; page < 5; page++) {
-      pen.strokeStyle = '#9a8f7c'
-      pen.lineWidth = 2
-      pen.beginPath()
-      pen.moveTo(90 + page * 4, 305 + page * 26)
-      pen.lineTo(255 + page * 6, 282 + page * 24)
-      pen.stroke()
-    }
-
-    pen.beginPath()
-    pen.arc(300, 220, 62, 0, Math.PI * 2)
-    pen.fillStyle = '#e2742a'
-    pen.fill()
-    pen.strokeStyle = '#2f2a26'
-    pen.lineWidth = 4
-    pen.stroke()
-    contour(pen, [[300, 158], [362, 220], [300, 282], [330, 220]], '#c55a1c')
-    contour(pen, [[290, 160], [300, 140], [318, 150]], '#4f6b3f')
-  })
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
-  return texture
-}
-
-export function fiddleLeaf(seed) {
-  const next = random(seed)
-
-  return painted(512, 1024, (pen, width, height) => {
-    const middle = width / 2
-
-    const sheen = pen.createLinearGradient(0, 0, width, 0)
-    sheen.addColorStop(0, '#2a4a20')
-    sheen.addColorStop(0.5, '#3d672d')
-    sheen.addColorStop(1, '#2a4a20')
-    pen.fillStyle = sheen
-    pen.fillRect(0, 0, width, height)
-
-    for (let vein = 0; vein < 2600; vein++) {
-      const x = next() * width
-      const y = next() * height
-      const angle = next() * Math.PI
-      pen.strokeStyle = `rgba(170, 196, 120, ${0.05 + next() * 0.07})`
-      pen.lineWidth = 1
-      pen.beginPath()
-      pen.moveTo(x, y)
-      pen.lineTo(x + Math.cos(angle) * 9, y + Math.sin(angle) * 9)
-      pen.stroke()
-    }
-
-    pen.lineCap = 'round'
-    for (let pair = 0; pair < 8; pair++) {
-      const start = height * (0.9 - pair * 0.105)
-      pen.strokeStyle = 'rgba(196, 210, 136, 0.42)'
-      pen.lineWidth = 5 - pair * 0.4
-
-      for (const side of [-1, 1]) {
-        pen.beginPath()
-        pen.moveTo(middle, start)
-        pen.bezierCurveTo(middle + side * width * 0.2, start - height * 0.03, middle + side * width * 0.4, start - height * 0.07, middle + side * width * 0.47, start - height * 0.17)
-        pen.stroke()
-      }
-    }
-
-    pen.fillStyle = '#b9c683'
-    pen.beginPath()
-    pen.moveTo(middle - 9, height)
-    pen.lineTo(middle - 1.5, height * 0.03)
-    pen.lineTo(middle + 1.5, height * 0.03)
-    pen.lineTo(middle + 9, height)
-    pen.fill()
-  })
-}
-
-export function pottingMix(seed) {
-  const next = random(seed)
-
-  return painted(512, 512, (pen, size) => {
-    pen.fillStyle = '#2a1f17'
-    pen.fillRect(0, 0, size, size)
-
-    for (let crumb = 0; crumb < 9000; crumb++) {
-      const shade = next()
-      pen.fillStyle = shade < 0.4 ? 'rgba(14, 10, 7, 0.7)' : shade < 0.8 ? 'rgba(72, 53, 38, 0.6)' : 'rgba(104, 78, 54, 0.5)'
-      pen.beginPath()
-      pen.ellipse(next() * size, next() * size, 1 + next() * 3.5, 1 + next() * 2.5, next() * Math.PI, 0, Math.PI * 2)
-      pen.fill()
-    }
-
-    for (let bark = 0; bark < 160; bark++) {
-      pen.save()
-      pen.translate(next() * size, next() * size)
-      pen.rotate(next() * Math.PI)
-      pen.fillStyle = `rgba(${110 + next() * 30}, ${70 + next() * 20}, 42, 0.85)`
-      pen.fillRect(-5 - next() * 6, -1.5, 10 + next() * 12, 2.5 + next() * 2)
-      pen.restore()
-    }
-
-    for (let perlite = 0; perlite < 110; perlite++) {
-      const x = next() * size
-      const y = next() * size
-      const reach = 1.6 + next() * 2.4
-      pen.fillStyle = 'rgba(225, 222, 212, 0.95)'
-      pen.beginPath()
-      pen.ellipse(x, y, reach, reach * (0.7 + next() * 0.3), next() * Math.PI, 0, Math.PI * 2)
-      pen.fill()
-    }
-  })
-}
-
-export function clay(seed, repeat) {
-  const next = random(seed)
-
-  return painted(256, 256, (pen, size) => {
-    pen.fillStyle = '#b96d4b'
-    pen.fillRect(0, 0, size, size)
-
-    for (let patch = 0; patch < 90; patch++) {
-      const x = next() * size
-      const y = next() * size
-      const reach = 12 + next() * 40
-      const shade = pen.createRadialGradient(x, y, 0, x, y, reach)
-      const color = next() < 0.5 ? '120, 60, 35' : '235, 190, 160'
-      shade.addColorStop(0, `rgba(${color}, ${0.05 + next() * 0.07})`)
-      shade.addColorStop(1, `rgba(${color}, 0)`)
-      pen.fillStyle = shade
-      pen.fillRect(x - reach, y - reach, reach * 2, reach * 2)
-    }
-
-    for (let speck = 0; speck < 2500; speck++) {
-      pen.fillStyle = next() < 0.6 ? 'rgba(90, 45, 25, 0.25)' : 'rgba(250, 220, 190, 0.25)'
-      pen.fillRect(next() * size, next() * size, 1, 1)
-    }
-  }, repeat)
 }
 
 export function recordFace() {
@@ -562,92 +573,6 @@ export function recordFace() {
     pen.beginPath()
     pen.arc(middle, middle, size * 0.012, 0, Math.PI * 2)
     pen.fill()
-  })
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
-  return texture
-}
-
-export function sadeCover() {
-  const next = random(59)
-
-  const texture = painted(1024, 1024, (pen, size) => {
-    const horizon = size * 0.66
-    const sky = pen.createLinearGradient(0, 0, 0, horizon)
-    sky.addColorStop(0, '#16203a')
-    sky.addColorStop(0.45, '#3e2a48')
-    sky.addColorStop(0.8, '#a2473f')
-    sky.addColorStop(1, '#e48a46')
-    pen.fillStyle = sky
-    pen.fillRect(0, 0, size, horizon)
-
-    for (let stroke = 0; stroke < 900; stroke++) {
-      const y = next() * horizon
-      const warmth = y / horizon
-      pen.strokeStyle = next() < 0.5 ? `rgba(10, 12, 30, ${0.05 + next() * 0.08})` : `rgba(255, ${170 + warmth * 60}, ${140 - warmth * 60}, ${0.03 + warmth * 0.07})`
-      pen.lineWidth = 2 + next() * 6
-      const x = next() * size
-      pen.beginPath()
-      pen.moveTo(x, y)
-      pen.quadraticCurveTo(x + 40, y + (next() - 0.5) * 6, x + 60 + next() * 140, y + (next() - 0.5) * 10)
-      pen.stroke()
-    }
-
-    const sun = pen.createRadialGradient(size * 0.64, horizon, 0, size * 0.64, horizon, size * 0.42)
-    sun.addColorStop(0, 'rgba(255, 170, 90, 0.55)')
-    sun.addColorStop(1, 'rgba(255, 170, 90, 0)')
-    pen.fillStyle = sun
-    pen.fillRect(0, 0, size, horizon)
-
-    pen.save()
-    pen.beginPath()
-    pen.rect(0, 0, size, horizon)
-    pen.clip()
-    pen.fillStyle = '#ef6a24'
-    pen.beginPath()
-    pen.arc(size * 0.64, horizon + size * 0.02, size * 0.14, 0, Math.PI * 2)
-    pen.fill()
-    pen.restore()
-
-    const sea = pen.createLinearGradient(0, horizon, 0, size)
-    sea.addColorStop(0, '#2c3150')
-    sea.addColorStop(1, '#10162a')
-    pen.fillStyle = sea
-    pen.fillRect(0, horizon, size, size - horizon)
-
-    for (let wave = 0; wave < 1400; wave++) {
-      const depth = next()
-      const y = horizon + depth * depth * (size - horizon)
-      const near = Math.abs(next() - 0.5) * (0.4 + depth)
-      const x = size * 0.64 + (next() < 0.5 ? -1 : 1) * near * size * 0.4
-      const glint = near < 0.12 + depth * 0.1
-      pen.strokeStyle = glint ? `rgba(255, ${120 + next() * 80}, 60, ${0.2 + next() * 0.35})` : `rgba(120, 140, 190, ${0.05 + next() * 0.1})`
-      pen.lineWidth = 1 + depth * 3
-      pen.beginPath()
-      pen.moveTo(x, y)
-      pen.lineTo(x + 10 + depth * 60 * next(), y)
-      pen.stroke()
-    }
-
-    pen.fillStyle = '#f1e4cc'
-    pen.textAlign = 'center'
-    pen.font = `400 ${size * 0.15}px Didot, "Bodoni 72", Georgia, serif`
-    pen.letterSpacing = `${size * 0.07}px`
-    pen.fillText('SADE', size / 2 + size * 0.035, size * 0.2)
-
-    pen.strokeStyle = 'rgba(241, 228, 204, 0.08)'
-    pen.lineWidth = size * 0.012
-    pen.beginPath()
-    pen.arc(size / 2, size / 2, size * 0.455, 0, Math.PI * 2)
-    pen.stroke()
-
-    for (let scuff = 0; scuff < 500; scuff++) {
-      const along = next() * size
-      const inset = Math.pow(next(), 3) * size * 0.025
-      const side = Math.floor(next() * 4)
-      const [x, y] = [[along, inset], [along, size - inset], [inset, along], [size - inset, along]][side]
-      pen.fillStyle = `rgba(245, 236, 220, ${0.15 + next() * 0.45})`
-      pen.fillRect(x, y, side < 2 ? 3 + next() * 14 : 2, side < 2 ? 2 : 3 + next() * 14)
-    }
   })
   texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
   return texture
@@ -835,4 +760,142 @@ export function ceramicPrint() {
   })
   texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping
   return texture
+}
+
+export function fiddleLeaf(seed) {
+  const next = random(seed)
+
+  return painted(512, 1024, (pen, width, height) => {
+    const middle = width / 2
+
+    const sheen = pen.createLinearGradient(0, 0, width, 0)
+    sheen.addColorStop(0, '#2a4a20')
+    sheen.addColorStop(0.5, '#3d672d')
+    sheen.addColorStop(1, '#2a4a20')
+    pen.fillStyle = sheen
+    pen.fillRect(0, 0, width, height)
+
+    for (let vein = 0; vein < 2600; vein++) {
+      const x = next() * width
+      const y = next() * height
+      const angle = next() * Math.PI
+      pen.strokeStyle = `rgba(170, 196, 120, ${0.05 + next() * 0.07})`
+      pen.lineWidth = 1
+      pen.beginPath()
+      pen.moveTo(x, y)
+      pen.lineTo(x + Math.cos(angle) * 9, y + Math.sin(angle) * 9)
+      pen.stroke()
+    }
+
+    pen.lineCap = 'round'
+    for (let pair = 0; pair < 8; pair++) {
+      const start = height * (0.9 - pair * 0.105)
+      pen.strokeStyle = 'rgba(196, 210, 136, 0.42)'
+      pen.lineWidth = 5 - pair * 0.4
+
+      for (const side of [-1, 1]) {
+        pen.beginPath()
+        pen.moveTo(middle, start)
+        pen.bezierCurveTo(middle + side * width * 0.2, start - height * 0.03, middle + side * width * 0.4, start - height * 0.07, middle + side * width * 0.47, start - height * 0.17)
+        pen.stroke()
+      }
+    }
+
+    pen.fillStyle = '#b9c683'
+    pen.beginPath()
+    pen.moveTo(middle - 9, height)
+    pen.lineTo(middle - 1.5, height * 0.03)
+    pen.lineTo(middle + 1.5, height * 0.03)
+    pen.lineTo(middle + 9, height)
+    pen.fill()
+  })
+}
+
+export function pottingMix(seed) {
+  const next = random(seed)
+
+  return painted(512, 512, (pen, size) => {
+    pen.fillStyle = '#2a1f17'
+    pen.fillRect(0, 0, size, size)
+
+    for (let crumb = 0; crumb < 9000; crumb++) {
+      const shade = next()
+      pen.fillStyle = shade < 0.4 ? 'rgba(14, 10, 7, 0.7)' : shade < 0.8 ? 'rgba(72, 53, 38, 0.6)' : 'rgba(104, 78, 54, 0.5)'
+      pen.beginPath()
+      pen.ellipse(next() * size, next() * size, 1 + next() * 3.5, 1 + next() * 2.5, next() * Math.PI, 0, Math.PI * 2)
+      pen.fill()
+    }
+
+    for (let bark = 0; bark < 160; bark++) {
+      pen.save()
+      pen.translate(next() * size, next() * size)
+      pen.rotate(next() * Math.PI)
+      pen.fillStyle = `rgba(${110 + next() * 30}, ${70 + next() * 20}, 42, 0.85)`
+      pen.fillRect(-5 - next() * 6, -1.5, 10 + next() * 12, 2.5 + next() * 2)
+      pen.restore()
+    }
+
+    for (let perlite = 0; perlite < 110; perlite++) {
+      const x = next() * size
+      const y = next() * size
+      const reach = 1.6 + next() * 2.4
+      pen.fillStyle = 'rgba(225, 222, 212, 0.95)'
+      pen.beginPath()
+      pen.ellipse(x, y, reach, reach * (0.7 + next() * 0.3), next() * Math.PI, 0, Math.PI * 2)
+      pen.fill()
+    }
+  })
+}
+
+export function clay(seed, repeat) {
+  const next = random(seed)
+
+  return painted(256, 256, (pen, size) => {
+    pen.fillStyle = '#b96d4b'
+    pen.fillRect(0, 0, size, size)
+
+    for (let patch = 0; patch < 90; patch++) {
+      const x = next() * size
+      const y = next() * size
+      const reach = 12 + next() * 40
+      const shade = pen.createRadialGradient(x, y, 0, x, y, reach)
+      const color = next() < 0.5 ? '120, 60, 35' : '235, 190, 160'
+      shade.addColorStop(0, `rgba(${color}, ${0.05 + next() * 0.07})`)
+      shade.addColorStop(1, `rgba(${color}, 0)`)
+      pen.fillStyle = shade
+      pen.fillRect(x - reach, y - reach, reach * 2, reach * 2)
+    }
+
+    for (let speck = 0; speck < 2500; speck++) {
+      pen.fillStyle = next() < 0.6 ? 'rgba(90, 45, 25, 0.25)' : 'rgba(250, 220, 190, 0.25)'
+      pen.fillRect(next() * size, next() * size, 1, 1)
+    }
+  }, repeat)
+}
+
+export function barkMulch(seed, repeat) {
+  const next = random(seed)
+
+  return painted(512, 512, (pen, size) => {
+    pen.fillStyle = '#271d16'
+    pen.fillRect(0, 0, size, size)
+
+    for (let chip = 0; chip < 2400; chip++) {
+      const x = next() * size
+      const y = next() * size
+      const turn = next() * Math.PI
+      const [length, width] = [8 + next() * 18, 4 + next() * 5]
+      const tone = 38 + next() * 62
+      pen.fillStyle = `rgb(${tone + 26}, ${tone * 0.72 + 6}, ${tone * 0.46})`
+
+      for (const dx of [-size, 0, size]) {
+        for (const dy of [-size, 0, size]) {
+          pen.setTransform(Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), x + dx, y + dy)
+          pen.fillRect(-length / 2, -width / 2, length, width)
+        }
+      }
+    }
+
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+  }, repeat)
 }

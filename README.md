@@ -2,7 +2,7 @@
 
 A free 3D studio for your home where your AI does the modelling.
 
-Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You walk through the model, click things and pin notes, and the page writes what you see back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
+Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things and pin notes, and the page writes what you see back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
 
 ## How a project works
 
@@ -18,6 +18,7 @@ my-living-room/
 
 - The page reads the folder with the File System Access API, so it needs a Chromium browser. In Brave, turn on `brave://flags/#file-system-access-api`.
 - A service worker serves the folder to the page, so `scene.js` can import other files and load textures by relative path. An import map gives projects the page's own copy of three.js and its add-ons.
+- Projects also import the building kit from `interior-designer` ([`src/kit/`](src/kit)). `house` turns a plan of walls, doors, windows and floors into geometry, so agents describe a wall instead of modelling its surfaces. `decide` builds open decisions. Materials stay in the project.
 - A worker polls the folder, and every change reloads the model. After each render the page writes the pictures and `status.json`, which carries errors with their file and line.
 
 [`public/llms.txt`](public/llms.txt) is the contract with the agent. The app writes it into every project as `AGENTS.md` each time the project opens, replacing whatever was there, so a downloaded project can't swap in its own AGENTS.md or CLAUDE.md.
