@@ -28,6 +28,33 @@ StructTypeNode.prototype.getLength = function () {
   return length
 }
 
+const MIDDLE_GREY = 0.18
+const BRIGHTEST = 64
+const METER_AFTER = 4
+const LONGER_AFTER = 4
+const LONGEST = 4
+
+async function meter(renderer: WebGPURenderer, tracer: WebGPUPathTracer) {
+  const target = new THREE.RenderTarget(1, 1, { type: THREE.FloatType })
+
+  try {
+    tracer.renderTo(target, { output: 'accumulated' })
+    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height) as Float32Array
+    let sum = 0
+    let count = 0
+
+    for (let index = 0; index < pixels.length; index += 4 * 5) {
+      const light = 0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]
+      sum += Math.log(Math.max(light, 0.002))
+      count++
+    }
+
+    return Math.exp(sum / count)
+  } finally {
+    target.dispose()
+  }
+}
+
 type Glowing = THREE.Mesh & { visibleToShadowRays?: boolean }
 
 function unlitAsLight(scene: THREE.Scene) {
@@ -71,6 +98,17 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
   tracer.dynamicLowRes = false
   tracer.setBVHWorker(GenerateMeshBVHWorker)
   if (onProgress) tracer.addEventListener('progress', onProgress)
+
+  let metered = false
+  tracer.addEventListener('progress', ({ stage, samples: counts }) => {
+    if (metered || stage !== 'rendering' || !counts || counts.avg < METER_AFTER) return
+    metered = true
+    meter(renderer, tracer).then(average => {
+      const gain = Math.min(Math.max(MIDDLE_GREY / (average * exposure), 1), BRIGHTEST)
+      renderer.toneMappingExposure = exposure * gain
+      tracer.maxSamples = Math.round(samples * Math.min(Math.max(gain / LONGER_AFTER, 1), LONGEST))
+    })
+  })
   tracer.setDenoiser(new OIDNDenoiser({ initUNetFromURL, auxWeightsUrl: '/oidn/rt_hdr_alb_nrm.tza' }))
 
   const restore = unlitAsLight(scene)
