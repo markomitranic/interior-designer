@@ -68,6 +68,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   const project = await openProject(page, 'Walls', { 'scene.js': room })
   await project.rendered()
 
+  await page.getByRole('button', { name: '3D' }).click()
   await page.getByRole('button', { name: 'Up', exact: true }).click()
   await clickCentre(page)
   await expect(page.getByTestId('selection')).toContainText(/Wall [SE]/)
@@ -89,14 +90,12 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await project.rendered()
 
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Upper block')
-
-  await page.getByRole('button', { name: 'Ground' }).click()
-  await clickCentre(page)
   await expect(page.getByTestId('selection')).toContainText('Ground block')
 
   await page.keyboard.press('PageUp')
   await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
+  await clickCentre(page)
+  await expect(page.getByTestId('selection')).toContainText('Upper block')
 })
 
 test('Full shows the whole house with its roof, and a floor hides the roof', async ({ page }) => {
@@ -108,6 +107,7 @@ export default house`),
   })
   await project.rendered()
 
+  await page.getByRole('button', { name: '1st' }).click()
   await clickCentre(page)
   await expect(page.getByTestId('selection')).toContainText('Upper block')
 
@@ -136,14 +136,49 @@ test('floors use the names the model gives them', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
 })
 
+test('a project always opens on the ground floor, in plan, with the light following the system', async ({ page }) => {
+  const project = await openProject(page, 'Opening', { 'scene.js': house })
+  await project.rendered()
+
+  const opensAsNew = async () => {
+    await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Auto light' })).toHaveAttribute('aria-pressed', 'true')
+  }
+
+  await opensAsNew()
+
+  await page.getByRole('button', { name: '1st' }).click()
+  await page.getByRole('button', { name: '3D' }).click()
+  await page.getByRole('button', { name: 'Evening' }).click()
+  await page.reload()
+  await project.rendered()
+
+  await opensAsNew()
+})
+
+test('the light cycles from auto to day to evening', async ({ page }) => {
+  const project = await openProject(page, 'Light', { 'scene.js': house })
+  await project.rendered()
+
+  await page.keyboard.press('l')
+  await expect(page.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('l')
+  await expect(page.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('l')
+  await expect(page.getByRole('button', { name: 'Auto light' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
   const project = await openProject(page, 'Plan', { 'scene.js': house })
   await project.rendered()
 
-  await page.keyboard.press('p')
-  await expect(page.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: '1st' }).click()
   await clickCentre(page)
   await expect(page.getByTestId('selection')).toContainText('Upper block')
+
+  await page.keyboard.press('p')
+  await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('an agent can ask for close-ups of named objects and gets a picture of each', async ({ page }) => {

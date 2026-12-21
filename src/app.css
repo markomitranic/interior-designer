@@ -312,6 +312,12 @@ kbd {
   color: var(--ink);
 }
 
+.segmented.icons button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0 8px;
+}
+
 .segmented button[aria-pressed='true'] {
   background: var(--card-solid);
   color: var(--ink);

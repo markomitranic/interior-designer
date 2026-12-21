@@ -243,7 +243,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     scene.add(next)
 
     levels = findLevels(next)
-    level = !first && (level === null || levels.includes(level)) ? level : levels.at(-1)!
+    level = !first && (level === null || levels.includes(level)) ? level : 0
     decisions = findDecisions(next)
 
     let backdrop = false

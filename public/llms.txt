@@ -202,7 +202,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
-The pictures show the floor the person is looking at and the floors below it, in the light they picked, day or evening, with the option they picked for each open decision. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, in the light they see, day or evening, which follows their system's light or dark theme unless they pick one, with the option they picked for each open decision. Look at them after every change, and fix what looks wrong before you report back.
 
 When the model fails, the viewer keeps showing the last version that worked and shows the error to the person too.
 

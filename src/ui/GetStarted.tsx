@@ -18,7 +18,7 @@ const camera = [
 const tools = [
   ['F', 'Show everything'],
   ['R', 'Reset camera'],
-  ['L', 'Day or evening'],
+  ['L', 'Auto, day or evening light'],
   ['P', 'Plan or 3D'],
   ['C', 'Walls up, cutaway, down'],
   ['PgUp PgDn', 'Change floor'],

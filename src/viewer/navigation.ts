@@ -86,7 +86,7 @@ export function createNavigation(canvas: HTMLCanvasElement) {
 
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
-  let planView = false
+  let planView = true
   let drag: Drag | null = null
   let flight: Flight | null = null
   let farthest = 600

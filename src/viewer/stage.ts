@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GradientEquirectTexture } from 'three-gpu-pathtracer'
 
-export type Daylight = 'day' | 'evening'
+export type Daylight = 'auto' | 'day' | 'evening'
 
 const themes = {
   light: { paper: '#ebe8e2', major: '#c3bcb0', minor: '#d7d2c9', shadow: 0.14 },
@@ -84,16 +84,21 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   const fade = { value: new THREE.Vector3(0, 0, 25) }
   let grid = new THREE.GridHelper()
-  let daylight: Daylight = 'day'
+  let daylight: Daylight = 'auto'
   let backdrop = false
   const centre = new THREE.Vector3()
   let reach = 10
 
   scene.add(sun, sun.target, sky, ground)
 
+  function light() {
+    if (daylight !== 'auto') return lights[daylight]
+    return darkScheme.matches ? lights.evening : lights.day
+  }
+
   function placeSun() {
     sun.target.position.copy(centre)
-    sun.position.copy(centre).addScaledVector(lights[daylight].from.clone().normalize(), reach * 3)
+    sun.position.copy(centre).addScaledVector(light().from.clone().normalize(), reach * 3)
   }
 
   function paint() {
@@ -108,7 +113,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     grid.position.y = ground.position.y + 0.001
     grid.visible = !backdrop
     scene.add(grid)
-    onChange()
+    setDaylight(daylight)
   }
 
   function setBackdrop(on: boolean) {
@@ -120,7 +125,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   function setDaylight(next: Daylight) {
     daylight = next
-    const look = lights[next]
+    const look = light()
 
     sun.color.set(look.sun)
     sun.intensity = look.strength
@@ -150,7 +155,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   }
 
   function forTracing() {
-    const look = lights[daylight]
+    const look = light()
     const sky = new GradientEquirectTexture(256)
     sky.topColor.set(look.sky)
     sky.bottomColor.set(look.ground)
@@ -177,7 +182,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   }
 
   paint()
-  setDaylight('day')
   darkScheme.addEventListener('change', paint)
 
   return {

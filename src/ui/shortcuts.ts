@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { isTyping } from '../dom'
 import type { Session } from '../session/session'
-import type { WallMode } from '../viewer/viewer'
+import type { Daylight, WallMode } from '../viewer/viewer'
 import type { Panel } from './Workspace'
 
 const nextWalls: Record<WallMode, WallMode> = { up: 'cutaway', cutaway: 'down', down: 'up' }
+const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
 
 export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: Panel) => void) {
   useEffect(() => {
@@ -33,7 +34,7 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           session.setPlan(!state.plan)
           break
         case 'l':
-          session.setDaylight(state.daylight === 'day' ? 'evening' : 'day')
+          session.setDaylight(nextDaylight[state.daylight])
           break
         case 'n':
           session.startNote()
