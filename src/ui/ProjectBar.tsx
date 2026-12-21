@@ -29,15 +29,17 @@ export function ProjectBar({ name, state, onLeave }: Props) {
     : `Live · updated ${ago(state.updatedAt ?? now, now)}`
 
   return (
-    <header className="project-bar glass">
-      <img src="/favicon.svg" alt="" width={22} height={22} />
-      <strong title={name}>{name}</strong>
-      <span className={`status ${phase}`} data-testid="status">
-        <i key={state.updatedAt} className="dot" />
-        {label}
-      </span>
-      <button className="icon-button small" onClick={onLeave} data-tip="Switch project" aria-label="Switch project">
-        <ArrowLeftRight size={15} />
+    <header className="project-bar">
+      <button className="glass" onClick={onLeave} aria-label="Switch project" aria-describedby="project-status">
+        <img src="/favicon.svg" alt="" width={22} height={22} />
+        <strong title={name}>{name}</strong>
+        <span id="project-status" className={`status ${phase}`} data-testid="status">
+          <i key={state.updatedAt} className="dot" />
+          {label}
+        </span>
+        <span className="switch">
+          <ArrowLeftRight size={15} />
+        </span>
       </button>
     </header>
   )

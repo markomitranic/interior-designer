@@ -2,18 +2,50 @@
   position: absolute;
   top: 14px;
   left: 14px;
+  max-width: min(460px, calc(100vw - 28px));
+  pointer-events: auto;
+}
+
+.project-bar button {
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(460px, calc(100vw - 28px));
+  max-width: 100%;
   height: 46px;
-  padding: 0 8px 0 12px;
-  pointer-events: auto;
+  padding: 0 10px 0 12px;
+  text-align: left;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.12s var(--ease);
+}
+
+.project-bar button:hover {
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+}
+
+.project-bar button:active {
+  transform: scale(0.985);
 }
 
 .project-bar img {
   flex: none;
   border-radius: 6px;
+}
+
+.switch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: -2px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s;
+}
+
+.project-bar button:hover .switch {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .project-bar strong {

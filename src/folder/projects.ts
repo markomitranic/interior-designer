@@ -1,5 +1,5 @@
 import { hasPermission, listFiles, type Folder } from './files'
-import { findRecent, rememberRecent } from './recents'
+import { findRecent, listRecents, rememberRecent } from './recents'
 import { copyDemo, resetGuide } from './templates'
 
 export type Opened = { folder: Folder, name: string, fresh: boolean }
@@ -55,6 +55,12 @@ async function isDemo(folder: Folder) {
   const storage = await navigator.storage.getDirectory()
   const demo = await storage.getDirectoryHandle(DEMO).catch(() => null)
   return Boolean(demo && await demo.isSameEntry(folder))
+}
+
+export async function listProjects() {
+  const recents = await listRecents()
+  const demos = await Promise.all(recents.map(recent => isDemo(recent.handle)))
+  return recents.filter((_, index) => !demos[index])
 }
 
 export async function openDemo(): Promise<Opened> {

@@ -1,8 +1,8 @@
 import { ArrowRight, Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
-import { canUseBrowserStorage, inspect, openDemo, pickFolder, resumeProject, startProject, type Opened } from '../folder/projects'
-import { forgetRecent, listRecents, type Recent } from '../folder/recents'
+import { canUseBrowserStorage, inspect, listProjects, openDemo, pickFolder, resumeProject, startProject, type Opened } from '../folder/projects'
+import { forgetRecent, type Recent } from '../folder/recents'
 import { Dialog } from './Dialog'
 import { ago } from './time'
 import './Welcome.css'
@@ -18,7 +18,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    listRecents().then(setRecents)
+    listProjects().then(setRecents)
   }, [])
 
   async function attempt(action: () => Promise<Opened | null>) {
@@ -66,7 +66,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
   async function forget(recent: Recent) {
     await forgetRecent(recent.id)
-    setRecents(await listRecents())
+    setRecents(await listProjects())
   }
 
   return (
@@ -77,10 +77,10 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
           Interior Designer
         </div>
 
-        <h1>Design your home with your AI.</h1>
+        <h1>Design <em>your</em> home with <em>your</em> AI.</h1>
         <p className="lede">
-          Your project is a folder on your computer. Your AI builds the 3D model in it, and you look around it here.
-          Free, open source, and nothing leaves your computer.
+          Your project is stored on your computer, and your AI can interact with it and freely build it.
+          No subscriptions and no sign-ups. Just talk to your own Claude Code, Codex, Cursor or Cowork.
         </p>
 
         {canPick ? (
@@ -100,8 +100,6 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
           </p>
         )}
-
-        {canPick && <p className="hint">For a new project, pick or create an empty folder.</p>}
 
         {problem && <p className="problem" role="alert">{problem}</p>}
 
@@ -134,12 +132,11 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
         <footer>
           <a href="https://github.com/markomitranic/interior-designer" target="_blank" rel="noreferrer">Open source on GitHub</a>
-          <span>Works with Claude Code, Codex, Cursor and any AI that can edit files.</span>
         </footer>
       </section>
 
       <figure className="welcome-picture" aria-hidden="true">
-        <img src="/demo-room.jpg" alt="" />
+        <img src="/demo-room.webp" alt="" />
       </figure>
 
       {asking && (

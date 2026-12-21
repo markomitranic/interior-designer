@@ -43,7 +43,7 @@
   animation: rise 0.2s var(--ease);
 }
 
-.loading {
+.model-loading {
   position: absolute;
   inset: 0;
   display: grid;

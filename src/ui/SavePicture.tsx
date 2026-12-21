@@ -80,9 +80,9 @@ export function SavePicture({ session, name, disabled }: Props) {
 
   return (
     <>
-      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} data-tip="Path traced, takes under a minute" data-tip-side="up">
+      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} data-tip="Path traced, takes under a minute" data-tip-side="start">
         <Camera size={18} />
-        Save a picture
+        Save render
       </button>
       {job && createPortal(<Curtain job={job} onClose={() => job.stage === 'saved' ? setJob(null) : job.controller.abort()} />, document.body)}
     </>

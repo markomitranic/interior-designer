@@ -16,14 +16,14 @@ export function ActionBar({ session, state, name, panel, toggle }: Props) {
   return (
     <nav className="action-bar glass" aria-label="Tools">
       <SavePicture session={session} name={name} disabled={!state.updatedAt} />
-      <button className="icon-button" aria-pressed={state.placing} onClick={state.placing ? session.cancelNote : session.startNote} data-tip="Pin a note  N" data-tip-side="up" aria-label="Pin a note">
+      <button className="icon-button" aria-pressed={state.placing} onClick={state.placing ? session.cancelNote : session.startNote} data-tip="Pin a note  N" aria-label="Pin a note">
         <MessageSquarePlus size={18} />
       </button>
-      <button className="icon-button" aria-pressed={panel === 'history'} onClick={() => toggle('history')} data-tip="History  H" data-tip-side="up" aria-label="History">
+      <button className="icon-button" aria-pressed={panel === 'history'} onClick={() => toggle('history')} data-tip="History  H" aria-label="History">
         <History size={18} />
         {state.history.length > 0 && <span className="count">{state.history.length}</span>}
       </button>
-      <button className="icon-button" aria-pressed={panel === 'help'} onClick={() => toggle('help')} data-tip="How it works  ?" data-tip-side="up" aria-label="How it works">
+      <button className="icon-button" aria-pressed={panel === 'help'} onClick={() => toggle('help')} data-tip="How it works  ?" aria-label="How it works">
         <CircleHelp size={18} />
       </button>
     </nav>

@@ -121,6 +121,17 @@ test('the last project opens again after a reload, and switching goes back to th
   await expect(page.getByRole('heading', { name: 'Design your home with your AI.' })).toBeVisible()
 })
 
+test('the demo room stays out of the recent projects, since it has its own button', async ({ page }) => {
+  await openProject(page, 'Bedroom')
+  await page.getByRole('button', { name: 'Switch project' }).click()
+  await page.getByRole('button', { name: 'Try the demo room' }).click()
+  await expect(page.getByRole('banner')).toContainText('Demo room')
+
+  await page.getByRole('button', { name: 'Switch project' }).click()
+  await expect(page.getByRole('button', { name: /^Bedroom/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Demo room/ })).toHaveCount(0)
+})
+
 test('the demo room renders without errors', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Try the demo room' }).click()

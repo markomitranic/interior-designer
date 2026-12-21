@@ -62,7 +62,7 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
       {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
       {(panel === 'help' || panel === 'welcome') && <GetStarted project={project} welcome={panel === 'welcome'} onClose={() => setPanel(null)} />}
-      {!state.updatedAt && !state.error && <div className="loading">Loading the model…</div>}
+      {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
     </div>
   )
 }

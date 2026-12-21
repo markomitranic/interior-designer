@@ -5,8 +5,8 @@ import { GradientEquirectTexture } from 'three-gpu-pathtracer'
 export type Daylight = 'auto' | 'day' | 'evening'
 
 const themes = {
-  light: { paper: '#ebe8e2', major: '#c3bcb0', minor: '#d7d2c9', shadow: 0.14 },
-  dark: { paper: '#171615', major: '#35332f', minor: '#24231f', shadow: 0.4 },
+  light: { paper: '#ebeceb', major: '#bfc3c1', minor: '#d5d8d6', shadow: 0.14 },
+  dark: { paper: '#141515', major: '#323534', minor: '#212322', shadow: 0.4 },
 }
 
 const lights = {

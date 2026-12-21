@@ -1,7 +1,7 @@
 .selection {
   position: absolute;
   left: 14px;
-  bottom: 76px;
+  bottom: 14px;
   width: 280px;
   padding: 12px 12px 8px 16px;
   pointer-events: auto;

@@ -1,13 +1,14 @@
 .action-bar {
   position: absolute;
+  top: 68px;
   left: 14px;
-  bottom: 14px;
   display: flex;
   align-items: center;
   gap: 2px;
   height: 52px;
   padding: 0 6px;
   pointer-events: auto;
+  z-index: 1;
 }
 
 .count {
