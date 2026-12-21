@@ -129,14 +129,13 @@ function deck() {
 }
 
 function sitting() {
-  const { top } = DECK
   return [
-    tarnoTable(4.62, -2.0, top),
-    tarnoChair('TÄRNÖ chair – west', 4.15, -2.0, Math.PI / 2, top),
-    tarnoChair('TÄRNÖ chair – east', 5.08, -1.95, -Math.PI / 2 - 0.12, top),
+    tarnoTable(),
+    tarnoChair('TÄRNÖ chair – west'),
+    tarnoChair('TÄRNÖ chair – east'),
     festoon('Festoon lights', [DECK.from - 0.02, 2.3, -2.55], [4.98, 2.6, -2.96], 0.35, 9),
     gronsprot('GRÖNSPRÖT wall up/downlight 28 cm – by the door', [DECK.from - 0.03, 1.9, -0.72], Math.PI / 2),
-    named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, top + 0.009, 0])], [DECK.from + 0.32, -1.38], 0.04),
+    named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, 0.009, 0])]),
   ]
 }
 
@@ -198,52 +197,49 @@ function beds() {
 
 function plantings() {
   return [
-    rhododendron('Rhododendron – north west corner', [-7.9, -7.45], 201, GROUND),
-    annabelle('Hydrangea Annabelle – north', [-5.9, -7.5], 203, GROUND),
-    annabelle('Hydrangea Annabelle – north, second', [-4.75, -7.35], 205, GROUND),
-    fountainGrass('Fountain grass – north', [-3.5, -7.2], 207, GROUND),
-    fountainGrass('Fountain grass – north, second', [-2.8, -7.65], 209, GROUND),
-    boxBall('Box ball 60 – north', [-0.6, -7.3], 0.6, 211, GROUND),
-    boxBall('Box ball 45 – north', [0.05, -7.75], 0.45, 213, GROUND),
-    rhododendron('Rhododendron – north', [2.4, -7.5], 215, GROUND),
-    annabelle('Hydrangea Annabelle – north east', [4.5, -7.45], 217, GROUND),
-    annabelle('Hydrangea Annabelle – north east, second', [5.65, -7.6], 219, GROUND),
-    fountainGrass('Fountain grass – north east', [6.9, -7.25], 221, GROUND),
-    fountainGrass('Fountain grass – north east, second', [7.55, -7.7], 223, GROUND),
-    rhododendron('Rhododendron – north east corner', [9.7, -7.45], 225, GROUND),
-    boxBall('Box ball 55 – north east', [11.3, -7.4], 0.55, 227, GROUND),
-    appleTree('Apple tree – Ingrid Marie', [2.6, -5.3], 229, GROUND),
+    rhododendron('Rhododendron – north west corner', 201),
+    annabelle('Hydrangea Annabelle – north', 203),
+    annabelle('Hydrangea Annabelle – north, second', 205),
+    fountainGrass('Fountain grass – north', 207),
+    fountainGrass('Fountain grass – north, second', 209),
+    boxBall('Box ball 60 – north', 0.6, 211),
+    boxBall('Box ball 45 – north', 0.45, 213),
+    rhododendron('Rhododendron – north', 215),
+    annabelle('Hydrangea Annabelle – north east', 217),
+    annabelle('Hydrangea Annabelle – north east, second', 219),
+    fountainGrass('Fountain grass – north east', 221),
+    fountainGrass('Fountain grass – north east, second', 223),
+    rhododendron('Rhododendron – north east corner', 225),
+    boxBall('Box ball 55 – north east', 0.55, 227),
+    appleTree('Apple tree – Ingrid Marie', 229),
 
-    rhododendron('Rhododendron – west', [-8.55, -4.6], 231, GROUND),
-    annabelle('Hydrangea Annabelle – west', [-8.5, -2.2], 233, GROUND),
-    annabelle('Hydrangea Annabelle – west, second', [-8.6, -1.05], 235, GROUND),
-    fountainGrass('Fountain grass – west', [-8.45, 0.6], 237, GROUND),
-    boxBall('Box ball 50 – west', [-8.5, 2.6], 0.5, 239, GROUND),
+    rhododendron('Rhododendron – west', 231),
+    annabelle('Hydrangea Annabelle – west', 233),
+    annabelle('Hydrangea Annabelle – west, second', 235),
+    fountainGrass('Fountain grass – west', 237),
+    boxBall('Box ball 50 – west', 0.5, 239),
 
-    rhododendron('Rhododendron – east', [11.65, -4.2], 241, GROUND),
-    annabelle('Hydrangea Annabelle – east', [11.6, -1.4], 243, GROUND),
-    fountainGrass('Fountain grass – east', [11.6, 2.9], 245, GROUND),
-    annabelle('Hydrangea Annabelle – east, south', [11.65, 6.9], 247, GROUND),
+    rhododendron('Rhododendron – east', 241),
+    annabelle('Hydrangea Annabelle – east', 243),
+    fountainGrass('Fountain grass – east', 245),
+    annabelle('Hydrangea Annabelle – east, south', 247),
 
-    rhododendron('Rhododendron – front garden west', [-8.1, 10.2], 251, GROUND),
-    annabelle('Hydrangea Annabelle – front garden', [-5.9, 10.25], 253, GROUND),
-    fountainGrass('Fountain grass – front garden', [-4.6, 10.3], 255, GROUND),
-    annabelle('Hydrangea Annabelle – front garden, second', [-3.2, 10.25], 257, GROUND),
-    fountainGrass('Fountain grass – front garden, second', [-1.7, 10.3], 259, GROUND),
-    boxBall('Box ball 50 – west of the gate', [0.3, 10.25], 0.5, 261, GROUND),
-    boxBall('Box ball 50 – east of the gate', [3.3, 10.25], 0.5, 263, GROUND),
-    annabelle('Hydrangea Annabelle – front garden east', [5.0, 10.25], 265, GROUND),
-    fountainGrass('Fountain grass – front garden east', [6.4, 10.3], 267, GROUND),
-    rhododendron('Rhododendron – front garden east', [8.3, 10.2], 269, GROUND),
-    annabelle('Hydrangea Annabelle – front garden, south east', [10.7, 10.25], 271, GROUND),
+    rhododendron('Rhododendron – front garden west', 251),
+    annabelle('Hydrangea Annabelle – front garden', 253),
+    fountainGrass('Fountain grass – front garden', 255),
+    annabelle('Hydrangea Annabelle – front garden, second', 257),
+    fountainGrass('Fountain grass – front garden, second', 259),
+    boxBall('Box ball 50 – west of the gate', 0.5, 261),
+    boxBall('Box ball 50 – east of the gate', 0.5, 263),
+    annabelle('Hydrangea Annabelle – front garden east', 265),
+    fountainGrass('Fountain grass – front garden east', 267),
+    rhododendron('Rhododendron – front garden east', 269),
+    annabelle('Hydrangea Annabelle – front garden, south east', 271),
   ]
 }
 
 function shed() {
-  const group = new THREE.Group().add(
-    leanToShed('Lean-to shed 240×120 – black board-on-batten', [-1.55, -DEPTH / 2 - WALL - 0.81], { width: 2.4, depth: 1.2, high: 2.66, low: 2.22 }, Math.PI),
-    cityBike('City bike 28″ – step-through, with basket', [-0.85, -4.35], 0.06),
-  )
+  const group = leanToShed('Lean-to shed 240×120 – black board-on-batten', [-1.55, -DEPTH / 2 - WALL - 0.81], { width: 2.4, depth: 1.2, high: 2.66, low: 2.22 }, Math.PI)
   group.position.y = GROUND
   return group
 }
@@ -273,13 +269,14 @@ export function yard() {
     skagenFence('PLUS Skagen Lux picket fence 150×80 – west of the gate', LAWN.west + 0.1, GATE[0], FENCE, GROUND),
     skagenGate('PLUS Skagen Lux single gate 100×80', GATE[0], GATE[1], FENCE, GROUND),
     skagenFence('PLUS Skagen Lux picket fence 150×80 – east of the gate', GATE[1], LAWN.east - 0.1, FENCE, GROUND),
-    birch('Birch', [5.0, -3.0], 4.2, 1.1, 81, GROUND),
-    birch('Birch, young', [-4.0, -3.6], 3.2, 0.85, 91, GROUND),
-    birch('Birch, old', [9.4, 5.8], 7.5, 2, 93, GROUND),
-    birch('Birch by the west hedge', [-7.6, 6.4], 5.6, 1.5, 95, GROUND),
+    birch('Birch', 4.2, 1.1, 81),
+    birch('Birch, young', 3.2, 0.85, 91),
+    birch('Birch, old', 7.5, 2, 93),
+    birch('Birch by the west hedge', 5.6, 1.5, 95),
     ...beds(),
     ...plantings(),
     shed(),
+    cityBike('City bike 28″ – step-through, with basket'),
     lavenderBed(),
     steppingStones(),
     beyondThePlot(),

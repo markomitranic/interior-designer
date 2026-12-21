@@ -3,6 +3,7 @@ import type { Opened } from '../folder/projects'
 import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { ActionBar } from './ActionBar'
+import { Crosshair, Guides } from './Arranging'
 import { Decisions } from './Decisions'
 import { ErrorSheet } from './ErrorSheet'
 import { GetStarted } from './GetStarted'
@@ -51,18 +52,20 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   useShortcuts(session, panel, setPanel)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''}`}>
+    <div className={`overlays ${state.placing ? 'placing' : ''} ${state.plan && !state.preview ? 'plan' : ''}`}>
+      {state.plan && !state.preview && <Guides session={session} />}
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
       <ActionBar session={session} state={state} panel={panel} toggle={toggle} name={project.name} />
       <Decisions session={session} state={state} />
       <Notes session={session} state={state} />
-      {state.selection && !state.draft && <SelectionCard session={session} selection={state.selection} />}
+      {state.selection && !state.draft && <SelectionCard session={session} state={state} selection={state.selection} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
       {(panel === 'help' || panel === 'welcome') && <GetStarted project={project} welcome={panel === 'welcome'} onClose={() => setPanel(null)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
+      {state.plan && !state.preview && <Crosshair session={session} />}
     </div>
   )
 }

@@ -2,12 +2,13 @@ import type { Object3D, Vector3Tuple } from 'three'
 import { watch } from '../bridge/watch'
 import type { Folder } from '../folder/files'
 import { excerpt, type SceneError } from '../runtime/errors'
-import { loadScene } from '../runtime/load'
+import { loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
 import { readNotes, writeNotes, type Note } from '../studio/notes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
+import { emptyLayout, LAYOUT, readLayout, without, writeLayout, type Layout } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { createViewer, type Choices, type Daylight, type Decision, type Described, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
@@ -31,6 +32,10 @@ export type SessionState = {
   daylight: Daylight
   plan: boolean
   selection: Selection | null
+  selected: string[]
+  group: string | null
+  groupable: boolean
+  movable: boolean
   notes: Note[]
   placing: boolean
   draft: Draft | null
@@ -41,7 +46,22 @@ export type SessionState = {
 const REST_MS = 700
 const CLICK_SLOP = 5
 
-const affectsModel = (path: string) => path !== 'notes.json' && path !== LOOK_REQUEST && !path.endsWith('.md')
+const affectsModel = (path: string) => path !== 'notes.json' && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
+
+const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every(name => b.includes(name))
+
+function toggled(selected: string[], members: string[]) {
+  if (members.every(name => selected.includes(name))) return selected.filter(name => !members.includes(name))
+  return [...selected, ...members.filter(name => !selected.includes(name))]
+}
+
+function freeGroupName(groups: Layout['groups']) {
+  let number = 1
+  while (`Group ${number}` in groups) number++
+  return `Group ${number}`
+}
+
+type Loaded = { logs: Log[], levels: number[], decisions: Decision[] }
 
 export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
@@ -57,6 +77,10 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     daylight: 'auto',
     plan: true,
     selection: null,
+    selected: [],
+    group: null,
+    groupable: false,
+    movable: false,
     notes: [],
     placing: false,
     draft: null,
@@ -65,6 +89,12 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   })
 
   const viewer = createViewer(canvas)
+  let layout = emptyLayout
+  let written = ''
+  let past: Layout[] = []
+  let future: Layout[] = []
+  let loaded: Loaded = { logs: [], levels: [], decisions: [] }
+  let folding = false
   let queue: Promise<unknown> = Promise.resolve()
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
@@ -85,6 +115,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   const stopWatching = watch(folder, changed => {
     if (changed.includes('notes.json')) enqueue(refreshNotes)
     if (changed.some(affectsModel)) enqueue(reload)
+    else if (changed.includes(LAYOUT)) enqueue(relayout)
     if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
   })
 
@@ -101,27 +132,114 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ notes: await readNotes(folder) })
   }
 
-  function select(picked: { object: Object3D | null, point: Vector3Tuple } | null) {
-    const selection = picked?.object ? { ...viewer.describe(picked.object), point: picked.point } : null
+  const groupOf = (name: string) => Object.keys(layout.groups).find(group => layout.groups[group].includes(name)) ?? null
 
-    viewer.highlight(picked?.object ?? null)
-    store.set({ selection })
+  const isPiece = (name: string) => {
+    const object = viewer.findByName(name)
+    return Boolean(object && viewer.isPiece(object))
+  }
+
+  function select(names: string[], primary: Object3D | null = null, point?: Vector3Tuple | null) {
+    const objects = names.flatMap(name => viewer.findByName(name) ?? [])
+    const selected = objects.map(object => object.name)
+    const focus = primary && selected.includes(primary.name) ? primary : objects.at(-1) ?? null
+    const previous = store.get().selection
+    const described = focus && viewer.describe(focus)
+    const at = point === undefined && previous?.name === described?.name ? previous?.point : point
+    const selection = described && { ...described, point: at ?? described.centre }
+    const group = Object.keys(layout.groups).find(name => sameNames(layout.groups[name], selected)) ?? null
+
+    viewer.highlight(objects)
+    const pieces = selected.filter(isPiece).length
+    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0 })
     return selection
+  }
+
+  const reselect = (moved = false) => select(store.get().selected, null, moved ? null : undefined)
+
+  function adopt(next: Layout, text: string) {
+    if (text === written) return false
+
+    written = text
+    layout = next
+    past = []
+    future = []
+    return true
+  }
+
+  function setLayout(next: Layout) {
+    layout = next
+    viewer.arrange(next)
+    reselect(true)
+    enqueue(async () => { written = await writeLayout(folder, next) })
+  }
+
+  function commit(next: Layout) {
+    if (store.get().preview) return
+
+    past = [...past, layout]
+    future = []
+    setLayout(next)
+  }
+
+  function undo() {
+    const previous = past.at(-1)
+    if (!previous || store.get().preview) return
+
+    past = past.slice(0, -1)
+    future = [...future, layout]
+    setLayout(previous)
+  }
+
+  function redo() {
+    const next = future.at(-1)
+    if (!next || store.get().preview) return
+
+    future = future.slice(0, -1)
+    past = [...past, layout]
+    setLayout(next)
+  }
+
+  function group() {
+    const members = store.get().selected.filter(isPiece)
+    if (members.length < 2) return
+
+    const { groups } = without({ objects: {}, groups: layout.groups }, members)
+    commit({ ...layout, groups: { ...groups, [freeGroupName(groups)]: members } })
+  }
+
+  function ungroup() {
+    const chosen = store.get().group
+    if (!chosen) return
+
+    commit({ ...layout, groups: Object.fromEntries(Object.entries(layout.groups).filter(([name]) => name !== chosen)) })
+  }
+
+  const stopArranging = viewer.onArranged(placements => commit({ ...layout, objects: { ...layout.objects, ...placements } }))
+
+  function unplacedLogs(names: string[]): Log[] {
+    return names.map(name => ({ level: 'warn', text: `layout.json places “${name}”, but nothing in the model has that name.` }))
   }
 
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
     const result = await loadScene(root, fallback)
+    const read = await readLayout(root)
     await choicesReady
     if (disposed) return null
 
-    if (!result.ok) {
-      store.set({ error: { ...result.error, excerpt: await excerpt(root, result.error) } })
-      return result
+    const fail = async (error: SceneError) => {
+      store.set({ error: { ...error, excerpt: await excerpt(root, error) } })
+      return { ok: false as const, error, logs: result.logs }
     }
 
-    const shown = viewer.show(result.model)
-    const previous = store.get().selection
-    select(previous && { object: viewer.findByName(previous.name), point: previous.point })
+    if (!result.ok) return fail(result.error)
+    if (read.error) return fail(read.error)
+    if (!preview) adopt(read.layout, read.text)
+
+    const shown = viewer.show(result.model, preview ? read.layout : layout)
+    viewer.setEditable(!preview)
+    result.logs.push(...unplacedLogs(shown.unplaced))
+    reselect()
 
     store.set({
       error: null,
@@ -148,12 +266,37 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       return
     }
 
+    loaded = { logs: result.logs, levels: result.levels, decisions: result.decisions }
+    await record(sources, false)
+  }
+
+  async function relayout() {
+    const { error, preview } = store.get()
+    if (preview || !store.get().updatedAt) return
+
+    const read = await readLayout(folder)
+    if (read.error || error) return reload()
+
+    if (adopt(read.layout, read.text)) {
+      const unplaced = viewer.arrange(layout)
+      loaded = { ...loaded, logs: [...loaded.logs.filter(log => !log.text.startsWith('layout.json places')), ...unplacedLogs(unplaced)] }
+      reselect(true)
+    }
+
+    await record(await readSources(folder), true)
+  }
+
+  async function record(sources: Awaited<ReturnType<typeof readSources>>, arranged: boolean) {
     await historyReady
     const photograph = () => viewer.photograph('overview', 480, 'image/jpeg')
-    store.set({ history: await takeSnapshot(folder, sources, photograph, store.get().history) })
+    const [latest] = store.get().history
+    const history = await takeSnapshot(folder, sources, photograph, store.get().history, arranged && folding)
+    const added = history.length > 0 && !store.get().history.includes(history[0])
+    folding = arranged && (added || (folding && history[0] === latest))
+    store.set({ history })
 
     await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, logs: result.logs, levels: result.levels, decisions: result.decisions, objects: viewer.inventory() })
+    await writeStatus(folder, { ok: true, ...loaded, objects: viewer.inventory() })
   }
 
   function choose(decision: string, option: string) {
@@ -172,7 +315,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     await show(await snapshotFolder(folder, snapshot), folder, snapshot)
   }
 
-  function click(clientX: number, clientY: number) {
+  function click(clientX: number, clientY: number, adding: boolean) {
     const hit = viewer.pick(clientX, clientY)
 
     if (store.get().placing) {
@@ -180,7 +323,17 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       return
     }
 
-    const selection = select(hit)
+    if (!hit?.object) {
+      if (!adding) select([])
+      return
+    }
+
+    const { object, point } = hit
+    const { selected } = store.get()
+    const inGroup = groupOf(object.name)
+    const alone = selected.length === 1 && selected[0] === object.name
+    const members = inGroup && !alone ? layout.groups[inGroup] : [object.name]
+    const selection = select(adding ? toggled(selected, members) : members, object, point)
     if (selection) enqueue(() => writeSelection(folder, selection))
   }
 
@@ -212,12 +365,15 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
   function release(event: PointerEvent) {
     if (event.button !== 0 || travel > CLICK_SLOP) return
-    click(event.clientX, event.clientY)
+    click(event.clientX, event.clientY, event.shiftKey)
   }
 
   function focus(event: MouseEvent) {
     const hit = viewer.pick(event.clientX, event.clientY)
-    if (hit?.object) viewer.focus(hit.object)
+    if (!hit?.object) return
+
+    if (store.get().plan) select([hit.object.name], hit.object, hit.point)
+    else viewer.focus(hit.object)
   }
 
   canvas.addEventListener('pointerdown', press)
@@ -229,7 +385,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store,
     viewer,
 
-    clearSelection: () => select(null),
+    clearSelection: () => select([]),
+    undo,
+    redo,
+    group,
+    ungroup,
     setWalls(walls: WallMode) {
       viewer.setWalls(walls)
       store.set({ walls })
@@ -248,7 +408,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     choose,
     accept: async (decision: string) => {
       const { acceptOption } = await import('../studio/accept')
-      return acceptOption(folder, decision, store.get().choices[decision])
+      const kept = store.get().choices[decision]
+      const gone = viewer.piecesLeftOut(decision, kept)
+
+      await acceptOption(folder, decision, kept)
+      if (gone.length) setLayout(without(layout, gone))
     },
     setPlan(plan: boolean) {
       viewer.setPlan(plan)
@@ -276,6 +440,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       clearTimeout(rest)
       stopWatching()
       stopListening()
+      stopArranging()
       canvas.removeEventListener('pointerdown', press)
       canvas.removeEventListener('pointermove', track)
       canvas.removeEventListener('pointerup', release)

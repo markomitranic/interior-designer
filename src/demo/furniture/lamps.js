@@ -22,7 +22,7 @@ const strut = (turn) => {
   return swept(path.map(([radius, y]) => [Math.cos(turn) * radius, y, Math.sin(turn) * radius]), 0.0019, look.plum, 40)
 }
 
-export function ph5(name, x, z, { size = 1, hang = 1.5 } = {}) {
+export function ph5(name, { size = 1, hang = 1.5 } = {}) {
   const cap = lathe([
     [0, 0.267], [0.027, 0.267], [0.0325, 0.2658], [0.0348, 0.2625], [0.0352, 0.25], [0.036, 0.2135],
     [0.021, 0.212], [0.021, 0.192], [0.014, 0.186], [0, 0.185],
@@ -91,10 +91,10 @@ export function ph5(name, x, z, { size = 1, hang = 1.5 } = {}) {
   )
   ceiling.userData.wall = true
 
-  return named(name, [shades, ceiling], [x, z])
+  return named(name, [shades, ceiling])
 }
 
-export function arcLamp(x, z, turn) {
+export function arcLamp() {
   const reach = [[0, 0.04, 0], [0.01, 0.9, 0], [0.08, 1.55, 0], [0.32, 1.95, 0], [0.75, 2.08, 0], [1.15, 1.97, 0], [1.38, 1.8, 0]]
 
   const shade = new THREE.Group()
@@ -110,5 +110,5 @@ export function arcLamp(x, z, turn) {
     lathe([[0, 0], [0.17, 0], [0.175, 0.012], [0.17, 0.03], [0.03, 0.04], [0, 0.04]], look.blackened, 64),
     swept(reach, 0.01, look.steel, 160),
     place(shade, [1.42, 1.62, 0], [0, 0, -0.35]),
-  ], [x, z], turn)
+  ])
 }

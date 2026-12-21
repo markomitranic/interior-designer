@@ -43,9 +43,14 @@ export async function readSources(folder: Folder): Promise<Sources> {
   return Promise.all(files.map(async ({ path, file }) => [path, await file.text()] as [string, string]))
 }
 
-export async function takeSnapshot(folder: Folder, sources: Sources, photograph: () => Promise<Blob>, history: Snapshot[]) {
+export async function takeSnapshot(folder: Folder, sources: Sources, photograph: () => Promise<Blob>, history: Snapshot[], fold = false) {
   const hash = await fingerprint(sources)
   if (history[0]?.hash === hash) return history
+
+  const [latest, ...older] = history
+  const base = fold && latest ? older : history
+  if (fold && latest) await removeEntry(folder, `${ROOT}/${latest.id}`).catch(() => null)
+  if (base[0]?.hash === hash) return base
 
   const thumb = await photograph()
   const createdAt = Date.now()
@@ -56,7 +61,7 @@ export async function takeSnapshot(folder: Folder, sources: Sources, photograph:
   await writeFile(target, 'thumb.jpg', thumb)
   await writeFile(target, 'meta.json', `${JSON.stringify({ createdAt, hash, files: sources.map(([path]) => path) }, null, 2)}\n`)
 
-  const next = [{ id, createdAt, hash, thumb: URL.createObjectURL(thumb) }, ...history]
+  const next = [{ id, createdAt, hash, thumb: URL.createObjectURL(thumb) }, ...base]
   for (const old of next.slice(LIMIT)) await removeEntry(folder, `${ROOT}/${old.id}`).catch(() => null)
 
   return next.slice(0, LIMIT)

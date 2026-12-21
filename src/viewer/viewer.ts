@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
+import type { Layout, Placement } from '../studio/layout'
+import { createArrange } from './arrange'
+import { inBackdrop, isShown, ownBox } from './bounds'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createFilm } from './film'
 import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
@@ -59,14 +62,6 @@ const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
 
 const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
 
-function inBackdrop(object: THREE.Object3D) {
-  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
-    if (current.userData.backdrop === true) return true
-  }
-
-  return false
-}
-
 function modelBounds(root: THREE.Object3D, visibleOnly = true) {
   const box = new THREE.Box3()
   const add = (node: THREE.Object3D) => {
@@ -76,25 +71,6 @@ function modelBounds(root: THREE.Object3D, visibleOnly = true) {
   if (visibleOnly) root.traverseVisible(add)
   else root.traverse(add)
   return orRoom(box)
-}
-
-function ownBox(object: THREE.Object3D) {
-  object.updateWorldMatrix(true, true)
-  const inverse = object.matrixWorld.clone().invert()
-  const relative = new THREE.Matrix4()
-  const part = new THREE.Box3()
-  const box = new THREE.Box3()
-
-  object.traverse(node => {
-    const mesh = node as THREE.Mesh
-    if (!mesh.isMesh || !mesh.geometry) return
-
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
-    relative.multiplyMatrices(inverse, mesh.matrixWorld)
-    box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(relative))
-  })
-
-  return box
 }
 
 function release(root: THREE.Object3D) {
@@ -110,14 +86,6 @@ function release(root: THREE.Object3D) {
   })
 }
 
-function isShown(object: THREE.Object3D) {
-  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
-    if (!current.visible) return false
-  }
-
-  return true
-}
-
 export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
   let stale = true
@@ -126,24 +94,42 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
   const film = createFilm(renderer, scene)
-  const navigation = createNavigation(canvas)
+  const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
+  const navigation = createNavigation(canvas, event => arrange.claims(event))
+  const arrange = createArrange({
+    canvas,
+    camera: () => navigation.camera(),
+    invalidate,
+    onArranged: placements => arrangedListeners.forEach(listener => listener(placements)),
+  })
 
-  const outline = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, depthWrite: false, transparent: true }),
-  )
-  outline.matrixAutoUpdate = false
-  outline.renderOrder = 10
-  outline.visible = false
-  scene.add(outline)
+  const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))
+  const edgeColour = new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, depthWrite: false, transparent: true })
+  const outlines: THREE.LineSegments[] = []
 
-  function wrap(object: THREE.Object3D) {
+  function outlineFor(index: number) {
+    if (outlines[index]) return outlines[index]
+
+    const outline = new THREE.LineSegments(edges, edgeColour)
+    outline.matrixAutoUpdate = false
+    outline.renderOrder = 10
+    outline.visible = false
+    scene.add(outline)
+    outlines.push(outline)
+    return outline
+  }
+
+  function wrap(outline: THREE.LineSegments, object: THREE.Object3D) {
     const box = ownBox(object)
     if (box.isEmpty()) return
 
     const size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(0.01, 0.01, 0.01))
     const centre = box.getCenter(new THREE.Vector3())
     outline.matrix.copy(object.matrixWorld).multiply(new THREE.Matrix4().compose(centre, new THREE.Quaternion(), size))
+  }
+
+  function showOutlines(shown: boolean) {
+    outlines.forEach((outline, index) => { outline.visible = shown && index < highlighted.length })
   }
 
   let model: THREE.Object3D | null = null
@@ -153,7 +139,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let decisions: Decision[] = []
   let choices: Choices = {}
   let wallMode: WallMode = 'cutaway'
-  let highlighted: THREE.Object3D | null = null
+  let highlighted: THREE.Object3D[] = []
   const frameListeners = new Set<() => void>()
 
   function cutWalls(camera: THREE.Camera) {
@@ -168,7 +154,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       if (followsLevel(object) || isOption(object)) object.visible = levelShows(object, level) && optionShows(object, chosen)
     })
     cutWalls(navigation.camera())
-    invalidate()
+    arrange.refresh()
   }
 
   function render(camera: THREE.Camera) {
@@ -214,7 +200,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   renderer.setAnimationLoop(now => {
     navigation.tick(now)
-    if (highlighted) wrap(highlighted)
+    highlighted.forEach((object, index) => wrap(outlines[index], object))
     draw()
     frameListeners.forEach(listener => listener())
   })
@@ -223,7 +209,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return model ? modelBounds(model) : ROOM.clone()
   }
 
-  function show(next: THREE.Object3D) {
+  function show(next: THREE.Object3D, layout: Layout) {
     const first = !model
 
     if (model) {
@@ -241,6 +227,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     model = next
     scene.add(next)
+    const unplaced = arrange.arrange(next, layout)
 
     levels = findLevels(next)
     level = !first && (level === null || levels.includes(level)) ? level : 0
@@ -255,7 +242,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     fit(modelBounds(next, false))
     if (first) navigation.reset(modelBounds(next), false)
 
-    return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0 }
+    return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0, unplaced }
   }
 
   function setLevel(next: number | null) {
@@ -279,7 +266,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     if (!hit) return null
 
-    let named: THREE.Object3D | null = null
+    let named = arrange.pieceOf(hit.object)
     for (let current: THREE.Object3D | null = hit.object; current && !named; current = current === model ? null : current.parent) {
       if (current.name) named = current
     }
@@ -311,11 +298,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return named
   }
 
-  function highlight(object: THREE.Object3D | null) {
-    highlighted = object
-    outline.visible = Boolean(object)
-    if (object) wrap(object)
-    invalidate()
+  function highlight(objects: THREE.Object3D[]) {
+    highlighted = objects
+    objects.forEach((object, index) => wrap(outlineFor(index), object))
+    showOutlines(true)
+    arrange.select(objects)
   }
 
   function focus(object: THREE.Object3D) {
@@ -331,7 +318,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const ratio = renderer.getPixelRatio()
     if (pixelRatio) setRatio(pixelRatio)
 
-    outline.visible = false
+    showOutlines(false)
     for (let frame = 0; frame < PHOTO_FRAMES; frame++) render(camera)
 
     const scale = Math.min(1, width / canvas.width)
@@ -341,7 +328,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     print.getContext('2d')!.drawImage(canvas, 0, 0, print.width, print.height)
 
     if (pixelRatio) setRatio(ratio)
-    outline.visible = Boolean(highlighted)
+    showOutlines(true)
     invalidate()
 
     return new Promise<Blob>((resolve, reject) => print.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
@@ -419,7 +406,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   async function traced(camera: THREE.Camera, samples: number, watch: Watch = {}) {
     cutWalls(camera)
-    outline.visible = false
+    showOutlines(false)
     const restoreStage = stage.forTracing()
     const restoreWalls = walls?.forTracing() ?? (() => {})
 
@@ -429,7 +416,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     } finally {
       restoreWalls()
       restoreStage()
-      outline.visible = Boolean(highlighted)
+      showOutlines(true)
       invalidate()
     }
   }
@@ -453,6 +440,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     renderer.setAnimationLoop(null)
     observer.disconnect()
     navigation.dispose()
+    arrange.dispose()
     stage.dispose()
     walls?.dispose()
     if (model) release(model)
@@ -472,7 +460,29 @@ export function createViewer(canvas: HTMLCanvasElement) {
       cutWalls(navigation.camera())
       invalidate()
     },
-    setPlan: (on: boolean) => navigation.setPlan(on, bounds()),
+    setPlan(on: boolean) {
+      navigation.setPlan(on, bounds())
+      arrange.refresh()
+    },
+    arrange(layout: Layout) {
+      return model ? arrange.arrange(model, layout) : []
+    },
+    piecesLeftOut(decision: string, kept: string) {
+      const names: string[] = []
+      model?.traverse(option => {
+        if (option.userData.decision !== decision || option.userData.option === kept) return
+        option.traverse(piece => { if (arrange.isPiece(piece)) names.push(piece.name) })
+      })
+      return names
+    },
+    isPiece: arrange.isPiece,
+    guides: arrange.guides,
+    grabs: arrange.grabs,
+    setEditable: arrange.setEditable,
+    onArranged(listener: (placements: Record<string, Placement>) => void) {
+      arrangedListeners.add(listener)
+      return () => { arrangedListeners.delete(listener) }
+    },
     setDaylight: stage.setDaylight,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(bounds()),

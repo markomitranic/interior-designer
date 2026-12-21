@@ -6,16 +6,12 @@ import { metric, named, place, rod, soft, swept } from '../shapes.js'
 
 const [table, chair] = await Promise.all([model('tarno-table'), model('tarno-chair')])
 
-export function tarnoTable(x, z, ground) {
-  const group = named('TÄRNÖ table 55×54 – acacia, black steel', [table.clone()], [x, z])
-  group.position.y = ground
-  return group
+export function tarnoTable() {
+  return named('TÄRNÖ table 55×54 – acacia, black steel', [table.clone()])
 }
 
-export function tarnoChair(name, x, z, turn, ground) {
-  const group = named(name, [place(chair.clone(), [0, 0, 0], [0, Math.PI, 0])], [x, z], turn)
-  group.position.y = ground
-  return group
+export function tarnoChair(name) {
+  return named(name, [place(chair.clone(), [0, 0, 0], [0, Math.PI, 0])])
 }
 
 export function gronsprot(name, [x, y, z], turn) {

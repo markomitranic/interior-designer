@@ -1,6 +1,6 @@
 import { readFile, writeFile, type Folder } from './files'
 
-const sources = import.meta.glob<string>('../demo/**/*.js', { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>('../demo/**/*.{js,json}', { query: '?raw', import: 'default', eager: true })
 const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true })
 
 const pathOf = (source: string) => source.slice('../demo/'.length)

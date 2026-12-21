@@ -2,7 +2,7 @@
 
 A free 3D studio for your home where your AI does the modelling.
 
-Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things and pin notes, and the page writes what you see back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
+Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things, pin notes and rearrange the furniture yourself in the plan, and the page writes what you see and do back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
 
 ## How a project works
 
@@ -11,6 +11,7 @@ my-living-room/
   AGENTS.md      the guide for agents, rewritten every time the project opens
   CLAUDE.md      points Claude Code at AGENTS.md
   scene.js       export default a THREE.Object3D
+  layout.json    where every piece of furniture stands and how it is turned, and which pieces are grouped
   room.js …      the sample room's other files; a new project starts as a copy of the demo
   notes.json     notes the person pinned in the model
   .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/
@@ -20,6 +21,7 @@ my-living-room/
 - A service worker serves the folder to the page, so `scene.js` can import other files and load textures by relative path. An import map gives projects the page's own copy of three.js and its add-ons.
 - Projects also import the building kit from `interior-designer` ([`src/kit/`](src/kit)). `house` turns a plan of walls, doors, windows and floors into geometry, so agents describe a wall instead of modelling its surfaces. `decide` builds open decisions. Materials stay in the project.
 - A worker polls the folder, and every change reloads the model. After each render the page writes the pictures and `status.json`, which carries errors with their file and line.
+- `scene.js` builds each piece of furniture at the origin, and `layout.json` places it by name. Moving something in the plan rewrites `layout.json`, so the person and the agent edit the same file. A change to `layout.json` alone moves the pieces without rebuilding the model, and a run of such changes shares one History entry.
 
 [`public/llms.txt`](public/llms.txt) is the contract with the agent. The app writes it into every project as `AGENTS.md` each time the project opens, replacing whatever was there, so a downloaded project can't swap in its own AGENTS.md or CLAUDE.md.
 

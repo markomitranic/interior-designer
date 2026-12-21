@@ -170,7 +170,7 @@ function kickstand() {
   ]
 }
 
-export function cityBike(name, [x, z], turn) {
+export function cityBike(name) {
   const bike = new THREE.Group().add(
     ...wheel(REAR),
     ...wheel(FRONT),
@@ -184,5 +184,5 @@ export function cityBike(name, [x, z], turn) {
     ...kickstand(),
   )
   bike.rotation.x = LEAN
-  return named(name, [bike], [x, z], turn)
+  return named(name, [bike])
 }

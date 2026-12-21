@@ -37,7 +37,7 @@ function rounded(corners) {
   })
 }
 
-export function millie(x, y, z) {
+export function millie() {
   const shade = lathe(rounded([
     [0.0455, 0.18],
     [0.049, 0.18, 0.0015],
@@ -90,7 +90,5 @@ export function millie(x, y, z) {
 
   const light = place(new THREE.PointLight('#ffc48a', 0.45, 3, 2), [0, bulb, 0])
 
-  const group = named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light], [x, z])
-  group.position.y = y
-  return group
+  return named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light])
 }

@@ -5,7 +5,7 @@ import { library } from './books.js'
 
 const KNOB = [[0, 0], [0.009, 0], [0.009, 0.004], [0.005, 0.008], [0.005, 0.016], [0.011, 0.021], [0.012, 0.026], [0.009, 0.03], [0, 0.031]]
 
-export function bookcase(x, z) {
+export function bookcase() {
   const width = 2.46
   const height = 2.4
   const depth = 0.34
@@ -47,7 +47,7 @@ export function bookcase(x, z) {
     ...doors,
     ...knobs,
     ...library(spaces, { front, seed: 11 }),
-  ], [x, z])
+  ])
 }
 
 function disc(radius, height, [x, bottom, z], material, segments = 64) {
@@ -175,7 +175,7 @@ function recordCollection(compartments, { width, lift, back }) {
   return sleeve
 }
 
-export function recordCabinet(x, z, turn) {
+export function recordCabinet() {
   const width = 1.47
   const height = 0.6
   const depth = 0.39
@@ -198,5 +198,5 @@ export function recordCabinet(x, z, turn) {
     place(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.3), look.blackened), [-width / 2 + 2.5 * cube, lift + 0.067, 0]),
     place(turntable(), [-0.46, top, 0.025]),
     place(sadeSleeve(), [0.05, top, -0.156]),
-  ], [x, z], turn)
+  ])
 }

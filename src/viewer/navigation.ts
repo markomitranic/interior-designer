@@ -75,7 +75,7 @@ export function planCamera(box: THREE.Box3, aspect: number) {
   return camera
 }
 
-export function createNavigation(canvas: HTMLCanvasElement) {
+export function createNavigation(canvas: HTMLCanvasElement, claims: (event: PointerEvent) => boolean) {
   const perspective = new THREE.PerspectiveCamera(40, 1, 0.05, 2000)
   perspective.position.set(8, 7, 10)
   const target = new THREE.Vector3()
@@ -136,7 +136,7 @@ export function createNavigation(canvas: HTMLCanvasElement) {
   }
 
   function grab(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
+    if (event.pointerType === 'touch' || claims(event)) return
 
     const mode = event.button === 0 ? (planView ? 'pan' : 'look')
       : event.button === 2 ? (planView ? 'turn' : 'pan')

@@ -147,7 +147,7 @@ function glow() {
   return [light, light.target]
 }
 
-export function stove(x, z, turn) {
+export function stove() {
   const pipe = new THREE.Group().add(
     rod(HEIGHT + 0.01 - TOP, 0.075, [0, TOP, -0.05], look.stoveIron),
     lathe([[0.076, HEIGHT - 0.014], [0.13, HEIGHT - 0.012], [0.132, HEIGHT - 0.008], [0.132, HEIGHT - 0.003], [0.076, HEIGHT - 0.003]], look.stoveIron, 64).translateZ(-0.05),
@@ -170,5 +170,5 @@ export function stove(x, z, turn) {
     ...fire(),
     ...glow(),
     pipe,
-  ], [x, z], turn)
+  ])
 }

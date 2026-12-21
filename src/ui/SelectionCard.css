@@ -65,3 +65,32 @@
   padding-top: 6px;
   border-top: 1px solid var(--line);
 }
+
+.selection-members {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.selection-members li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selection-members .more {
+  color: var(--muted);
+}
+
+.selection-hint {
+  margin: 6px -4px 2px 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}

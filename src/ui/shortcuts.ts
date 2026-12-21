@@ -11,8 +11,29 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
   useEffect(() => {
     const toggle = (next: Panel) => setPanel(panel === next ? null : next)
 
+    const command = (event: KeyboardEvent) => {
+      switch (event.key.toLowerCase()) {
+        case 'z':
+          if (event.shiftKey) session.redo()
+          else session.undo()
+          break
+        case 'y':
+          session.redo()
+          break
+        case 'g':
+          if (event.shiftKey) session.ungroup()
+          else session.group()
+          break
+        default:
+          return
+      }
+
+      event.preventDefault()
+    }
+
     const handle = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+      if (isTyping(event.target) || event.altKey) return
+      if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()
       const floors = [...state.levels, null]

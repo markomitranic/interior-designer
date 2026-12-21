@@ -115,3 +115,11 @@
   color: var(--muted);
   font-size: 13px;
 }
+
+.keys h3 {
+  margin: 6px 0 4px;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

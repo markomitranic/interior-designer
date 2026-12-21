@@ -103,7 +103,7 @@ function throwBlanket() {
   return new THREE.Mesh(geometry, look.boucle)
 }
 
-export function soderhamn(x, z) {
+export function soderhamn() {
   const sofa = ikea.clone()
   sofa.scale.x = -1
   sofa.position.z = BACK + 0.772
@@ -114,5 +114,5 @@ export function soderhamn(x, z) {
     place(pillow([0.5, 0.5, 0.16], look.corduroy, 53), [CENTRES[0] + 0.12, SEAT + 0.095, BACK + 1.05], [-Math.PI / 2 + 0.12, 0, 0.6]),
     place(pillow([0.4, 0.4, 0.15], look.navyLinen, 57), [-SECTION / 2 + 0.06, SEAT + 0.22, BACK + FRAME + 0.33], [-0.5, 0.35, -0.22]),
     throwBlanket(),
-  ], [x, z])
+  ])
 }

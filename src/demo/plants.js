@@ -4,12 +4,7 @@ import { insideBall, named, random, scatter, swept, tumble } from './shapes.js'
 
 const FACING = new THREE.Vector3(0, 0, 1)
 
-function grounded(group, ground) {
-  group.position.y = ground
-  return group
-}
-
-function broadleaf(name, [x, z], { height, spread, seed, bark, tones, leaf, density, limbs, forkAt, climb, rise, leader, girth, fruit }, ground) {
+function broadleaf(name, { height, spread, seed, bark, tones, leaf, density, limbs, forkAt, climb, rise, leader, girth, fruit }) {
   const next = random(seed)
   const top = new THREE.Vector3(0, height, 0)
 
@@ -42,11 +37,11 @@ function broadleaf(name, [x, z], { height, spread, seed, bark, tones, leaf, dens
     parts.push(scatter(new THREE.SphereGeometry(0.036, 10, 8), fruit, 90, outside, seed + 2))
   }
 
-  return grounded(named(name, parts, [x, z]), ground)
+  return named(name, parts)
 }
 
-export function birch(name, at, height, spread, seed, ground) {
-  return broadleaf(name, at, {
+export function birch(name, height, spread, seed) {
+  return broadleaf(name, {
     height, spread, seed,
     bark: look.bark,
     tones: look.birchTones,
@@ -58,11 +53,11 @@ export function birch(name, at, height, spread, seed, ground) {
     rise: 0.5,
     leader: true,
     girth: height * 0.025,
-  }, ground)
+  })
 }
 
-export function appleTree(name, at, seed, ground) {
-  return broadleaf(name, at, {
+export function appleTree(name, seed) {
+  return broadleaf(name, {
     height: 3.4,
     spread: 2.1,
     seed,
@@ -77,7 +72,7 @@ export function appleTree(name, at, seed, ground) {
     leader: false,
     girth: 0.1,
     fruit: look.ingridMarie,
-  }, ground)
+  })
 }
 
 function lumps(seed) {
@@ -114,7 +109,7 @@ function area({ x, y, z }) {
   return 4 * Math.PI * Math.pow((Math.pow(x * y, p) + Math.pow(x * z, p) + Math.pow(y * z, p)) / 3, 1 / p)
 }
 
-function shrub(name, [x, z], { width, height, base, tones, leaf, density, blooms, seed }, ground) {
+function shrub(name, { width, height, base, tones, leaf, density, blooms, seed }) {
   const next = random(seed)
   const radii = new THREE.Vector3(width / 2, height / 2, width / 2 * (0.85 + next() * 0.3))
   const centre = new THREE.Vector3(0, height * 0.42, 0)
@@ -139,11 +134,13 @@ function shrub(name, [x, z], { width, height, base, tones, leaf, density, blooms
     parts.push(scatter(floret, blooms.tones, heads.length * blooms.florets, onHead, seed + 2))
   }
 
-  return grounded(named(name, parts, [x, z], next() * Math.PI * 2), ground)
+  const plant = new THREE.Group().add(...parts)
+  plant.rotation.y = next() * Math.PI * 2
+  return named(name, [plant])
 }
 
-export function annabelle(name, at, seed, ground) {
-  return shrub(name, at, {
+export function annabelle(name, seed) {
+  return shrub(name, {
     width: 1.15,
     height: 1.0,
     base: look.leafBase('#4d6a35', seed),
@@ -152,11 +149,11 @@ export function annabelle(name, at, seed, ground) {
     density: 420,
     blooms: { count: 16, size: 0.1, floret: 0.016, florets: 190, tones: look.annabelleTones },
     seed,
-  }, ground)
+  })
 }
 
-export function rhododendron(name, at, seed, ground) {
-  return shrub(name, at, {
+export function rhododendron(name, seed) {
+  return shrub(name, {
     width: 1.7,
     height: 1.45,
     base: look.leafBase('#2c4326', seed),
@@ -164,11 +161,11 @@ export function rhododendron(name, at, seed, ground) {
     leaf: new THREE.CircleGeometry(0.06, 8).scale(0.4, 1.25, 1),
     density: 380,
     seed,
-  }, ground)
+  })
 }
 
-export function boxBall(name, at, size, seed, ground) {
-  return shrub(name, at, {
+export function boxBall(name, size, seed) {
+  return shrub(name, {
     width: size,
     height: size * 0.92,
     base: look.leafBase('#38502a', seed),
@@ -176,10 +173,10 @@ export function boxBall(name, at, size, seed, ground) {
     leaf: new THREE.CircleGeometry(0.013, 6).scale(0.7, 1, 1),
     density: 5200,
     seed,
-  }, ground)
+  })
 }
 
-export function fountainGrass(name, [x, z], seed, ground) {
+export function fountainGrass(name, seed) {
   const length = 0.62
   const blade = new THREE.PlaneGeometry(0.009, length, 1, 8).translate(0, length / 2, 0)
   const position = blade.attributes.position
@@ -201,5 +198,5 @@ export function fountainGrass(name, [x, z], seed, ground) {
   let plume = 0
   const plumes = scatter(new THREE.CapsuleGeometry(0.016, 0.11, 3, 8).translate(0, 0.07, 0), look.plumeTones, tips.length, () => tips[plume++], seed + 1)
 
-  return grounded(named(name, [blades, plumes], [x, z]), ground)
+  return named(name, [blades, plumes])
 }

@@ -15,6 +15,15 @@ const camera = [
   ['Double-click', 'Fly to an object'],
 ]
 
+const arranging = [
+  ['Drag', 'Move what you selected'],
+  ['Right-drag', 'Turn it, or ⌥ drag'],
+  ['Shift-click', 'Select more'],
+  ['Double-click', 'One piece of a group'],
+  ['⌘ G', 'Group, ⇧ to ungroup'],
+  ['⌘ Z', 'Undo, ⇧ to redo'],
+]
+
 const tools = [
   ['F', 'Show everything'],
   ['R', 'Reset camera'],
@@ -63,6 +72,10 @@ export function GetStarted({ project, welcome, onClose }: Props) {
           </dl>
           <dl>
             {tools.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}
+          </dl>
+          <h3>Arranging in plan</h3>
+          <dl>
+            {arranging.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}
           </dl>
         </div>
       )}

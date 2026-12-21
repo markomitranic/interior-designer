@@ -1,0 +1,135 @@
+.workspace:has(.overlays.plan) .stage,
+.workspace:has(.overlays.plan) .stage:active {
+  cursor: none;
+}
+
+.crosshair {
+  --x: -100px;
+  --y: -100px;
+  --gap: 7px;
+  --hair: rgba(21, 23, 22, 0.5);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 5;
+}
+
+.crosshair.shown {
+  opacity: 1;
+}
+
+.crosshair-line {
+  position: absolute;
+  background: var(--hair);
+}
+
+.crosshair-line.west,
+.crosshair-line.east {
+  top: var(--y);
+  height: 1px;
+}
+
+.crosshair-line.west {
+  left: 0;
+  width: max(0px, calc(var(--x) - var(--gap)));
+}
+
+.crosshair-line.east {
+  left: calc(var(--x) + var(--gap) + 1px);
+  right: 0;
+}
+
+.crosshair-line.north,
+.crosshair-line.south {
+  left: var(--x);
+  width: 1px;
+}
+
+.crosshair-line.north {
+  top: 0;
+  height: max(0px, calc(var(--y) - var(--gap)));
+}
+
+.crosshair-line.south {
+  top: calc(var(--y) + var(--gap) + 1px);
+  bottom: 0;
+}
+
+.crosshair-box {
+  position: absolute;
+  left: calc(var(--x) - 4px);
+  top: calc(var(--y) - 4px);
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--hair);
+  border-radius: 1px;
+  transition: transform 0.15s var(--ease), background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.crosshair.grab {
+  --hair: color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+.crosshair.grab .crosshair-box {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.25);
+}
+
+.guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guides svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.guides .ghost {
+  fill: color-mix(in srgb, var(--ink) 5%, transparent);
+  stroke: color-mix(in srgb, var(--ink) 45%, transparent);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+}
+
+.guides .distance line,
+.guides .distance path {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  shape-rendering: geometricPrecision;
+}
+
+.guide-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 620;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(14, 18, 16, 0.18);
+}
+
+.guide-label.turn {
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 12.5px;
+  padding: 3px 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .crosshair {
+    --hair: rgba(255, 255, 255, 0.55);
+  }
+}

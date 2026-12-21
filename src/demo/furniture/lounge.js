@@ -20,9 +20,9 @@ async function herman(file) {
 
 const [chair, ottoman] = await Promise.all([herman('eames-lounge-chair'), herman('eames-ottoman')])
 
-export function eamesLounge(x, z, turn) {
+export function eamesLounge() {
   return named('Eames lounge chair and ottoman 84×85', [
     chair.clone(),
     place(ottoman.clone(), [0, 0, 1]),
-  ], [x, z], turn)
+  ])
 }
