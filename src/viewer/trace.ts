@@ -1,9 +1,32 @@
 import * as THREE from 'three'
-import { WebGPURenderer } from 'three/webgpu'
+import { StructTypeNode, WebGPURenderer } from 'three/webgpu'
 import { initUNetFromURL } from 'oidn-webgpu'
 import { OIDNDenoiser, WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu'
+import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
 
-export type Trace = { width: number, height: number, samples: number, exposure: number }
+export type TraceProgress = {
+  stage: 'building' | 'compiling' | 'rendering' | 'denoising'
+  progress: number | null
+}
+
+export type Trace = {
+  width: number
+  height: number
+  samples: number
+  exposure: number
+  canvas?: HTMLCanvasElement
+  onProgress?: (progress: TraceProgress) => void
+  signal?: AbortSignal
+}
+
+const structLengths = new WeakMap<StructTypeNode, number>()
+const measureStruct = StructTypeNode.prototype.getLength
+
+StructTypeNode.prototype.getLength = function () {
+  const length = structLengths.get(this) ?? measureStruct.call(this)
+  structLengths.set(this, length)
+  return length
+}
 
 type Glowing = THREE.Mesh & { visibleToShadowRays?: boolean }
 
@@ -29,12 +52,11 @@ function unlitAsLight(scene: THREE.Scene) {
   }
 }
 
-export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, exposure }: Trace) {
-  const canvas = document.createElement('canvas')
+export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, exposure, canvas = document.createElement('canvas'), onProgress, signal }: Trace) {
   canvas.width = width
   canvas.height = height
 
-  const renderer = new WebGPURenderer({ canvas, antialias: false })
+  const renderer = new WebGPURenderer({ canvas, antialias: false, trackTimestamp: true })
   await renderer.init()
   renderer.setPixelRatio(1)
   renderer.setSize(width, height, false)
@@ -47,13 +69,17 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
   tracer.fadeDuration = 0
   tracer.minSamples = 1
   tracer.dynamicLowRes = false
+  tracer.setBVHWorker(GenerateMeshBVHWorker)
+  if (onProgress) tracer.addEventListener('progress', onProgress)
   tracer.setDenoiser(new OIDNDenoiser({ initUNetFromURL, auxWeightsUrl: '/oidn/rt_hdr_alb_nrm.tza' }))
 
   const restore = unlitAsLight(scene)
 
   try {
     await tracer.setScene(scene, camera)
-    await new Promise<void>(resolve => {
+    signal?.throwIfAborted()
+
+    await new Promise<void>((resolve, reject) => {
       let drawn = false
       tracer.addEventListener('complete', () => {
         drawn = true
@@ -61,6 +87,7 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
       })
       const step = () => {
         if (drawn) return
+        if (signal?.aborted) return reject(signal.reason)
         tracer.renderSample()
         requestAnimationFrame(step)
       }

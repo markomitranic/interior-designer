@@ -1,0 +1,138 @@
+.save-picture {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin-right: 4px;
+  padding: 0 16px 0 13px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 580;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background 0.15s, transform 0.12s var(--ease), opacity 0.15s;
+}
+
+.save-picture:hover:not(:disabled) {
+  background: var(--ink-strong);
+}
+
+.save-picture:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.save-picture:disabled {
+  opacity: 0.45;
+}
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+  animation: fade 0.2s ease-out;
+}
+
+.curtain-card {
+  width: min(560px, 100%);
+  padding: 10px 10px 8px;
+  border-radius: 22px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+  animation: rise 0.3s var(--ease);
+}
+
+.curtain-picture {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--well);
+}
+
+.curtain-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sweep 1.6s ease-in-out infinite;
+}
+
+.curtain-picture canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.curtain-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 10px 0;
+}
+
+.curtain-card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.curtain-eta {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.curtain-bar {
+  height: 6px;
+  margin: 12px 10px 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--well);
+}
+
+.curtain-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--warm);
+  transform-origin: left;
+  transition: transform 0.6s var(--ease);
+}
+
+.curtain-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0 0 10px;
+}
+
+.curtain-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.curtain-stage.saved {
+  color: var(--good);
+  font-weight: 560;
+}
+
+@keyframes sweep {
+  to { transform: translateX(100%); }
+}

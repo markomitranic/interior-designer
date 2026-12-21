@@ -1,12 +1,12 @@
 .action-bar {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  left: 14px;
+  bottom: 14px;
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 46px;
-  padding: 0 5px;
+  height: 52px;
+  padding: 0 6px;
   pointer-events: auto;
 }
 
@@ -28,12 +28,4 @@
 .icon-button[aria-pressed='true'] .count {
   background: var(--on-ink);
   color: var(--ink);
-}
-
-.action-bar .spinning {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }

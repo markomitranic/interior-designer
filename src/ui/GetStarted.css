@@ -1,9 +1,9 @@
 .get-started {
   position: absolute;
-  top: 72px;
-  right: 14px;
+  left: 14px;
+  bottom: 76px;
   width: 360px;
-  max-height: calc(100% - 86px);
+  max-height: calc(100% - 148px);
   padding: 20px 20px 18px;
   overflow: auto;
   pointer-events: auto;

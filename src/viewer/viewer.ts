@@ -5,6 +5,7 @@ import { createFilm } from './film'
 import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
 import { createStage, EXPOSURE, type Daylight } from './stage'
+import type { Trace } from './trace'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
 export type { Choices, Daylight, Decision, WallMode }
@@ -45,6 +46,8 @@ const SETTLE_FRAMES = 32
 const PHOTO_FRAMES = 8
 const SCREENSHOT_SAMPLES = 256
 const LOOK_SAMPLES = 128
+
+type Watch = Pick<Trace, 'canvas' | 'onProgress' | 'signal'>
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
@@ -414,7 +417,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function traced(camera: THREE.Camera, samples: number) {
+  async function traced(camera: THREE.Camera, samples: number, watch: Watch = {}) {
     cutWalls(camera)
     outline.visible = false
     const restoreStage = stage.forTracing()
@@ -422,7 +425,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     try {
       const { trace } = await import('./trace')
-      return await trace(scene, camera, { width: canvas.width, height: canvas.height, samples, exposure: EXPOSURE })
+      return await trace(scene, camera, { width: canvas.width, height: canvas.height, samples, exposure: EXPOSURE, ...watch })
     } finally {
       restoreWalls()
       restoreStage()
@@ -431,8 +434,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  function screenshot() {
-    return traced(navigation.camera(), SCREENSHOT_SAMPLES)
+  function screenshot(watch: Watch) {
+    return traced(navigation.camera(), SCREENSHOT_SAMPLES, watch)
   }
 
   const projected = new THREE.Vector3()

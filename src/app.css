@@ -277,6 +277,17 @@ kbd {
   transform: none;
 }
 
+[data-tip-side='up']::after {
+  top: auto;
+  bottom: calc(100% + 12px);
+  left: 0;
+  transform: translate(0, 3px);
+}
+
+[data-tip-side='up']:hover::after {
+  transform: none;
+}
+
 .segmented {
   display: inline-flex;
   padding: 3px;

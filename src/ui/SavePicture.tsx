@@ -1,0 +1,134 @@
+import { Camera, Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { Session } from '../session/session'
+import type { TraceProgress } from '../viewer/trace'
+import { toast } from './toast'
+import './SavePicture.css'
+
+type Stage = TraceProgress['stage'] | 'saved'
+
+type Job = {
+  canvas: HTMLCanvasElement
+  controller: AbortController
+  stage: Stage
+  progress: number
+  secondsLeft: number | null
+}
+
+type Props = { session: Session, name: string, disabled: boolean }
+
+const STAGES: Record<Stage, { label: string, from: number, to: number }> = {
+  building: { label: 'Preparing the scene, the window may pause for a moment', from: 0, to: 0.06 },
+  compiling: { label: 'Warming up the graphics card', from: 0.06, to: 0.08 },
+  rendering: { label: 'Tracing the light', from: 0.08, to: 0.98 },
+  denoising: { label: 'Smoothing out the grain', from: 0.98, to: 1 },
+  saved: { label: 'Saved to your downloads', from: 1, to: 1 },
+}
+
+const DENOISE_SECONDS = 1
+
+function fileName(name: string) {
+  return `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.png`
+}
+
+function download(blob: Blob, name: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+export function SavePicture({ session, name, disabled }: Props) {
+  const [job, setJob] = useState<Job | null>(null)
+
+  async function save() {
+    const canvas = document.createElement('canvas')
+    const controller = new AbortController()
+    let tracingSince = 0
+
+    const update = (stage: Stage, progress: number, secondsLeft: number | null) => setJob(current => {
+      if (current?.canvas !== canvas) return current
+      if (current.stage === stage && current.progress === progress && current.secondsLeft === secondsLeft) return current
+      return { ...current, stage, progress, secondsLeft }
+    })
+
+    function onProgress({ stage, progress }: TraceProgress) {
+      const { from, to } = STAGES[stage]
+      const done = progress ?? 0
+
+      if (stage === 'rendering' && !tracingSince) tracingSince = performance.now()
+      const traced = (performance.now() - tracingSince) / 1000
+      const secondsLeft = stage === 'rendering' && done > 0.05 ? Math.round(traced * (1 - done) / done + DENOISE_SECONDS) : null
+
+      update(stage, Math.round((from + (to - from) * done) * 100) / 100, secondsLeft)
+    }
+
+    setJob({ canvas, controller, stage: 'building', progress: 0, secondsLeft: null })
+
+    try {
+      const blob = await session.viewer.screenshot({ canvas, onProgress, signal: controller.signal })
+      download(blob, fileName(name))
+      update('saved', 1, null)
+      setTimeout(() => setJob(current => current?.canvas === canvas ? null : current), 2400)
+    } catch (error) {
+      setJob(null)
+      if (!controller.signal.aborted) toast(`Couldn’t render the picture: ${(error as Error).message}`, true)
+    }
+  }
+
+  return (
+    <>
+      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} data-tip="Path traced, takes under a minute" data-tip-side="up">
+        <Camera size={18} />
+        Save a picture
+      </button>
+      {job && createPortal(<Curtain job={job} onClose={() => job.stage === 'saved' ? setJob(null) : job.controller.abort()} />, document.body)}
+    </>
+  )
+}
+
+function Curtain({ job, onClose }: { job: Job, onClose: () => void }) {
+  const saved = job.stage === 'saved'
+
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [onClose])
+
+  return (
+    <div className="curtain">
+      <div className="curtain-card" role="dialog" aria-modal="true" aria-labelledby="curtain-title">
+        <div className="curtain-picture" style={{ aspectRatio: `${job.canvas.width || innerWidth} / ${job.canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(job.canvas) }} />
+
+        <header>
+          <h2 id="curtain-title">{saved ? 'Your picture is ready' : 'Rendering your picture'}</h2>
+          <span className="curtain-eta">{eta(job)}</span>
+        </header>
+
+        <div className="curtain-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
+          <span style={{ transform: `scaleX(${job.progress})` }} />
+        </div>
+
+        <footer>
+          <span className={`curtain-stage ${saved ? 'saved' : ''}`}>
+            {saved && <Check size={15} strokeWidth={2.5} />}
+            {STAGES[job.stage].label}
+          </span>
+          <button className="button quiet" onClick={onClose}>{saved ? 'Close' : 'Cancel'} <kbd>Esc</kbd></button>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+function eta({ stage, secondsLeft }: Job) {
+  if (stage === 'saved') return null
+  if (stage === 'denoising') return 'Almost done'
+  if (secondsLeft === null) return 'Under a minute'
+  if (secondsLeft < 5) return 'A few seconds left'
+  if (secondsLeft >= 90) return `About ${Math.round(secondsLeft / 60)} minutes left`
+  return `About ${Math.ceil(secondsLeft / 5) * 5} seconds left`
+}
