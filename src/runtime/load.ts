@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import * as kit from '../kit'
 import { mount } from '../bridge/serve'
 import type { Folder } from '../folder/files'
 import { describeError, type SceneError } from './errors'
@@ -12,6 +13,7 @@ export type Loaded =
 const PATIENCE_MS = 20_000
 
 globalThis.__three = THREE
+globalThis.__kit = kit
 
 let version = 0
 

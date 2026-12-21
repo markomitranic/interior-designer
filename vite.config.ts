@@ -12,20 +12,31 @@ const shim = [
   '',
 ].join('\n')
 
+const kit = [
+  'const kit = globalThis.__kit',
+  'export const { decide, house } = kit',
+  '',
+].join('\n')
+
 const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.json': 'application/json',
   '.wasm': 'application/wasm',
 }
 
-function threeForProjects(): Plugin {
+function libraryForProjects(): Plugin {
   return {
-    name: 'three-for-projects',
+    name: 'library-for-projects',
 
     configureServer(server) {
       server.middlewares.use('/three/three.js', (_, response) => {
         response.setHeader('content-type', 'text/javascript')
         response.end(shim)
+      })
+
+      server.middlewares.use('/interior-designer.js', (_, response) => {
+        response.setHeader('content-type', 'text/javascript')
+        response.end(kit)
       })
 
       server.middlewares.use('/three/addons', (request, response, next) => {
@@ -39,6 +50,7 @@ function threeForProjects(): Plugin {
 
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'three/three.js', source: shim })
+      this.emitFile({ type: 'asset', fileName: 'interior-designer.js', source: kit })
     },
 
     writeBundle(options) {
@@ -48,7 +60,7 @@ function threeForProjects(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), threeForProjects()],
+  plugins: [react(), libraryForProjects()],
   worker: { format: 'es' },
   server: { port: 5317 },
   build: { chunkSizeWarningLimit: 1200 },

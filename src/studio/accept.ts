@@ -1,4 +1,4 @@
-import { parse, type AnyNode, type CallExpression, type Program, type Property, type SpreadElement } from 'acorn'
+import { parse, type AnyNode, type CallExpression, type ImportDeclaration, type Program, type Property, type SpreadElement } from 'acorn'
 import { listFiles, writeFile, type Folder } from '../folder/files'
 
 const MODULE = 'interior-designer'
@@ -67,16 +67,18 @@ function listHolding(nodes: AnyNode[], call: CallExpression) {
   return null
 }
 
-function removal(nodes: AnyNode[], call: CallExpression): Edit | null {
-  const items = listHolding(nodes, call)
-  if (!items) return null
-
-  const index = items.indexOf(call)
+function cut(items: (AnyNode | null)[], item: AnyNode): Edit {
+  const index = items.indexOf(item)
   const next = items[index + 1]
   const previous = items[index - 1]
-  if (next) return { start: call.start, end: next.start, text: '' }
-  if (previous) return { start: previous.end, end: call.end, text: '' }
-  return { start: call.start, end: call.end, text: '' }
+  if (next) return { start: item.start, end: next.start, text: '' }
+  if (previous) return { start: previous.end, end: item.end, text: '' }
+  return { start: item.start, end: item.end, text: '' }
+}
+
+function removal(nodes: AnyNode[], call: CallExpression): Edit | null {
+  const items = listHolding(nodes, call)
+  return items && cut(items, call)
 }
 
 function parsed(source: string) {
@@ -91,6 +93,13 @@ function lineEnd(source: string, node: AnyNode) {
   const after = source.slice(node.end).match(/^\r?\n/)?.[0].length ?? 0
   const blank = source.slice(0, node.start).endsWith('\n\n') && /^\r?\n/.test(source.slice(node.end + after))
   return node.end + after + (blank ? 1 : 0)
+}
+
+function unimport(source: string, imported: ImportDeclaration): Edit {
+  const decide = imported.specifiers.find(specifier => specifier.local.name === 'decide')
+  if (imported.specifiers.length > 1 && decide) return cut(imported.specifiers, decide)
+
+  return { start: imported.start, end: lineEnd(source, imported), text: '' }
 }
 
 function rewrite(source: string, decision: string, option: string) {
@@ -110,8 +119,8 @@ function rewrite(source: string, decision: string, option: string) {
 
   const edits: Edit[] = [(isNothing(build) && removal(nodes, call)) || { start: call.start, end: call.end, text: codeOf(source, build) }]
 
-  const imported = nodes.find(node => node.type === 'ImportDeclaration' && node.source.value === MODULE)
-  if (imported && calls.length === 1) edits.push({ start: imported.start, end: lineEnd(source, imported), text: '' })
+  const imported = nodes.find((node): node is ImportDeclaration => node.type === 'ImportDeclaration' && node.source.value === MODULE)
+  if (imported && calls.length === 1) edits.push(unimport(source, imported))
 
   return edits
     .sort((a, b) => b.start - a.start)

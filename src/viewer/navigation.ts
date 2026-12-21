@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { isTyping, pointerOf } from '../dom'
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -9,20 +8,21 @@ const NOTCH = 0.8
 const EYE = 1.7
 const CLOSEST = 0.05
 const SNAP = 0.2
-const STEP = 0.25
-const LOWEST_EYE = 0.25
-const WALK_SPEED = 2
-const CLIMB_SPEED = 1.5
+const MOVE_SPEED = 2
+const RISE_SPEED = 1.5
 const TURN_SPEED = 1.5
+const LOOK_SPEED = 0.6
+const DRAG_START = 3
+const PAN_REACH = 2
 const LEVEL_VIEW = 0.25
 const FIELD_OF_VIEW = 105
 const WIDEST_VERTICAL = 100
 
-export type HeightsBelow = (point: THREE.Vector3) => number[]
-
 type Pose = { target: THREE.Vector3, position: THREE.Vector3 }
 
 type Flight = { from: Pose, to: Pose, start: number }
+
+type Drag = { mode: 'look' | 'pan' | 'turn', travel: number }
 
 const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -75,59 +75,97 @@ export function planCamera(box: THREE.Box3, aspect: number) {
   return camera
 }
 
-export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: HeightsBelow) {
+export function createNavigation(canvas: HTMLCanvasElement) {
   const perspective = new THREE.PerspectiveCamera(40, 1, 0.05, 2000)
   perspective.position.set(8, 7, 10)
+  const target = new THREE.Vector3()
 
   const plan = new THREE.OrthographicCamera()
-
-  const orbit = new OrbitControls(perspective, canvas)
-  orbit.enableDamping = true
-  orbit.dampingFactor = 0.09
-  orbit.enableZoom = false
-  orbit.screenSpacePanning = false
-  orbit.rotateSpeed = 0.6
-  orbit.minDistance = CLOSEST
-  orbit.maxDistance = 5000
-
-  const map = new OrbitControls(plan, canvas)
-  map.enabled = false
-  map.enableDamping = true
-  map.dampingFactor = 0.12
-  map.enableZoom = false
-  map.screenSpacePanning = true
-  map.minPolarAngle = 0
-  map.maxPolarAngle = 0
-  map.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE }
-  map.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
+  const planTarget = new THREE.Vector3()
+  let heading = 0
 
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
   let planView = false
-  let dragging = false
+  let drag: Drag | null = null
   let flight: Flight | null = null
-  let ground = 0
-  let rise = 0
   let farthest = 600
   let last = performance.now()
 
   const notify = () => listeners.forEach(listener => listener())
-  const head = () => ground + EYE + rise
   const held = (...codes: string[]) => codes.some(code => keys.has(code)) ? 1 : 0
+  const locked = () => document.pointerLockElement === canvas
 
-  for (const controls of [orbit, map]) {
-    controls.addEventListener('change', () => {
-      if (dragging) canvas.style.cursor = 'none'
-      notify()
-    })
-    controls.addEventListener('start', () => {
-      flight = null
-      dragging = true
-    })
-    controls.addEventListener('end', () => {
-      dragging = false
-      canvas.style.cursor = ''
-    })
+  function aim() {
+    perspective.lookAt(target)
+    plan.up.set(Math.sin(heading), 0, -Math.cos(heading))
+    plan.lookAt(planTarget)
+  }
+
+  function shift(camera: THREE.Camera, pivot: THREE.Vector3, step: THREE.Vector3) {
+    pivot.add(step)
+    camera.position.add(step)
+  }
+
+  function look(x: number, y: number) {
+    const angle = Math.PI * 2 * LOOK_SPEED / canvas.clientHeight
+    const around = new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
+    around.theta -= x * angle
+    around.phi = THREE.MathUtils.clamp(around.phi - y * angle, 0.01, Math.PI - 0.01)
+    perspective.position.copy(target).add(new THREE.Vector3().setFromSpherical(around))
+  }
+
+  function pan(x: number, y: number) {
+    if (planView) {
+      const perPixel = (plan.right - plan.left) / plan.zoom / canvas.clientWidth
+      const right = new THREE.Vector3().setFromMatrixColumn(plan.matrixWorld, 0)
+      const up = new THREE.Vector3().setFromMatrixColumn(plan.matrixWorld, 1)
+      shift(plan, planTarget, right.multiplyScalar(-x * perPixel).addScaledVector(up, y * perPixel))
+      return
+    }
+
+    const reach = Math.max(perspective.position.distanceTo(target), PAN_REACH)
+    const perPixel = 2 * reach * Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2) / canvas.clientHeight
+    const right = new THREE.Vector3().setFromMatrixColumn(perspective.matrixWorld, 0).setY(0).normalize()
+    const ahead = new THREE.Vector3().crossVectors(UP, right)
+    shift(perspective, target, right.multiplyScalar(-x * perPixel).addScaledVector(ahead, y * perPixel))
+  }
+
+  function turnPlan(x: number) {
+    heading += x * Math.PI * 2 * LOOK_SPEED / canvas.clientHeight
+  }
+
+  function grab(event: PointerEvent) {
+    if (event.pointerType === 'touch') return
+
+    const mode = event.button === 0 ? (planView ? 'pan' : 'look')
+      : event.button === 2 ? (planView ? 'turn' : 'pan')
+        : event.button === 1 ? 'pan'
+          : null
+
+    if (!mode) return
+    flight = null
+    drag = { mode, travel: 0 }
+  }
+
+  function move(event: PointerEvent) {
+    if (!drag) return
+
+    drag.travel += Math.hypot(event.movementX, event.movementY)
+    if (drag.travel < DRAG_START) return
+    if (!locked()) canvas.requestPointerLock()?.catch(() => {})
+
+    if (drag.mode === 'look') look(event.movementX, event.movementY)
+    else if (drag.mode === 'pan') pan(event.movementX, event.movementY)
+    else turnPlan(event.movementX)
+
+    aim()
+    notify()
+  }
+
+  function letGo() {
+    drag = null
+    if (locked()) document.exitPointerLock()
   }
 
   const press = (event: KeyboardEvent) => {
@@ -138,59 +176,45 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
   const release = (event: KeyboardEvent) => keys.delete(event.code)
   const forget = () => keys.clear()
+  const noMenu = (event: MouseEvent) => event.preventDefault()
 
   window.addEventListener('keydown', press)
   window.addEventListener('keyup', release)
   window.addEventListener('blur', forget)
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', letGo)
+  canvas.addEventListener('pointerdown', grab)
+  canvas.addEventListener('contextmenu', noMenu)
   canvas.addEventListener('wheel', wheel, { passive: false })
 
-  function followGround() {
-    const eyes = new THREE.Vector3(orbit.target.x, head(), orbit.target.z)
-    const near = heightsBelow(eyes).filter(y => y <= ground + STEP)
-    if (near.length) ground = Math.max(...near)
-
-    const lift = head() - orbit.target.y
-    if (Math.abs(lift) < 1e-4) return
-    orbit.target.y += lift
-    perspective.position.y += lift
-  }
-
-  function limitPitch() {
-    const distance = perspective.position.distanceTo(orbit.target)
-    const room = EYE + rise - 0.1
-    orbit.maxPolarAngle = Math.min(Math.PI - 0.1, Math.acos(THREE.MathUtils.clamp(-room / distance, -1, 1)))
-  }
-
-  function walk(delta: number) {
+  function fly(delta: number) {
     const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
     const strafe = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
     const turn = held('KeyQ') - held('KeyE')
-    const climb = planView || dragging ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
-    if (!forward && !strafe && !turn && !climb) return
+    const rise = planView ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
+    if (!forward && !strafe && !turn && !rise) return
 
     flight = null
-    const controls = planView ? map : orbit
     const camera = planView ? plan : perspective
+    const pivot = planView ? planTarget : target
 
     const ahead = planView
       ? UP.clone().applyQuaternion(plan.quaternion)
-      : controls.target.clone().sub(perspective.position)
+      : target.clone().sub(perspective.position)
     ahead.setY(0).normalize()
 
     const right = new THREE.Vector3().crossVectors(ahead, UP).normalize()
-    const speed = (planView ? Math.max(1.2, 0.8 / plan.zoom) : WALK_SPEED) * delta
+    const speed = (planView ? Math.max(1.2, 0.8 / plan.zoom) : MOVE_SPEED) * delta
 
-    const step = ahead.multiplyScalar(forward * speed).addScaledVector(right, strafe * speed)
-    controls.target.add(step)
-    camera.position.add(step)
+    shift(camera, pivot, ahead.multiplyScalar(forward * speed).addScaledVector(right, strafe * speed).setY(rise * RISE_SPEED * delta))
 
-    if (climb) rise = Math.max(LOWEST_EYE - EYE, rise + climb * CLIMB_SPEED * delta)
-
-    if (turn) {
-      const offset = camera.position.clone().sub(controls.target).applyAxisAngle(UP, turn * TURN_SPEED * delta)
-      camera.position.copy(controls.target).add(offset)
+    if (turn && planView) heading -= turn * TURN_SPEED * delta
+    if (turn && !planView) {
+      const offset = camera.position.clone().sub(pivot).applyAxisAngle(UP, turn * TURN_SPEED * delta)
+      camera.position.copy(pivot).add(offset)
     }
 
+    aim()
     notify()
   }
 
@@ -204,20 +228,21 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     flight = null
     if (planView) zoomMap(underCursor(event), scale)
     else zoomCamera(scale)
+    aim()
     notify()
   }
 
   function zoomCamera(scale: number) {
-    const away = perspective.position.clone().sub(orbit.target).normalize()
-    const reach = Math.max(perspective.position.distanceTo(orbit.target), SNAP) * scale
+    const away = perspective.position.clone().sub(target).normalize()
+    const reach = Math.max(perspective.position.distanceTo(target), SNAP) * scale
     const distance = reach < SNAP ? CLOSEST : Math.min(reach, farthest)
-    perspective.position.copy(orbit.target).addScaledVector(away, distance)
+    perspective.position.copy(target).addScaledVector(away, distance)
   }
 
   function underCursor(event: WheelEvent) {
     const ray = new THREE.Raycaster()
     ray.setFromCamera(pointerOf(canvas, event.clientX, event.clientY), plan)
-    return ray.ray.intersectPlane(new THREE.Plane(UP, -map.target.y), new THREE.Vector3()) ?? map.target.clone()
+    return ray.ray.intersectPlane(new THREE.Plane(UP, -planTarget.y), new THREE.Vector3()) ?? planTarget.clone()
   }
 
   function zoomMap(centre: THREE.Vector3, scale: number) {
@@ -226,12 +251,10 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     plan.zoom = next
     plan.updateProjectionMatrix()
 
-    for (const point of [plan.position, map.target]) {
+    for (const point of [plan.position, planTarget]) {
       point.x = centre.x + (point.x - centre.x) * applied
       point.z = centre.z + (point.z - centre.z) * applied
     }
-
-    plan.updateMatrixWorld()
   }
 
   function glide(now: number) {
@@ -239,9 +262,10 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
 
     const progress = Math.min(1, (now - flight.start) / FLIGHT_MS)
     const eased = ease(progress)
-    orbit.target.lerpVectors(flight.from.target, flight.to.target, eased)
+    target.lerpVectors(flight.from.target, flight.to.target, eased)
     perspective.position.lerpVectors(flight.from.position, flight.to.position, eased)
     if (progress === 1) flight = null
+    aim()
     notify()
   }
 
@@ -250,31 +274,24 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     last = now
 
     glide(now)
-    walk(delta)
-
-    if (!planView && !flight) {
-      followGround()
-      limitPitch()
-    }
-
-    ;(planView ? map : orbit).update()
+    fly(delta)
   }
 
-  function fly(to: Pose, animate = true) {
+  function travel(to: Pose, animate = true) {
     if (animate) {
-      flight = { from: { target: orbit.target.clone(), position: perspective.position.clone() }, to, start: performance.now() }
+      flight = { from: { target: target.clone(), position: perspective.position.clone() }, to, start: performance.now() }
       return
     }
 
     flight = null
-    orbit.target.copy(to.target)
+    target.copy(to.target)
     perspective.position.copy(to.position)
-    orbit.update()
+    aim()
     notify()
   }
 
   function viewing() {
-    const away = perspective.position.clone().sub(orbit.target).normalize()
+    const away = perspective.position.clone().sub(target).normalize()
     if (away.y >= Math.sin(LEVEL_VIEW)) return away
 
     const heading = away.setY(0).lengthSq() > 1e-6 ? away.normalize() : OVERVIEW.clone().setY(0).normalize()
@@ -285,49 +302,47 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     const sphere = box.getBoundingSphere(new THREE.Sphere())
     const around = new THREE.Sphere(pivot, sphere.radius + pivot.distanceTo(sphere.center))
     const distance = fitDistance(perspective, around)
-    fly({ target: pivot, position: pivot.clone().addScaledVector(direction, distance) }, animate)
+    travel({ target: pivot, position: pivot.clone().addScaledVector(direction, distance) }, animate)
     return distance
   }
 
   function frame(box: THREE.Box3, animate = true) {
     if (planView) {
-      map.target.copy(fitPlan(plan, box, perspective.aspect))
-      map.update()
+      planTarget.copy(fitPlan(plan, box, perspective.aspect))
+      aim()
       notify()
       return
     }
 
-    farthest = Math.max(30, frameFrom(box, orbit.target.clone(), viewing(), animate) * 3)
+    farthest = Math.max(30, frameFrom(box, target.clone(), viewing(), animate) * 3)
   }
 
   function reset(box: THREE.Box3, animate = true) {
-    rise = 0
+    heading = 0
     if (planView) return frame(box, animate)
 
     const centre = box.getCenter(new THREE.Vector3())
-    ground = box.min.y
-
-    const pivot = new THREE.Vector3(centre.x, head(), centre.z)
+    const pivot = new THREE.Vector3(centre.x, box.min.y + EYE, centre.z)
     farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate) * 3)
   }
 
-  function stand(floor: number) {
+  function toFloor(floor: number) {
     flight = null
-    ground = floor
-    rise = 0
+    shift(perspective, target, new THREE.Vector3(0, floor + EYE - target.y, 0))
+    aim()
+    notify()
   }
 
   function focus(box: THREE.Box3) {
     if (planView) return
 
     const centre = box.getCenter(new THREE.Vector3())
-    frameFrom(box, new THREE.Vector3(centre.x, head(), centre.z), viewing(), true)
+    frameFrom(box, new THREE.Vector3(centre.x, target.y, centre.z), viewing(), true)
   }
 
   function setPlan(on: boolean, box: THREE.Box3) {
     planView = on
-    orbit.enabled = !on
-    map.enabled = on
+    drag = null
     if (on) frame(box, false)
     notify()
   }
@@ -346,10 +361,15 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     window.removeEventListener('keydown', press)
     window.removeEventListener('keyup', release)
     window.removeEventListener('blur', forget)
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', letGo)
+    canvas.removeEventListener('pointerdown', grab)
+    canvas.removeEventListener('contextmenu', noMenu)
     canvas.removeEventListener('wheel', wheel)
-    orbit.dispose()
-    map.dispose()
+    if (locked()) document.exitPointerLock()
   }
+
+  aim()
 
   return {
     camera: () => planView ? plan : perspective,
@@ -360,7 +380,7 @@ export function createNavigation(canvas: HTMLCanvasElement, heightsBelow: Height
     tick,
     frame,
     reset,
-    stand,
+    toFloor,
     focus,
     setPlan,
     resize,

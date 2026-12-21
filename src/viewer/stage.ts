@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { GradientEquirectTexture } from 'three-gpu-pathtracer'
 
 export type Daylight = 'day' | 'evening'
 
@@ -15,7 +16,7 @@ const lights = {
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')
 
-const EXPOSURE = 1.15
+export const EXPOSURE = 1.15
 
 function beforeToneMapping(hex: string) {
   const color = new THREE.Color(hex)
@@ -76,7 +77,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   const sky = new THREE.HemisphereLight()
 
   const shadows = new THREE.ShadowMaterial({ depthWrite: false })
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), shadows)
+  const ground = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(600, 600), shadows)
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -0.002
   ground.receiveShadow = true
@@ -84,6 +85,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   const fade = { value: new THREE.Vector3(0, 0, 25) }
   let grid = new THREE.GridHelper()
   let daylight: Daylight = 'day'
+  let backdrop = false
   const centre = new THREE.Vector3()
   let reach = 10
 
@@ -104,7 +106,15 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     grid.dispose()
     grid = createGrid(theme.major, theme.minor, fade)
     grid.position.y = ground.position.y + 0.001
+    grid.visible = !backdrop
     scene.add(grid)
+    onChange()
+  }
+
+  function setBackdrop(on: boolean) {
+    backdrop = on
+    scene.fog = on ? null : fog
+    grid.visible = !on
     onChange()
   }
 
@@ -139,6 +149,33 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     grid.position.y = ground.position.y + 0.001
   }
 
+  function forTracing() {
+    const look = lights[daylight]
+    const sky = new GradientEquirectTexture(256)
+    sky.topColor.set(look.sky)
+    sky.bottomColor.set(look.ground)
+    sky.update()
+
+    const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
+    const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog, grid: grid.visible }
+
+    scene.environment = sky
+    scene.environmentIntensity = look.fill + look.environment
+    scene.fog = null
+    grid.visible = false
+    ground.material = floor
+
+    return () => {
+      scene.environment = before.environment
+      scene.environmentIntensity = before.intensity
+      scene.fog = before.fog
+      grid.visible = before.grid
+      ground.material = shadows
+      sky.dispose()
+      floor.dispose()
+    }
+  }
+
   paint()
   setDaylight('day')
   darkScheme.addEventListener('change', paint)
@@ -146,7 +183,9 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   return {
     scene,
     fit,
+    setBackdrop,
     setDaylight,
+    forTracing,
     dispose: () => darkScheme.removeEventListener('change', paint),
   }
 }

@@ -5,7 +5,7 @@ import { named, outline, place, tube } from '../shapes.js'
 const TUBE = 0.0125
 const GAUGE = 0.197
 const LEAN = Math.atan(0.23)
-const CURVE = 0.42
+const CURVE = 0.95
 
 export function cesca(name, x, z, turn) {
   const side = sign => [
@@ -37,7 +37,7 @@ export function cesca(name, x, z, turn) {
     place(new THREE.Mesh(cap, look.chrome), [-GAUGE, 0.68, -0.252], [-LEAN, 0, 0]),
     place(new THREE.Mesh(cap, look.chrome), [GAUGE, 0.68, -0.252], [-LEAN, 0, 0]),
     place(seat, [0, 0.4355, 0.0715]),
-    place(back, [0, 0.671, -0.288], [Math.PI / 2 - LEAN, 0, 0]),
+    place(back, [0, 0.6766, -0.2637], [Math.PI / 2 - LEAN, 0, 0]),
   ], [x, z], turn)
 }
 

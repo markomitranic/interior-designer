@@ -99,16 +99,16 @@ export function arcLamp(x, z, turn) {
 
   const shade = new THREE.Group()
   shade.add(
-    new THREE.Mesh(new THREE.SphereGeometry(0.17, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), look.brass),
-    new THREE.Mesh(new THREE.SphereGeometry(0.165, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), look.lacquer),
+    new THREE.Mesh(new THREE.SphereGeometry(0.17, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), look.steel),
+    new THREE.Mesh(new THREE.SphereGeometry(0.165, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), look.lacquer),
     place(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), look.glow), [0, 0.02, 0]),
     place(new THREE.PointLight('#ffcf94', 1.6, 5, 2), [0, -0.06, 0]),
   )
   shade.children[2].userData.shadow = false
 
-  return named('Arc floor lamp – brass', [
+  return named('Arc floor lamp – brushed steel', [
     lathe([[0, 0], [0.17, 0], [0.175, 0.012], [0.17, 0.03], [0.03, 0.04], [0, 0.04]], look.blackened, 64),
-    swept(reach, 0.01, look.brass, 160),
+    swept(reach, 0.01, look.steel, 160),
     place(shade, [1.42, 1.62, 0], [0, 0, -0.35]),
   ], [x, z], turn)
 }

@@ -2,14 +2,39 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
+const AXES = ['x', 'y', 'z']
+let grainShift = 0
+
+export function metric(geometry) {
+  geometry.computeBoundingBox()
+  const size = geometry.boundingBox.getSize(new THREE.Vector3())
+  const position = geometry.attributes.position
+  const normal = geometry.attributes.normal
+  const uv = geometry.attributes.uv
+  const point = new THREE.Vector3()
+  const facing = new THREE.Vector3()
+  const shift = (grainShift++ * 0.618) % 1 * 3
+
+  for (let index = 0; index < position.count; index++) {
+    point.fromBufferAttribute(position, index)
+    facing.fromBufferAttribute(normal, index).set(Math.abs(facing.x), Math.abs(facing.y), Math.abs(facing.z))
+    const flat = facing.x > facing.y && facing.x > facing.z ? 'x' : facing.y > facing.z ? 'y' : 'z'
+    const [first, second] = AXES.filter(axis => axis !== flat)
+    const [across, along] = size[first] > size[second] ? [second, first] : [first, second]
+    uv.setXY(index, point[across] + shift, point[along] + shift * 0.7)
+  }
+
+  return geometry
+}
+
 export function block([width, height, depth], [x, bottom, z], material) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material)
+  const mesh = new THREE.Mesh(metric(new THREE.BoxGeometry(width, height, depth)), material)
   mesh.position.set(x, bottom + height / 2, z)
   return mesh
 }
 
 export function soft([width, height, depth], [x, bottom, z], material, radius = 0.04) {
-  const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, height, depth, 4, radius), material)
+  const mesh = new THREE.Mesh(metric(new RoundedBoxGeometry(width, height, depth, 4, radius)), material)
   mesh.position.set(x, bottom + height / 2, z)
   return mesh
 }
@@ -43,7 +68,7 @@ export function padded([width, height, depth], material, { radius = 0.04, puff =
     position.setXYZ(index, point.x, point.y, point.z)
   }
 
-  return new THREE.Mesh(toCreasedNormals(geometry, Math.PI / 3), material)
+  return new THREE.Mesh(metric(toCreasedNormals(geometry, Math.PI / 3)), material)
 }
 
 export function tube(points, radius, material, bend = 0.06) {
@@ -131,4 +156,35 @@ export function random(seed) {
     seed = (seed * 16807) % 2147483647
     return (seed - 1) / 2147483646
   }
+}
+
+export function scatter(geometry, tones, count, where, seed) {
+  const next = random(seed)
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide }), count)
+  const pose = new THREE.Object3D()
+  const color = new THREE.Color()
+  let placed = 0
+
+  while (placed < count) {
+    const spot = where(next)
+    if (!spot) continue
+
+    pose.position.copy(spot.position)
+    pose.rotation.copy(spot.turn ?? new THREE.Euler((next() - 0.5) * 0.5, next() * Math.PI * 2, (next() - 0.5) * 0.5))
+    pose.scale.setScalar(spot.scale ?? 1)
+    pose.updateMatrix()
+    mesh.setMatrixAt(placed, pose.matrix)
+    mesh.setColorAt(placed, color.set(tones[Math.floor(next() * tones.length)]).offsetHSL(0, 0, (next() - 0.5) * 0.08))
+    placed++
+  }
+
+  return mesh
+}
+
+export const tumble = next => new THREE.Euler(next() * Math.PI * 2, next() * Math.PI * 2, next() * Math.PI * 2)
+
+export function insideBall(next, centre, [width, height, depth]) {
+  const direction = new THREE.Vector3(next() - 0.5, next() - 0.5, next() - 0.5).normalize()
+  const depthInside = Math.cbrt(next())
+  return direction.multiply(new THREE.Vector3(width, height, depth)).multiplyScalar(depthInside).add(centre)
 }

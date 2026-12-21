@@ -17,6 +17,9 @@ type Floor = { plane: THREE.Plane, height: { value: number }, bottom: number, ce
 const STUB = 0.2
 const PLAN_CUT = 1.2
 const OUTER_MARGIN = 0.4
+const FIXTURE = 1
+
+const lidColor = { value: new THREE.Color('#c9c1b4') }
 
 const lidVertex = `
 #include <project_vertex>
@@ -31,21 +34,24 @@ if (!gl_FrontFacing && abs(toward.y) > 0.0001) {
   vec3 lid = vLidWorld + toward * ((lidHeight - vLidWorld.y) / toward.y);
   vec4 clip = projectionMatrix * viewMatrix * vec4(lid, 1.0);
   gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
-  gl_FragColor = vec4(diffuseColor.rgb * 0.9, 1.0);
+  gl_FragColor = vec4(lidColor, 1.0);
 }
 `
 
 const isWallRoot = (object: THREE.Object3D) => object.userData.wall === true && !object.parent?.userData.wall
 
-function cutMaterial(material: THREE.Material, floor: Floor) {
+function cutMaterial(material: THREE.Material, floor: Floor, solid: boolean) {
   const clone = material.clone()
-  clone.side = THREE.DoubleSide
   clone.clippingPlanes = [floor.plane]
   clone.clipShadows = true
+  if (!solid) return clone
+
+  clone.side = THREE.DoubleSide
   clone.onBeforeCompile = shader => {
     shader.uniforms.lidHeight = floor.height
+    shader.uniforms.lidColor = lidColor
     shader.vertexShader = `varying vec3 vLidWorld;\n${shader.vertexShader.replace('#include <project_vertex>', lidVertex)}`
-    shader.fragmentShader = `uniform float lidHeight;\nuniform mat4 projectionMatrix;\nvarying vec3 vLidWorld;\n${shader.fragmentShader.replace('#include <dithering_fragment>', lidFragment)}`
+    shader.fragmentShader = `uniform float lidHeight;\nuniform vec3 lidColor;\nuniform mat4 projectionMatrix;\nvarying vec3 vLidWorld;\n${shader.fragmentShader.replace('#include <dithering_fragment>', lidFragment)}`
   }
   clone.customProgramCacheKey = () => 'wall-cut'
   return clone
@@ -53,12 +59,11 @@ function cutMaterial(material: THREE.Material, floor: Floor) {
 
 function isOuter(box: THREE.Box3, around: THREE.Box3) {
   const size = box.getSize(new THREE.Vector3())
+  const northOrSouth = box.min.z <= around.min.z + OUTER_MARGIN || box.max.z >= around.max.z - OUTER_MARGIN
+  const eastOrWest = box.min.x <= around.min.x + OUTER_MARGIN || box.max.x >= around.max.x - OUTER_MARGIN
 
-  if (size.x >= size.z) {
-    return box.min.z <= around.min.z + OUTER_MARGIN || box.max.z >= around.max.z - OUTER_MARGIN
-  }
-
-  return box.min.x <= around.min.x + OUTER_MARGIN || box.max.x >= around.max.x - OUTER_MARGIN
+  if (Math.max(size.x, size.z) < FIXTURE) return northOrSouth || eastOrWest
+  return size.x >= size.z ? northOrSouth : eastOrWest
 }
 
 export function createWalls(model: THREE.Object3D) {
@@ -93,9 +98,9 @@ export function createWalls(model: THREE.Object3D) {
 
   for (const wall of walls) for (const mesh of wall.meshes) originals.set(mesh, mesh.material)
 
-  function clipped(material: THREE.Material, wall: Wall) {
-    const id = `${material.uuid}:${wall.level}`
-    if (!clones.has(id)) clones.set(id, cutMaterial(material, floors.get(wall.level)!))
+  function clipped(material: THREE.Material, wall: Wall, solid: boolean) {
+    const id = `${material.uuid}:${wall.level}:${solid}`
+    if (!clones.has(id)) clones.set(id, cutMaterial(material, floors.get(wall.level)!, solid))
     return clones.get(id)!
   }
 
@@ -105,7 +110,8 @@ export function createWalls(model: THREE.Object3D) {
 
     for (const mesh of wall.meshes) {
       const original = originals.get(mesh)!
-      mesh.material = !cut ? original : Array.isArray(original) ? original.map(material => clipped(material, wall)) : clipped(original, wall)
+      const solid = mesh.userData.solid === true
+      mesh.material = !cut ? original : Array.isArray(original) ? original.map(material => clipped(material, wall, solid)) : clipped(original, wall, solid)
     }
   }
 
@@ -137,11 +143,17 @@ export function createWalls(model: THREE.Object3D) {
     }
   }
 
+  function forTracing() {
+    const hidden = walls.filter(wall => wall.cut).flatMap(wall => wall.meshes.filter(mesh => mesh.visible))
+    for (const mesh of hidden) mesh.visible = false
+    return () => { for (const mesh of hidden) mesh.visible = true }
+  }
+
   function dispose() {
     for (const clone of clones.values()) clone.dispose()
   }
 
-  return { count: walls.length, update, dispose }
+  return { count: walls.length, update, forTracing, dispose }
 }
 
 export function isClippedAway(hit: THREE.Intersection) {

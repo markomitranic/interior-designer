@@ -3,14 +3,14 @@ import { decide } from 'interior-designer'
 import { DEPTH, room } from './room.js'
 import { yard } from './yard.js'
 import { soderhamn } from './furniture/sofa.js'
-import { eamesLounge } from './furniture/lounge.js'
 import { cesca } from './furniture/cesca.js'
 import { lisabo } from './furniture/table.js'
 import { arcLamp, ph5 } from './furniture/lamps.js'
 import { millie } from './furniture/millie.js'
 import { bookcase, recordCabinet } from './furniture/storage.js'
 import { stove } from './furniture/stove.js'
-import { fiddleLeafFig, juteRug, prints } from './furniture/decor.js'
+import { eamesLounge } from './furniture/lounge.js'
+import { fiddleLeafFig, lohalsRug, prints } from './furniture/decor.js'
 
 const north = -DEPTH / 2
 
@@ -22,10 +22,10 @@ home.add(
   ...yard(),
 
   soderhamn(-1.52, north + 0.515),
-  prints(-1.52, north),
+  ...prints(-1.52, north),
   arcLamp(0.12, north + 0.25, -2.72),
   decide('Rug', {
-    'Jute rug': () => juteRug(-1.35, -0.4),
+    'LOHALS jute rug': () => lohalsRug(-1.35, -0.4),
     'Bare oak': () => new THREE.Group(),
   }),
   decide('Reading corner', {

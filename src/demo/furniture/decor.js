@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { block, lathe, named, padded, place, random } from '../shapes.js'
+import { model } from '../models.js'
+import { block, lathe, named, place, random, soft } from '../shapes.js'
 
-export function juteRug(x, z) {
-  return named('Jute rug 240×170', [place(padded([2.4, 0.014, 1.7], look.jutes, { radius: 0.006 }), [0, 0.007, 0])], [x, z])
+const rug = await model('lohals')
+
+export function lohalsRug(x, z) {
+  return named('LOHALS rug 160×230 – flatwoven jute', [rug.clone()], [x, z])
 }
 
 const POT = [
@@ -134,18 +137,28 @@ export function fiddleLeafFig(x, z) {
   ], [x, z])
 }
 
-export function prints(x, z) {
-  const frame = (offset, artwork, [width, height]) => [
-    block([width, height, 0.025], [offset, 1.12, 0.0125], look.oak),
-    block([width - 0.03, height - 0.03, 0.002], [offset, 1.135, 0.026], look.paint),
-    block([width - 0.16, (width - 0.16) * 1.3, 0.002], [offset, 1.12 + (height - (width - 0.16) * 1.3) / 2, 0.028], artwork),
-  ]
+function print(name, artwork, [width, height], [x, centre, z]) {
+  const moulding = 0.022
+  const mat = 0.06
+  const picture = [width - moulding * 2 - mat * 2, height - moulding * 2 - mat * 2]
 
-  const group = named('Vilhelm Lundstrøm prints – Hvid kande, Appelsin og bog', [
-    ...frame(-0.33, look.whiteJugPrint, [0.5, 0.7]),
-    ...frame(0.33, look.orangeAndBookPrint, [0.5, 0.7]),
+  const group = named(name, [
+    soft([width, moulding, 0.03], [0, centre + height / 2 - moulding, 0.015], look.oak, 0.003),
+    soft([width, moulding, 0.03], [0, centre - height / 2, 0.015], look.oak, 0.003),
+    soft([moulding, height - moulding * 2, 0.03], [-width / 2 + moulding / 2, centre - height / 2 + moulding, 0.015], look.oak, 0.003),
+    soft([moulding, height - moulding * 2, 0.03], [width / 2 - moulding / 2, centre - height / 2 + moulding, 0.015], look.oak, 0.003),
+    block([width - moulding * 2, height - moulding * 2, 0.003], [0, centre - height / 2 + moulding, 0.012], look.passepartout),
+    place(new THREE.Mesh(new THREE.PlaneGeometry(...picture), artwork), [0, centre, 0.0141]),
+    block([width - moulding * 2, height - moulding * 2, 0.002], [0, centre - height / 2 + moulding, 0.022], look.pictureGlass),
   ], [x, z])
 
   group.userData.wall = true
   return group
+}
+
+export function prints(x, z) {
+  return [
+    print('Vilhelm Lundstrøm print – Opstilling med hvid kande, appelsin og bog 70×60', look.hvidKandePrint, [0.7, 0.595], [x - 0.39, 1.38, z]),
+    print('Vilhelm Lundstrøm print – Opstilling med krukke og frugter 50×43', look.krukkeOgFrugterPrint, [0.5, 0.428], [x + 0.29, 1.3, z]),
+  ]
 }
