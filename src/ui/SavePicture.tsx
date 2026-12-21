@@ -29,7 +29,7 @@ const STAGES: Record<Stage, { label: string, from: number, to: number }> = {
 const DENOISE_SECONDS = 1
 
 function fileName(name: string) {
-  return `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.png`
+  return `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.jpg`
 }
 
 function download(blob: Blob, name: string) {
@@ -101,7 +101,7 @@ function Curtain({ job, onClose }: { job: Job, onClose: () => void }) {
   return (
     <div className="curtain">
       <div className="curtain-card" role="dialog" aria-modal="true" aria-labelledby="curtain-title">
-        <div className="curtain-picture" style={{ aspectRatio: `${job.canvas.width || innerWidth} / ${job.canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(job.canvas) }} />
+        <div className={`curtain-picture ${saved ? 'ready' : ''}`} style={{ aspectRatio: `${job.canvas.width || innerWidth} / ${job.canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(job.canvas) }} />
 
         <header>
           <h2 id="curtain-title">{saved ? 'Your picture is ready' : 'Rendering your picture'}</h2>

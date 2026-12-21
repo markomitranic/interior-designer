@@ -49,8 +49,11 @@ const SETTLE_FRAMES = 32
 const PHOTO_FRAMES = 8
 const SCREENSHOT_SAMPLES = 256
 const LOOK_SAMPLES = 128
+const SCREENSHOT_MAX = { width: 1920, height: 1080 }
+const LOOK_MAX = { width: 1280, height: 1280 }
 
 type Watch = Pick<Trace, 'canvas' | 'onProgress' | 'signal'>
+type TraceOptions = { maxSize: { width: number, height: number }, type?: Trace['type'] }
 
 const round = (value: number) => Math.round(value * 1000) / 1000
 
@@ -140,6 +143,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let choices: Choices = {}
   let wallMode: WallMode = 'cutaway'
   let highlighted: THREE.Object3D[] = []
+  let tracing = false
   const frameListeners = new Set<() => void>()
 
   function cutWalls(camera: THREE.Camera) {
@@ -173,6 +177,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function draw() {
+    if (tracing) return
     const camera = navigation.camera()
     camera.updateMatrixWorld()
 
@@ -395,7 +400,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     wallMode = 'cutaway'
 
     try {
-      return request.traced ? await traced(camera, LOOK_SAMPLES) : await capture(camera, { width: 1280 })
+      return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera, { width: 1280 })
     } finally {
       show()
       wallMode = mode
@@ -404,25 +409,36 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function traced(camera: THREE.Camera, samples: number, watch: Watch = {}) {
+  function fitTraceSize(maxWidth: number, maxHeight: number) {
+    const scale = Math.min(1, maxWidth / canvas.width, maxHeight / canvas.height)
+    return {
+      width: Math.max(1, Math.round(canvas.width * scale)),
+      height: Math.max(1, Math.round(canvas.height * scale)),
+    }
+  }
+
+  async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, watch: Watch = {}) {
+    tracing = true
     cutWalls(camera)
     showOutlines(false)
     const restoreStage = stage.forTracing()
     const restoreWalls = walls?.forTracing() ?? (() => {})
+    const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
 
     try {
       const { trace } = await import('./trace')
-      return await trace(scene, camera, { width: canvas.width, height: canvas.height, samples, exposure: EXPOSURE, ...watch })
+      return await trace(scene, camera, { width, height, samples, exposure: EXPOSURE, type, ...watch })
     } finally {
       restoreWalls()
       restoreStage()
       showOutlines(true)
+      tracing = false
       invalidate()
     }
   }
 
   function screenshot(watch: Watch) {
-    return traced(navigation.camera(), SCREENSHOT_SAMPLES, watch)
+    return traced(navigation.camera(), SCREENSHOT_SAMPLES, { maxSize: SCREENSHOT_MAX, type: 'image/jpeg' }, watch)
   }
 
   const projected = new THREE.Vector3()

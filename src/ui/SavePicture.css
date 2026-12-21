@@ -67,6 +67,10 @@
   animation: sweep 1.6s ease-in-out infinite;
 }
 
+.curtain-picture.ready::before {
+  display: none;
+}
+
 .curtain-picture canvas {
   position: relative;
   display: block;

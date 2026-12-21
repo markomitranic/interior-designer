@@ -14,6 +14,8 @@ export type Trace = {
   height: number
   samples: number
   exposure: number
+  type?: 'image/png' | 'image/jpeg' | 'image/webp'
+  quality?: number
   canvas?: HTMLCanvasElement
   onProgress?: (progress: TraceProgress) => void
   signal?: AbortSignal
@@ -31,8 +33,11 @@ StructTypeNode.prototype.getLength = function () {
 const MIDDLE_GREY = 0.18
 const BRIGHTEST = 64
 const METER_AFTER = 4
-const LONGER_AFTER = 4
-const LONGEST = 4
+const MAX_BOUNCES = 8
+const FRAME_BUDGET = 3_050_400
+
+const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+const yieldTask = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 async function meter(renderer: WebGPURenderer, tracer: WebGPUPathTracer) {
   const target = new THREE.RenderTarget(1, 1, { type: THREE.FloatType })
@@ -79,11 +84,11 @@ function unlitAsLight(scene: THREE.Scene) {
   }
 }
 
-export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, exposure, canvas = document.createElement('canvas'), onProgress, signal }: Trace) {
+export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, exposure, type = 'image/png', quality = 0.92, canvas = document.createElement('canvas'), onProgress, signal }: Trace) {
   canvas.width = width
   canvas.height = height
 
-  const renderer = new WebGPURenderer({ canvas, antialias: false, trackTimestamp: true })
+  const renderer = new WebGPURenderer({ canvas, antialias: false })
   await renderer.init()
   renderer.setPixelRatio(1)
   renderer.setSize(width, height, false)
@@ -92,21 +97,28 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
 
   const tracer = new WebGPUPathTracer(renderer)
   tracer.maxSamples = samples
+  tracer.maxBounces = MAX_BOUNCES
   tracer.renderDelay = 0
   tracer.fadeDuration = 0
-  tracer.minSamples = 1
+  tracer.minSamples = 0
   tracer.dynamicLowRes = false
+  tracer.adaptiveFrameBudget = false
+  tracer.frameBudget = FRAME_BUDGET
+  tracer.renderToCanvas = false
   tracer.setBVHWorker(GenerateMeshBVHWorker)
   if (onProgress) tracer.addEventListener('progress', onProgress)
 
+  const state: { stage: TraceProgress['stage'], complete: boolean } = { stage: 'building', complete: false }
   let metered = false
+  let meterPending: Promise<void> | null = null
+
   tracer.addEventListener('progress', ({ stage, samples: counts }) => {
+    state.stage = stage
     if (metered || stage !== 'rendering' || !counts || counts.avg < METER_AFTER) return
     metered = true
-    meter(renderer, tracer).then(average => {
+    meterPending = meter(renderer, tracer).then(average => {
       const gain = Math.min(Math.max(MIDDLE_GREY / (average * exposure), 1), BRIGHTEST)
       renderer.toneMappingExposure = exposure * gain
-      tracer.maxSamples = Math.round(samples * Math.min(Math.max(gain / LONGER_AFTER, 1), LONGEST))
     })
   })
   tracer.setDenoiser(new OIDNDenoiser({ initUNetFromURL, auxWeightsUrl: '/oidn/rt_hdr_alb_nrm.tza' }))
@@ -117,22 +129,31 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
     await tracer.setScene(scene, camera)
     signal?.throwIfAborted()
 
-    await new Promise<void>((resolve, reject) => {
-      let drawn = false
-      tracer.addEventListener('complete', () => {
-        drawn = true
-        resolve()
-      })
-      const step = () => {
-        if (drawn) return
-        if (signal?.aborted) return reject(signal.reason)
-        tracer.renderSample()
-        requestAnimationFrame(step)
-      }
-      step()
-    })
+    tracer.addEventListener('complete', () => { state.complete = true })
 
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), 'image/png'))
+    const queue = (renderer.backend as { device?: GPUDevice }).device?.queue
+    let previousBatch = Promise.resolve()
+
+    while (!state.complete) {
+      signal?.throwIfAborted()
+      tracer.renderSample()
+      if (state.complete) break
+
+      if (state.stage === 'rendering' && queue) {
+        const currentBatch = queue.onSubmittedWorkDone()
+        await previousBatch
+        previousBatch = currentBatch
+        await yieldTask()
+      } else {
+        await nextFrame()
+      }
+    }
+
+    await meterPending
+    tracer.renderTo(null, { output: 'beauty' })
+    await queue?.onSubmittedWorkDone()
+
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, quality))
   } finally {
     restore()
     tracer.dispose()

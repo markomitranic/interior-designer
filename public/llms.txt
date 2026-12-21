@@ -226,7 +226,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 
 - `object` is a name from `status.json`. The camera frames it from its `front`, which is the object's own +z, or from `back`, `left`, `right` or `above`.
 - `alone: true` hides everything else, so you see the piece on its own. Without it you see the piece in the room, with the walls in front of it cut away.
-- `traced: true` path traces the picture: real bounce light, soft shadows and reflections, the way the person's saved pictures look. It takes a few seconds instead of a fraction of one, so use it to judge how a finished piece looks, not for every small check. Traced pictures are exposed the way a photographer exposes an interior: a dim room is brightened and sampled longer, so it takes longer. A room with only a small window still comes out noisy. Put in the lamps it really has, rather than brightening its materials.
+- `traced: true` path traces the picture: real bounce light, soft shadows and reflections, the way the person's saved pictures look. It takes a few seconds instead of a fraction of one, so use it to judge how a finished piece looks, not for every small check. Traced pictures are exposed the way a photographer exposes an interior: a dim room is brightened automatically. A room with only a small window still comes out noisy. Put in the lamps it really has, rather than brightening its materials.
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
