@@ -1,5 +1,5 @@
 import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Folder } from '../folder/files'
 import { agentFilesIn, canPick, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
@@ -15,6 +15,7 @@ import { ago } from './time'
 import './Welcome.css'
 
 type Asking = { folder: Folder, agentFiles: string[] } | null
+type Cue = 'intro' | 'more' | 'done'
 
 const fromTheDoor: Stone[] = [
   [1392, 560, -10],
@@ -42,15 +43,48 @@ const fromTheDoor: Stone[] = [
 ]
 
 export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
+  const welcome = useRef<HTMLElement>(null)
   const [recents, setRecents] = useState<Recent[]>([])
   const [introducing, setIntroducing] = useState(false)
   const [asking, setAsking] = useState<Asking>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cue, setCue] = useState<Cue>('intro')
 
   useEffect(() => {
     listProjects().then(setRecents)
   }, [])
+
+  useEffect(() => {
+    const page = welcome.current
+    if (!page) return
+
+    const update = () => {
+      const storyline = page.querySelector('#how-it-works')
+      const end = page.querySelector('.storyline-end')
+      const { top, bottom, height } = page.getBoundingClientRect()
+      const atEnd = (end && end.getBoundingClientRect().top <= bottom)
+        || page.scrollTop + page.clientHeight >= page.scrollHeight - 2
+      if (atEnd) setCue('done')
+      else if (page.scrollTop > 0 && storyline && storyline.getBoundingClientRect().top <= top + height * 0.5) setCue('more')
+      else setCue('intro')
+    }
+
+    update()
+    page.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update, { passive: true })
+    return () => {
+      page.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  function followCue() {
+    const page = welcome.current
+    if (!page) return
+    if (cue === 'intro') page.querySelector('#how-it-works')?.scrollIntoView()
+    else page.scrollBy({ top: page.clientHeight * 0.85 })
+  }
 
   async function attempt(action: () => Promise<Opened | null>) {
     setProblem('')
@@ -115,7 +149,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   )
 
   return (
-    <main className="welcome">
+    <main className="welcome" ref={welcome}>
       <div className="garden">
         <header className="welcome-top">
           <span className="plate">Interior Designer</span>
@@ -175,10 +209,18 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
           </div>
 
-          <a className="button secondary scroll-cue" href="#how-it-works">
-            See how it works
+          <button
+            type="button"
+            className={`button secondary scroll-cue${cue === 'done' ? ' done' : ''}`}
+            onClick={followCue}
+            aria-hidden={cue === 'done' || undefined}
+            tabIndex={cue === 'done' ? -1 : undefined}
+          >
+            <span key={cue === 'intro' ? 'intro' : 'more'}>
+              {cue === 'intro' ? 'See how it works' : 'Keep scrolling'}
+            </span>
             <ArrowDown size={20} strokeWidth={2.5} />
-          </a>
+          </button>
         </section>
 
         <Storyline>{demo}</Storyline>

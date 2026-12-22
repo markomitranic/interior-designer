@@ -63,6 +63,41 @@ test('scrolling through step 2 brings its three pictures past one after the othe
   }
 })
 
+test('the scroll cue follows the screen, turns into Keep scrolling below the fold, and hides at the bottom', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const cue = page.locator('.scroll-cue')
+  const scrollTo = (top: number) => page.locator('.welcome').evaluate((el, top) => el.scrollTo({ top, behavior: 'instant' }), top)
+
+  await expect(cue).toBeVisible()
+  await expect(cue).toHaveText('See how it works')
+  const start = (await cue.boundingBox())!
+
+  await scrollTo(150)
+  await expect(cue).toHaveText('See how it works')
+  const nudged = (await cue.boundingBox())!
+  expect(Math.abs(nudged.y - start.y)).toBeLessThanOrEqual(16)
+
+  await cue.click()
+  await expect(cue).toHaveText('Keep scrolling')
+  const belowFold = (await cue.boundingBox())!
+  expect(Math.abs(belowFold.y - start.y)).toBeLessThanOrEqual(16)
+
+  const beforeClick = await page.locator('.welcome').evaluate(el => el.scrollTop)
+  await cue.click()
+  await expect.poll(() => page.locator('.welcome').evaluate(el => el.scrollTop)).toBeGreaterThan(beforeClick + 200)
+  await expect(cue).toHaveText('Keep scrolling')
+
+  const bottom = await page.locator('.welcome').evaluate(el => el.scrollHeight)
+  await scrollTo(bottom)
+  await expect(cue).toBeHidden()
+
+  await scrollTo(0)
+  await expect(cue).toBeVisible()
+  await expect(cue).toHaveText('See how it works')
+})
+
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
   const project = await openProject(page, 'Studio')
   await project.rendered()
