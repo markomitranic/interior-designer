@@ -1,8 +1,15 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import apple from './garden/apple.webp'
+import bicycle from './garden/bicycle.webp'
+import birch from './garden/birch.webp'
+import box from './garden/box.webp'
+import fountain from './garden/fountain.webp'
+import hydrangea from './garden/hydrangea.webp'
+import rhododendron from './garden/rhododendron.webp'
+import sitting from './garden/sitting.webp'
+import { Stones, type Stone } from './Stones'
 import { story } from './steps'
 import './Storyline.css'
-
-type Stone = [x: number, y: number, turn: number]
 
 const across: Stone[] = [
   [24, 16, -8],
@@ -26,6 +33,25 @@ const home: Stone[] = [
   [218, 144, 8],
 ]
 
+const toTheGate: Stone[] = [
+  [214, 22, 6],
+  [226, 66, -10],
+  [212, 112, 12],
+  [226, 158, -6],
+  [216, 204, 10],
+  [226, 250, -12],
+  [214, 296, 6],
+]
+
+const planted = [
+  <img className="birch" src={birch} alt="" />,
+  <><img className="rhododendron" src={rhododendron} alt="" /><img className="hydrangea" src={hydrangea} alt="" /></>,
+  <img className="bicycle" src={bicycle} alt="" />,
+  <img className="apple" src={apple} alt="" />,
+  <img className="sitting" src={sitting} alt="" />,
+  <><img className="fountain" src={fountain} alt="" /><img className="box" src={box} alt="" /></>,
+]
+
 export function Storyline({ children }: { children: ReactNode }) {
   return (
     <section className="storyline" id="how-it-works" aria-labelledby="storyline-title">
@@ -35,27 +61,19 @@ export function Storyline({ children }: { children: ReactNode }) {
           <li key={step.title}>
             <div className="step-picture">{step.picture}</div>
             <div className="story-text">
-              <h3><span aria-hidden="true">{index + 1}</span>{step.title}</h3>
+              <h3><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h3>
               <p>{step.text}</p>
               {step.more}
             </div>
-            <Stones stones={index === story.length - 1 ? home : across} />
+            <Stones stones={index === story.length - 1 ? home : across} width={440} height={176} />
+            <div className="planted" aria-hidden="true">{planted[index]}</div>
           </li>
         ))}
       </ol>
-      <div className="storyline-end">{children}</div>
+      <div className="storyline-end">
+        {children}
+        <Stones stones={toTheGate} width={440} height={270} />
+      </div>
     </section>
-  )
-}
-
-function Stones({ stones }: { stones: Stone[] }) {
-  return (
-    <svg className="stones" viewBox="0 0 440 176" aria-hidden="true">
-      {stones.map(([x, y, turn], index) => (
-        <g key={index} transform={`translate(${x} ${y}) rotate(${turn})`}>
-          <path style={{ '--stone': index } as CSSProperties} d="M-19 -3C-18 -10 -9 -13 0 -13C10 -13 18 -9 20 -2C21 6 13 12 3 13C-8 14 -20 8 -19 -3Z" />
-        </g>
-      ))}
-    </svg>
   )
 }

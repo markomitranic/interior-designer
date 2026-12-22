@@ -1,0 +1,23 @@
+.stones {
+  overflow: visible;
+  pointer-events: none;
+  filter: saturate(0.5);
+}
+
+.stones image {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .stones {
+    filter: brightness(0.6) saturate(0.5);
+  }
+}
+
+@keyframes lay-stone {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.6);
+  }
+}
