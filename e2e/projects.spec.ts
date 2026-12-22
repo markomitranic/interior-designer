@@ -32,9 +32,7 @@ test('starting a new project explains the setup before asking for a folder', asy
   const intro = page.getByRole('dialog')
 
   await page.getByRole('button', { name: 'New project' }).click()
-  await expect(intro).toContainText('Pick a folder')
-  await intro.getByRole('button', { name: 'Next' }).click()
-  await expect(intro).toContainText('Open that folder in your AI app')
+  await expect(intro).toContainText('Start a project in a folder')
   await intro.getByRole('button', { name: 'Next' }).click()
   await expect(intro).toContainText('Tell it what you want')
   expect(await project.list()).toEqual([])

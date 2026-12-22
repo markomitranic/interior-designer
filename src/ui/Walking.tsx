@@ -26,42 +26,48 @@ function Controls() {
     }
   }, [])
 
-  const cap = (label: string, ...codes: string[]) => <kbd className={codes.some(code => held.includes(code)) ? 'held' : undefined}>{label}</kbd>
-
   return (
     <div className="walk-controls" data-testid="walking">
       <span className="walk-dot" />
-      <dl>
-        <div>
-          <dt className="walk-keys">
-            {cap('W', 'KeyW', 'ArrowUp')}
-            {cap('A', 'KeyA', 'ArrowLeft')}
-            {cap('S', 'KeyS', 'ArrowDown')}
-            {cap('D', 'KeyD', 'ArrowRight')}
-          </dt>
-          <dd>Walk</dd>
-        </div>
-        <div>
-          <dt><Mouse size={34} strokeWidth={1.5} /></dt>
-          <dd>Look around</dd>
-        </div>
-        <div>
-          <dt>{cap('Space', 'Space')}</dt>
-          <dd>Go up</dd>
-        </div>
-        <div>
-          <dt>{cap('Shift', 'ShiftLeft', 'ShiftRight')}</dt>
-          <dd>Go down</dd>
-        </div>
-        <div>
-          <dt>{cap('N', 'KeyN')}</dt>
-          <dd>Add a to-do</dd>
-        </div>
-        <div>
-          <dt>{cap('Esc', 'Escape')}</dt>
-          <dd>Get the cursor back</dd>
-        </div>
-      </dl>
+      <WalkingKeys held={held} />
     </div>
+  )
+}
+
+export function WalkingKeys({ held }: { held: string[] }) {
+  const cap = (label: string, ...codes: string[]) => <kbd className={codes.some(code => held.includes(code)) ? 'held' : undefined}>{label}</kbd>
+
+  return (
+    <dl>
+      <div>
+        <dt className="walk-keys">
+          {cap('W', 'KeyW', 'ArrowUp')}
+          {cap('A', 'KeyA', 'ArrowLeft')}
+          {cap('S', 'KeyS', 'ArrowDown')}
+          {cap('D', 'KeyD', 'ArrowRight')}
+        </dt>
+        <dd>Walk</dd>
+      </div>
+      <div>
+        <dt><Mouse strokeWidth={1.5} /></dt>
+        <dd>Look around</dd>
+      </div>
+      <div>
+        <dt>{cap('Space', 'Space')}</dt>
+        <dd>Go up</dd>
+      </div>
+      <div>
+        <dt>{cap('Shift', 'ShiftLeft', 'ShiftRight')}</dt>
+        <dd>Go down</dd>
+      </div>
+      <div>
+        <dt>{cap('N', 'KeyN')}</dt>
+        <dd>Add a to-do</dd>
+      </div>
+      <div>
+        <dt>{cap('Esc', 'Escape')}</dt>
+        <dd>Get the cursor back</dd>
+      </div>
+    </dl>
   )
 }

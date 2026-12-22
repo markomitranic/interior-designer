@@ -47,9 +47,7 @@ const planted = [
   <img className="birch" src={birch} alt="" />,
   <><img className="rhododendron" src={rhododendron} alt="" /><img className="hydrangea" src={hydrangea} alt="" /></>,
   <img className="bicycle" src={bicycle} alt="" />,
-  <img className="apple" src={apple} alt="" />,
-  <img className="sitting" src={sitting} alt="" />,
-  <><img className="fountain" src={fountain} alt="" /><img className="box" src={box} alt="" /></>,
+  <><img className="apple" src={apple} alt="" /><img className="fountain" src={fountain} alt="" /><img className="box" src={box} alt="" /><img className="sitting" src={sitting} alt="" /></>,
 ]
 
 export function Storyline({ children }: { children: ReactNode }) {

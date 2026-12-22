@@ -102,7 +102,7 @@
 }
 
 .lede {
-  max-width: 470px;
+  max-width: 430px;
   margin: 0 0 22px;
   line-height: 1.45;
   text-wrap: pretty;
@@ -161,6 +161,16 @@
 
 .demo-link:hover:not(:disabled) {
   text-decoration-thickness: 3px;
+}
+
+.welcome .scroll-cue {
+  position: absolute;
+  top: calc(min(100dvh, 100%) - 78px);
+  left: 50%;
+  z-index: 2;
+  translate: -50%;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .unsupported {
@@ -302,6 +312,30 @@
   .welcome-scene .stones image {
     animation: lay-stone 0.45s var(--ease) both;
     animation-delay: calc(0.3s + var(--stone) * 0.09s);
+  }
+
+  .welcome {
+    scroll-behavior: smooth;
+  }
+
+  .welcome .scroll-cue {
+    animation: fade 0.5s ease-out 0.8s both, beckon 2.4s ease-in-out 1.6s infinite;
+  }
+}
+
+@keyframes beckon {
+  0%, 55%, 100% {
+    transform: none;
+  }
+
+  75% {
+    transform: translateY(12px);
+  }
+}
+
+@media (max-width: 600px) {
+  .welcome .scroll-cue {
+    display: none;
   }
 }
 

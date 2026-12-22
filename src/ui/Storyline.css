@@ -42,6 +42,17 @@
   box-shadow: var(--cast);
 }
 
+@media (min-width: 901px) {
+  .storyline .step-picture {
+    overflow: visible;
+  }
+
+  .storyline .chat {
+    top: -9cqw;
+    right: -7cqw;
+  }
+}
+
 .story-text {
   z-index: 1;
 }

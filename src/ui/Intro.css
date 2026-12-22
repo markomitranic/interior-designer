@@ -60,6 +60,20 @@
   font-size: 13px;
 }
 
-.intro .ai-app-chat {
-  padding-top: 46px;
+.intro .chat {
+  right: 52px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .intro .before-after > img + img {
+    animation: wipe 1.2s var(--ease) 1.6s both;
+  }
+
+  .intro .chat > * {
+    animation: rise 0.4s var(--ease) 0.3s both;
+  }
+
+  .intro .chat > p {
+    animation-delay: 0.7s;
+  }
 }

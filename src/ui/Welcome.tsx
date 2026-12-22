@@ -1,4 +1,4 @@
-import { Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
+import { ArrowDown, Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
 import { canUseBrowserStorage, inspect, listProjects, openDemo, pickFolder, resumeProject, startProject, type Opened } from '../folder/projects'
@@ -180,6 +180,11 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
               </section>
             )}
           </div>
+
+          <a className="button secondary scroll-cue" href="#how-it-works">
+            See how it works
+            <ArrowDown size={20} strokeWidth={2.5} />
+          </a>
         </section>
 
         <Storyline>

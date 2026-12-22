@@ -52,30 +52,32 @@
   left: 50%;
   display: flex;
   align-items: flex-end;
-  gap: 28px;
+  gap: 2.15em;
   margin: 0;
-  padding: 14px 24px 12px;
-  border-radius: var(--radius);
+  padding: 1.1em 1.85em 0.9em;
+  border-radius: 1.1em;
   background: rgba(13, 31, 26, 0.72);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
   color: #fff;
+  font-size: 13px;
   transform: translateX(-50%);
 }
 
 .walk-controls dl div {
   display: grid;
   justify-items: center;
-  gap: 7px;
+  gap: 0.55em;
 }
 
 .walk-controls dt svg {
   display: block;
+  width: 2.6em;
+  height: 2.6em;
 }
 
 .walk-controls dd {
   margin: 0;
-  font-size: 13px;
   font-weight: 580;
   white-space: nowrap;
 }
@@ -83,7 +85,7 @@
 .walk-keys {
   display: grid;
   grid-template-columns: repeat(3, auto);
-  gap: 4px;
+  gap: 0.3em;
 }
 
 .walk-keys kbd:first-child {
@@ -97,15 +99,15 @@
 .walk-controls kbd {
   display: grid;
   place-items: center;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 10px;
+  min-width: 2.6em;
+  height: 2.6em;
+  padding: 0 0.75em;
   border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 6px;
+  border-radius: 0.45em;
   background: none;
   box-shadow: none;
   color: #fff;
-  font-size: 13px;
+  font-size: 1em;
   font-weight: 640;
   transition: background 0.1s, color 0.1s, transform 0.1s;
 }
