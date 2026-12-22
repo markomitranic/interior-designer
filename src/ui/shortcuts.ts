@@ -2,15 +2,12 @@ import { useEffect } from 'react'
 import { isTyping } from '../dom'
 import type { Session } from '../session/session'
 import type { Daylight, WallMode } from '../viewer/viewer'
-import type { Panel } from './Workspace'
 
 const nextWalls: Record<WallMode, WallMode> = { up: 'cutaway', cutaway: 'down', down: 'up' }
 const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
 
-export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: Panel) => void) {
+export function useShortcuts(session: Session, showingHistory: boolean, showHistory: (showing: boolean) => void) {
   useEffect(() => {
-    const toggle = (next: Panel) => setPanel(panel === next ? null : next)
-
     const command = (event: KeyboardEvent) => {
       switch (event.key.toLowerCase()) {
         case 'z':
@@ -46,7 +43,7 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
       switch (event.key.toLowerCase()) {
         case 'escape':
           if (state.placing || state.draft) session.cancelTodo()
-          else if (panel) setPanel(null)
+          else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break
         case 'f':
@@ -76,10 +73,10 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           session.startTodo()
           break
         case 'h':
-          toggle('history')
+          showHistory(!showingHistory)
           break
         case '?':
-          toggle('help')
+          session.pickTab('help')
           break
         case 'c':
           if (!state.hasWalls || state.level === null) return
@@ -102,5 +99,5 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
 
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [session, panel, setPanel])
+  }, [session, showingHistory, showHistory])
 }

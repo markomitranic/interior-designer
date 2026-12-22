@@ -19,7 +19,7 @@ export type ShownError = SceneError & { excerpt: { number: number, text: string 
 
 export type View = '2d' | '3d'
 
-export type Mode = 'plan' | 'explore' | 'todo' | 'decide'
+export type Mode = 'plan' | 'explore' | 'todo' | 'decide' | 'help'
 
 export type SessionState = {
   updatedAt: number | null

@@ -32,8 +32,6 @@ const layout = JSON.stringify({
   },
 })
 
-type Placement = { at: [number, number, number], turn: number, copyOf?: string, stowed?: boolean }
-
 async function open(page: Page, name: string) {
   const project = await openProject(page, name, { 'scene.js': room, 'layout.json': layout })
   await project.rendered()
@@ -41,7 +39,7 @@ async function open(page: Page, name: string) {
   return {
     ...project,
     async placed() {
-      return (JSON.parse((await project.read('layout.json'))!) as { objects: Record<string, Placement> }).objects
+      return (await project.layout()).objects
     },
     async stored() {
       return (await project.status())?.storage?.map(({ name }) => name)
@@ -188,8 +186,8 @@ export default new THREE.Group().add(slab('Ground floor', 0, 0), slab('First flo
   await page.getByRole('button', { name: '1st' }).click()
   await dragOut(page, 'Chair', middle)
 
-  await expect.poll(async () => JSON.parse((await project.read('layout.json'))!).objects['Chair (2)'])
+  await expect.poll(async () => (await project.layout()).objects['Chair (2)'])
     .toMatchObject({ copyOf: 'Chair', level: 1 })
-  const { at } = JSON.parse((await project.read('layout.json'))!).objects['Chair (2)']
+  const { at } = (await project.layout()).objects['Chair (2)']
   expect(at[1]).toBeCloseTo(2.6, 2)
 })

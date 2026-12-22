@@ -16,7 +16,8 @@ test('every version that renders is kept, and an older one can be looked at and 
   await project.edit('scene.js', tableOf(2.4))
   await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
 
-  await page.keyboard.press('h')
+  await page.getByRole('button', { name: 'Help' }).click()
+  await page.getByRole('button', { name: 'History' }).click()
   const versions = page.getByTestId('history').getByRole('listitem')
   await expect(versions).toHaveCount(2)
 

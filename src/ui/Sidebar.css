@@ -2,13 +2,8 @@
   position: absolute;
   top: 14px;
   right: 14px;
-  display: flex;
-  flex-direction: column;
+  bottom: 14px;
   width: 304px;
-  max-height: calc(100% - 28px);
-  min-height: 456px;
-  background: var(--card-solid);
-  pointer-events: auto;
   transform: translateX(calc(100% + 14px));
   transition: transform 0.28s var(--ease);
 }
@@ -17,21 +12,27 @@
   transform: none;
 }
 
-.sidebar.plan {
-  bottom: 14px;
-}
-
 .sidebar.explore {
   width: 252px;
 }
 
+.sidebar.help {
+  width: 372px;
+}
+
 .sidebar-inside {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
+  min-height: min(456px, 100%);
+  max-height: calc(100% - 96px);
   overflow: hidden;
-  border-radius: inherit;
+  background: var(--card-solid);
+  pointer-events: auto;
+}
+
+.sidebar:is(.plan, .help) .sidebar-inside {
+  height: 100%;
+  max-height: none;
 }
 
 .tabs {
@@ -41,6 +42,16 @@
   display: grid;
   gap: 4px;
   justify-items: end;
+  pointer-events: auto;
+}
+
+.tabs.last {
+  top: auto;
+  bottom: 12px;
+}
+
+.sidebar.open:is(.explore, .todo, .decide) .tabs.last {
+  right: -14px;
 }
 
 .tabs button {
@@ -83,10 +94,6 @@
 
 @media (max-width: 1360px) {
   .sidebar {
-    max-height: calc(100% - 88px);
-  }
-
-  .sidebar.plan {
     bottom: 74px;
   }
 }

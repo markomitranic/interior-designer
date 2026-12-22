@@ -1,9 +1,11 @@
-import { ArrowRight, Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
 import { canUseBrowserStorage, inspect, listProjects, openDemo, pickFolder, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
 import { Dialog } from './Dialog'
+import { Intro } from './Intro'
+import { Storyline } from './Storyline'
 import { ago } from './time'
 import './Welcome.css'
 
@@ -13,6 +15,7 @@ const canPick = typeof window.showDirectoryPicker === 'function'
 
 export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   const [recents, setRecents] = useState<Recent[]>([])
+  const [introducing, setIntroducing] = useState(false)
   const [asking, setAsking] = useState<Asking>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,6 +50,11 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     return null
   })
 
+  function chooseFromIntro() {
+    setIntroducing(false)
+    choose()
+  }
+
   const confirm = () => attempt(async () => {
     if (!asking) return null
     const { kind, folder } = asking
@@ -69,75 +77,95 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     setRecents(await listProjects())
   }
 
+  const demoLink = canUseBrowserStorage() && (
+    <button className="demo-link" onClick={() => attempt(openDemo)} disabled={busy}>
+      Try the demo room
+      <ArrowRight size={15} />
+    </button>
+  )
+
   return (
     <main className="welcome">
-      <section className="welcome-intro">
-        <div className="brand">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          Interior Designer
-        </div>
-
-        <h1>Design <em>your</em> home with <em>your</em> AI.</h1>
-        <p className="lede">
-          Your project is stored on your computer, and your AI can interact with it and freely build it.
-          No subscriptions and no sign-ups. Just talk to your own Claude Code, Codex, Cursor or Cowork.
-        </p>
-
-        {canPick ? (
-          <div className="welcome-actions">
-            <button className="button primary" onClick={choose} disabled={busy}>
-              <FolderPlus size={17} />
-              New project
-            </button>
-            <button className="button secondary" onClick={choose} disabled={busy}>
-              <FolderOpen size={17} />
-              Open project
-            </button>
+      <div className="welcome-hero">
+        <section className="welcome-intro">
+          <div className="brand">
+            <img src="/favicon.svg" alt="" width={28} height={28} />
+            Interior Designer
           </div>
-        ) : (
-          <p className="unsupported">
-            Projects live in folders on your computer, which this browser can't open yet. Use Chrome, Edge or Arc.
-            In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
+
+          <h1>Design <em>your</em> home with <em>your</em> AI.</h1>
+          <p className="lede">
+            Your project is stored on your computer, and your AI can interact with it and freely build it.
+            No subscriptions and no sign-ups. Just talk to your own Claude Code, Codex, Cursor or Cowork.
           </p>
-        )}
 
-        {problem && <p className="problem" role="alert">{problem}</p>}
+          {canPick ? (
+            <div className="welcome-actions">
+              <button className="button primary" onClick={() => setIntroducing(true)} disabled={busy}>
+                <FolderPlus size={17} />
+                New project
+              </button>
+              <button className="button secondary" onClick={choose} disabled={busy}>
+                <FolderOpen size={17} />
+                Open project
+              </button>
+            </div>
+          ) : (
+            <p className="unsupported">
+              Projects live in folders on your computer, which this browser can't open yet. Use Chrome, Edge or Arc.
+              In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
+            </p>
+          )}
 
-        {recents.length > 0 && (
-          <section className="recents" aria-label="Recent projects">
-            <h2>Recent</h2>
-            <ul>
-              {recents.slice(0, 6).map(recent => (
-                <li key={recent.id}>
-                  <button className="recent" onClick={() => reopen(recent)} disabled={busy}>
-                    <FolderIcon size={17} />
-                    <span className="recent-name">{recent.name}</span>
-                    <span className="recent-time">{ago(recent.openedAt)}</span>
-                  </button>
-                  <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
-                    <X size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+          {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
 
-        {canUseBrowserStorage() && (
-          <button className="demo-link" onClick={() => attempt(openDemo)} disabled={busy}>
-            Try the demo room
-            <ArrowRight size={15} />
+          {recents.length > 0 && (
+            <section className="recents" aria-label="Recent projects">
+              <h2>Recent</h2>
+              <ul>
+                {recents.slice(0, 6).map(recent => (
+                  <li key={recent.id}>
+                    <button className="recent" onClick={() => reopen(recent)} disabled={busy}>
+                      <FolderIcon size={17} />
+                      <span className="recent-name">{recent.name}</span>
+                      <span className="recent-time">{ago(recent.openedAt)}</span>
+                    </button>
+                    <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
+                      <X size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {demoLink}
+
+          <footer>
+            <a href="https://github.com/markomitranic/interior-designer" target="_blank" rel="noreferrer">Open source on GitHub</a>
+          </footer>
+        </section>
+
+        <figure className="welcome-picture" aria-hidden="true">
+          <img src="/demo-room.webp" alt="" />
+        </figure>
+
+        <a className="welcome-more" href="#how-it-works">
+          How it works
+          <ArrowDown size={15} />
+        </a>
+      </div>
+
+      <Storyline>
+        {canPick ? (
+          <button className="button primary" onClick={choose} disabled={busy}>
+            <FolderPlus size={17} />
+            Choose a folder
           </button>
-        )}
+        ) : demoLink}
+      </Storyline>
 
-        <footer>
-          <a href="https://github.com/markomitranic/interior-designer" target="_blank" rel="noreferrer">Open source on GitHub</a>
-        </footer>
-      </section>
-
-      <figure className="welcome-picture" aria-hidden="true">
-        <img src="/demo-room.webp" alt="" />
-      </figure>
+      {introducing && <Intro onChoose={chooseFromIntro} onClose={() => setIntroducing(false)} />}
 
       {asking && (
         <Dialog

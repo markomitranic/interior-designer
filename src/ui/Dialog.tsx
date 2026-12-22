@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useEscape } from './useEscape'
 import './Dialog.css'
 
 type Props = {
@@ -11,11 +12,7 @@ type Props = {
 }
 
 export function Dialog({ icon, title, children, confirm, onConfirm, onCancel }: Props) {
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [onCancel])
+  useEscape(onCancel)
 
   return (
     <div className="dialog-backdrop" onPointerDown={event => event.target === event.currentTarget && onCancel()}>

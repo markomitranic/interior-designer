@@ -8,6 +8,18 @@
   animation: rise 0.3s var(--ease);
 }
 
+.sidebar ~ .history {
+  right: 60px;
+}
+
+.sidebar.open ~ .history {
+  right: 364px;
+}
+
+.sidebar.open.help ~ .history {
+  right: 432px;
+}
+
 .history header {
   display: flex;
   align-items: center;

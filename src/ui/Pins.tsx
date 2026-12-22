@@ -6,7 +6,7 @@ import { ago } from './time'
 import { completeTodo } from './Todos'
 import './Pins.css'
 
-const SIDE_ROOM = 680
+const SIDE_ROOM = 750
 const TOP_ROOM = 200
 
 type PinProps = { session: Session, spot: Spot, className: string, children: ReactNode }

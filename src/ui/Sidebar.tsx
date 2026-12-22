@@ -1,45 +1,68 @@
-import { Footprints, ListTodo, Split, Warehouse } from 'lucide-react'
+import { CircleHelp, Footprints, ListTodo, Split, Warehouse } from 'lucide-react'
 import { useEffect } from 'react'
 import type { Mode, Session, SessionState } from '../session/session'
 import { Decisions } from './Decisions'
 import { Explore } from './Explore'
+import { Help } from './Help'
 import { Storage } from './Storage'
 import { Todos } from './Todos'
 import './Sidebar.css'
 
-const tabs: { mode: Mode, label: string, tip: string, Icon: typeof Warehouse }[] = [
-  { mode: 'plan', label: 'Storage', tip: 'Move, turn, copy and stow the furniture', Icon: Warehouse },
-  { mode: 'explore', label: 'Explore', tip: 'Look around and take pictures', Icon: Footprints },
-  { mode: 'todo', label: 'To-dos', tip: 'What your AI should do next', Icon: ListTodo },
-  { mode: 'decide', label: 'Decisions', tip: 'Compare the options that are still open', Icon: Split },
-]
+type Props = { session: Session, state: SessionState, name: string, showingHistory: boolean, toggleHistory: () => void }
 
-export function Sidebar({ session, state, name }: { session: Session, state: SessionState, name: string }) {
+export function Sidebar({ session, state, name, showingHistory, toggleHistory }: Props) {
   const { mode, sidebarOpen: open, decisions, todos } = state
   const undecided = decisions.length
-  const counts: Partial<Record<Mode, number>> = { todo: todos.length, decide: undecided }
 
   useEffect(() => {
     if (mode === 'decide' && !undecided) session.setMode('explore')
   }, [session, mode, undecided])
 
+  const tab = (to: Mode, tip: string) => ({
+    'aria-pressed': mode === to,
+    'aria-expanded': mode === to && open,
+    onClick: () => session.pickTab(to),
+    title: mode === to ? `${open ? 'Hide' : 'Show'}  B` : tip,
+  })
+
   return (
-    <aside className={`sidebar glass ${mode} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
+    <aside className={`sidebar ${mode} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
       <nav className="tabs" aria-label="Mode">
-        {tabs.filter(tab => tab.mode !== 'decide' || undecided).map(({ mode: tab, label, tip, Icon }) => (
-          <button key={tab} aria-pressed={mode === tab} aria-expanded={mode === tab && open} onClick={() => session.pickTab(tab)} title={mode === tab ? `${open ? 'Hide' : 'Show'}  B` : tip}>
-            <Icon size={15} />
-            {label}
-            {counts[tab] ? <span className="tab-count" aria-hidden="true">{counts[tab]}</span> : null}
+        <button {...tab('plan', 'Move, turn, copy and stow the furniture')}>
+          <Warehouse size={15} />
+          Storage
+        </button>
+        <button {...tab('explore', 'Look around and take pictures')}>
+          <Footprints size={15} />
+          Explore
+        </button>
+        <button {...tab('todo', 'What your AI should do next')}>
+          <ListTodo size={15} />
+          To-dos
+          {todos.length > 0 && <span className="tab-count" aria-hidden="true">{todos.length}</span>}
+        </button>
+        {undecided > 0 && (
+          <button {...tab('decide', 'Compare the options that are still open')}>
+            <Split size={15} />
+            Decisions
+            <span className="tab-count" aria-hidden="true">{undecided}</span>
           </button>
-        ))}
+        )}
       </nav>
 
-      <div className="sidebar-inside" inert={!open}>
+      <div className="tabs last">
+        <button {...tab('help', 'How it works, shortcuts and history  ?')}>
+          <CircleHelp size={15} />
+          Help
+        </button>
+      </div>
+
+      <div className="sidebar-inside glass" inert={!open}>
         {mode === 'plan' && <Storage session={session} state={state} />}
         {mode === 'explore' && <Explore session={session} state={state} name={name} />}
         {mode === 'todo' && <Todos session={session} state={state} />}
         {mode === 'decide' && <Decisions session={session} state={state} />}
+        {mode === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
       </div>
     </aside>
   )

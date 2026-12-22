@@ -41,14 +41,6 @@ const layoutOf = (stool: [number, number, number] = [1.2, 0, 1.2]) => `{
 }
 `
 
-type Layout = { objects: Record<string, { at: number[], turn: number }>, groups: Record<string, string[]> }
-
-async function arranged(project: Awaited<ReturnType<typeof openProject>>) {
-  let text: string | null = null
-  await expect.poll(async () => (text = await project.read('layout.json')) !== null).toBe(true)
-  return JSON.parse(text!) as Layout
-}
-
 async function centre(page: Page) {
   const { width, height } = page.viewportSize()!
   return { x: width / 2, y: height / 2 }
@@ -92,8 +84,8 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   await expect(page.getByTestId('details')).toContainText('Table 120×80')
   await drag(page, middle, { x: 120, y: 0 })
 
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
-  const { objects } = await arranged(project)
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  const { objects } = await project.layout()
   expect(objects['Table 120×80'].at[2]).toBeCloseTo(0, 2)
   expect(objects['Table 120×80'].turn).toBe(0)
   expect(objects['Stool 40×40']).toEqual({ at: [1.2, 0, 1.2], turn: 0 })
@@ -120,8 +112,8 @@ test('right-dragging the selected piece turns it where it stands', async ({ page
   await page.mouse.move(middle.x, middle.y - 60, { steps: 6 })
   await page.mouse.up({ button: 'right' })
 
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].turn).toBeCloseTo(90, -1)
-  const { at } = (await arranged(project)).objects['Table 120×80']
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].turn).toBeCloseTo(90, -1)
+  const { at } = (await project.layout()).objects['Table 120×80']
   expect(at[0]).toBeCloseTo(0, 2)
   expect(at[2]).toBeCloseTo(0, 2)
 })
@@ -149,7 +141,7 @@ test('holding shift while turning snaps a crooked piece to 15° directions, and 
   await page.mouse.up({ button: 'right' })
   await page.keyboard.up('Shift')
 
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80']).toEqual({ at: [0, 0, 0], turn: 90 })
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80']).toEqual({ at: [0, 0, 0], turn: 90 })
 })
 
 test('⌘Z puts a move back, and ⇧⌘Z does it again', async ({ page }) => {
@@ -158,14 +150,14 @@ test('⌘Z puts a move back, and ⇧⌘Z does it again', async ({ page }) => {
 
   await page.mouse.click(middle.x, middle.y)
   await drag(page, middle, { x: 120, y: 0 })
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
-  const moved = (await arranged(project)).objects['Table 120×80'].at
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  const moved = (await project.layout()).objects['Table 120×80'].at
 
   await page.keyboard.press('ControlOrMeta+z')
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at).toEqual([0, 0, 0])
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at).toEqual([0, 0, 0])
 
   await page.keyboard.press('ControlOrMeta+Shift+z')
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at).toEqual(moved)
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at).toEqual(moved)
 })
 
 test('when the agent changes only layout.json, the pieces move without the model being built again', async ({ page }) => {
@@ -187,7 +179,7 @@ test('a run of moves is kept as one version in History', async ({ page }) => {
   await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
 
   await drag(page, { x: middle.x + 100, y: middle.y }, { x: 0, y: 80 })
-  await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at[2]).toBeGreaterThan(0.3)
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[2]).toBeGreaterThan(0.3)
   await page.waitForTimeout(1500)
   expect(await project.list('.studio/history')).toHaveLength(2)
 
@@ -211,18 +203,18 @@ test('shift-click selects more pieces, and grouped pieces are selected and moved
   await expect(page.getByTestId('details')).toContainText('2 objects')
 
   await page.getByRole('button', { name: 'Group' }).click()
-  await expect.poll(async () => (await arranged(project)).groups).toEqual({ 'Group 1': ['Table 120×80', 'Stool 40×40'] })
+  await expect.poll(async () => (await project.layout()).groups).toEqual({ 'Group 1': ['Table 120×80', 'Stool 40×40'] })
 
   await page.keyboard.press('Escape')
   await page.mouse.click(middle.x, middle.y)
   await expect(page.getByTestId('details')).toContainText('Group 1')
 
   await drag(page, middle, { x: -100, y: 0 })
-  await expect.poll(async () => (await arranged(project)).objects['Stool 40×40'].at[0]).toBeLessThan(1)
-  expect((await arranged(project)).objects['Table 120×80'].at[0]).toBeLessThan(-0.3)
+  await expect.poll(async () => (await project.layout()).objects['Stool 40×40'].at[0]).toBeLessThan(1)
+  expect((await project.layout()).objects['Table 120×80'].at[0]).toBeLessThan(-0.3)
 
   await page.getByRole('button', { name: 'Ungroup' }).click()
-  await expect.poll(async () => (await arranged(project)).groups).toEqual({})
+  await expect.poll(async () => (await project.layout()).groups).toEqual({})
 })
 
 test('double-clicking a piece of a group in the plan selects that piece alone', async ({ page }) => {
@@ -265,7 +257,7 @@ export default decide('Seat', {
   await page.getByRole('button', { name: 'B Bench' }).click()
   await page.getByRole('button', { name: 'Accept Bench' }).click()
 
-  await expect.poll(async () => Object.keys((await arranged(project)).objects)).toEqual(['Bench 120×40'])
+  await expect.poll(async () => Object.keys((await project.layout()).objects)).toEqual(['Bench 120×40'])
 })
 
 test('a layout.json that can’t be read shows its error, and the arrangement comes back once it is fixed', async ({ page }) => {

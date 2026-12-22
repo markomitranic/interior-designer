@@ -2,6 +2,12 @@ import { expect, type Page } from '@playwright/test'
 
 export type Files = Record<string, string>
 
+export type Layout = {
+  objects: Record<string, { at: [number, number, number], turn: number, copyOf?: string, stowed?: boolean, level?: number }>
+  groups: Record<string, string[]>
+  lights?: Record<string, number>
+}
+
 export type Status = {
   ok: boolean
   renderedAt: string
@@ -39,6 +45,12 @@ export function folder(page: Page, name: string) {
     }, { name, path })
   }
 
+  async function layout() {
+    let text: string | null = null
+    await expect.poll(async () => (text = await read('layout.json')) !== null, { message: 'waiting for layout.json' }).toBe(true)
+    return JSON.parse(text!) as Layout
+  }
+
   async function remove(path: string) {
     await page.evaluate(async ({ name, path }) => {
       const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
@@ -69,6 +81,7 @@ export function folder(page: Page, name: string) {
     name,
     write,
     read,
+    layout,
     remove,
     list,
     status,
