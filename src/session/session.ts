@@ -22,6 +22,8 @@ export type ShownError = SceneError & { excerpt: { number: number, text: string 
 
 export type Mode = 'edit' | 'view'
 
+export type Tool = 'pan' | 'select' | 'measure' | 'note'
+
 export type Panel = 'library' | 'camera' | 'todo' | 'decide' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
@@ -42,6 +44,8 @@ export type SessionState = {
   walls: WallMode
   daylight: Daylight
   flat: boolean
+  wantFlat: boolean
+  panning: boolean
   mode: Mode
   panel: Panel
   inside: boolean
@@ -60,6 +64,8 @@ export type SessionState = {
   drawing: boolean
   presence: Presence
   changed: boolean
+  canUndo: boolean
+  canRedo: boolean
   ruler: Ruler | null
   tapes: Tape[]
   tape: string | null
@@ -91,6 +97,9 @@ export const isWritingInModel = (state: SessionState) => state.talk.at === 'spot
 const boxOf = (state: SessionState) => openTodoIn(state) ?? 'new'
 
 export const composedIn = (state: SessionState) => state.composing[boxOf(state)] ?? nothing
+
+export const activeTool = ({ ruler, talk, panning }: SessionState): Tool =>
+  panning ? 'pan' : ruler ? 'measure' : talk.at === 'placing' ? 'note' : 'select'
 
 function createQueue() {
   let last: Promise<unknown> = Promise.resolve()
@@ -125,6 +134,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     walls: 'cutaway',
     daylight: 'auto',
     flat: true,
+    wantFlat: true,
+    panning: false,
     mode: 'edit',
     panel: 'library',
     inside: false,
@@ -143,6 +154,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     drawing: false,
     presence: 'away',
     changed: false,
+    canUndo: false,
+    canRedo: false,
     ruler: null,
     tapes: [],
     tape: null,
@@ -197,10 +210,13 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const inside = viewer.isInside()
     const mode = viewer.isWalking() ? 'view' : 'edit'
     const flat = viewer.isFlat()
+    const wantFlat = viewer.wantFlat()
     const before = store.get()
     if (mode !== before.mode) switchedAt = performance.now()
     if (flat !== before.flat || mode !== before.mode) viewer.refresh()
-    if (inside !== before.inside || mode !== before.mode || flat !== before.flat) store.set({ inside, mode, flat })
+    if (inside !== before.inside || mode !== before.mode || flat !== before.flat || wantFlat !== before.wantFlat) {
+      store.set({ inside, mode, flat, wantFlat })
+    }
 
     clearTimeout(rest)
     rest = setTimeout(() => {
@@ -280,6 +296,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     layout = next
     past = []
     future = []
+    store.set({ canUndo: false, canRedo: false })
     return true
   }
 
@@ -287,7 +304,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     layout = next
     viewer.arrange(next)
     reselect(true)
-    store.set({ changed: true })
+    store.set({ changed: true, canUndo: past.length > 0, canRedo: future.length > 0 })
     enqueue(async () => { written = await writeLayout(folder, next) })
   }
 
@@ -378,6 +395,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function carry(item: string) {
     if (store.get().preview) return
+    setPanning(false)
 
     viewer.carry(item, placement => {
       if (!placement) return
@@ -506,6 +524,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   async function preview(snapshot: Snapshot) {
+    setPanning(false)
     store.set({ ruler: null })
     await show(await snapshotFolder(folder, snapshot), folder, snapshot)
   }
@@ -531,8 +550,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function click({ clientX, clientY, shiftKey: shift, ctrlKey }: PointerEvent) {
-    const { ruler, tape } = store.get()
+    const { ruler, tape, panning } = store.get()
     if (tape) store.set({ tape: null })
+    if (panning) return
     if (ruler) return measure(ruler, clientX, clientY, { shiftKey: shift, ctrlKey })
 
     const hit = viewer.pick(clientX, clientY)
@@ -651,7 +671,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function focus(event: MouseEvent) {
-    if (viewer.isWalking() || store.get().ruler) return
+    if (viewer.isWalking() || store.get().ruler || store.get().panning) return
 
     const hit = viewer.pick(event.clientX, event.clientY)
     if (hit?.object) select([hit.object.name], hit.object, hit.point)
@@ -678,6 +698,60 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (store.get().talk.at !== 'todo') store.set({ talk: LIST })
   }
 
+  function setPanning(panning: boolean) {
+    viewer.setPanning(panning)
+    if (panning) viewer.putBack()
+    if (store.get().panning !== panning) store.set({ panning })
+  }
+
+  function setFlat(flat: boolean) {
+    if (viewer.isWalking()) viewer.stopWalking()
+    viewer.setFlat(flat)
+  }
+
+  function beginTodo() {
+    setPanning(false)
+    if (demo) return showTodos()
+    if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' }, ruler: null })
+
+    const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
+    if (!hit) return
+    viewer.stopWalking()
+    store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
+  }
+
+  function toggleRuler() {
+    if (store.get().ruler) return store.set({ ruler: null })
+    if (store.get().preview) return
+    if (viewer.isWalking()) viewer.stopWalking()
+    setPanning(false)
+    select([])
+    putTalkAside()
+    store.set({ ruler: { from: null } })
+  }
+
+  function setTool(tool: Tool) {
+    if (store.get().preview) return
+    if (viewer.isWalking()) viewer.stopWalking()
+
+    if (tool === 'measure') {
+      setPanning(false)
+      toggleRuler()
+      return
+    }
+
+    if (tool === 'note') {
+      setPanning(false)
+      if (store.get().talk.at === 'placing') return store.set({ talk: LIST })
+      beginTodo()
+      return
+    }
+
+    store.set({ ruler: null })
+    putTalkAside()
+    setPanning(tool === 'pan')
+  }
+
   function setMode(mode: Mode) {
     if (mode === 'edit') return viewer.stopWalking()
 
@@ -685,6 +759,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (!updatedAt || preview || justSwitched()) return
 
     viewer.putBack()
+    setPanning(false)
     select([])
     putTalkAside()
     store.set({ ruler: null })
@@ -769,6 +844,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       store.set({ changed: true })
     },
     setMode,
+    setTool,
+    setPanning,
+    setFlat,
     setPanel,
     setFieldOfView,
     resetCamera() {
@@ -784,15 +862,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (panel !== current) setPanel(panel)
     },
 
-    startTodo() {
-      if (demo) return showTodos()
-      if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' }, ruler: null })
-
-      const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
-      if (!hit) return
-      viewer.stopWalking()
-      store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
-    },
+    startTodo: beginTodo,
     todoAtSelection() {
       if (demo) return showTodos()
       const selection = store.get().selection
@@ -800,14 +870,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     },
     closeTodo: () => store.set({ talk: LIST }),
 
-    toggleRuler() {
-      if (store.get().ruler) return store.set({ ruler: null })
-      if (store.get().preview) return
-      if (viewer.isWalking()) viewer.stopWalking()
-      select([])
-      putTalkAside()
-      store.set({ ruler: { from: null } })
-    },
+    toggleRuler,
     dropRuler: () => store.set({ ruler: store.get().ruler?.from ? { from: null } : null }),
     addTape,
     removeTape: ({ id }: Tape) => setTapes(store.get().tapes.filter(tape => tape.id !== id)),

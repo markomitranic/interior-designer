@@ -96,7 +96,7 @@ test('a finished to-do is deleted the next time you open the project, unless you
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
   await expect(list(page).getByRole('listitem')).toHaveText([/Raise it 3 cm/])
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(list(page).getByRole('listitem')).toHaveText([/Paint it green/, /Raise it 3 cm/])
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()

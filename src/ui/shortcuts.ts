@@ -10,6 +10,14 @@ const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', 
 
 export function useShortcuts(session: Session, showingHistory: boolean, showHistory: (showing: boolean) => void) {
   useEffect(() => {
+    let spacePan = false
+
+    const releasePan = () => {
+      if (!spacePan) return
+      spacePan = false
+      session.setPanning(false)
+    }
+
     const command = (event: KeyboardEvent) => {
       switch (event.key.toLowerCase()) {
         case 'z':
@@ -38,6 +46,17 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()
+
+      if (event.code === 'Space') {
+        if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
+        if (spacePan) return event.preventDefault()
+        if (event.repeat || state.mode !== 'edit' || state.preview || state.panning) return
+        spacePan = true
+        session.setPanning(true)
+        event.preventDefault()
+        return
+      }
+
       const tape = state.tapes.find(({ id }) => id === state.tape)
       const floor = state.levels.indexOf(state.level)
 
@@ -49,6 +68,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           else if (state.talk.at === 'placing' || state.talk.at === 'spot') session.closeTodo()
           else if (state.tape) session.openTape(null)
           else if (state.ruler) session.dropRuler()
+          else if (state.panning) session.setTool('select')
           else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break
@@ -62,7 +82,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.setMode(state.mode === 'edit' ? 'view' : 'edit')
           break
         case 'v':
-          session.viewer.setFlat(!state.flat)
+          session.setFlat(!state.wantFlat)
           break
         case 'b':
           session.toggleSidebar()
@@ -106,7 +126,18 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       event.preventDefault()
     }
 
+    const release = (event: KeyboardEvent) => {
+      if (event.code === 'Space') releasePan()
+    }
+
     window.addEventListener('keydown', handle)
-    return () => window.removeEventListener('keydown', handle)
+    window.addEventListener('keyup', release)
+    window.addEventListener('blur', releasePan)
+    return () => {
+      releasePan()
+      window.removeEventListener('keydown', handle)
+      window.removeEventListener('keyup', release)
+      window.removeEventListener('blur', releasePan)
+    }
   }, [session, showingHistory, showHistory])
 }

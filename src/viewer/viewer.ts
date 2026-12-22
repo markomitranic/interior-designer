@@ -710,6 +710,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     },
     setFlat: (on: boolean) => navigation.setFlat(on, house()),
     isFlat: navigation.isFlat,
+    wantFlat: navigation.wantFlat,
+    setPanning: navigation.setPanning,
     refresh: arrange.refresh,
     arrange: rearrange,
     piecesLeftOut: (decision: string, kept: string) =>

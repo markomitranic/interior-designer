@@ -1,0 +1,196 @@
+.toolbar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 46px;
+  padding: 4px 5px 4px 7px;
+  border-radius: 12px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.toolbar-grip {
+  width: 6px;
+  height: 20px;
+  margin-right: 1px;
+  background: radial-gradient(circle, var(--line-strong) 1px, transparent 1.25px) 0 0 / 3px 4px;
+  opacity: 0.9;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 2px;
+  background: var(--line-strong);
+}
+
+.toolbar-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--well);
+}
+
+.toolbar-item {
+  position: relative;
+  display: inline-flex;
+}
+
+.toolbar-tool {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s, transform 0.1s var(--ease);
+}
+
+.toolbar-tool:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.toolbar-tool:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.toolbar-tool[aria-pressed='true'] {
+  --rim: 1.5px;
+  background: var(--enamel);
+  box-shadow: inset 0 0 0 var(--rim) var(--enamel), inset 0 0 0 calc(var(--rim) * 1.8) #fff, 0 1px 3px rgba(14, 34, 6, 0.35);
+  color: #fff;
+}
+
+.toolbar-tool[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--enamel-deep);
+  box-shadow: inset 0 0 0 var(--rim) var(--enamel-deep), inset 0 0 0 calc(var(--rim) * 1.8) #fff, 0 1px 3px rgba(14, 34, 6, 0.35);
+  color: #fff;
+}
+
+.toolbar-view {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.toolbar-view:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.toolbar-view[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line);
+}
+
+.toolbar-tip {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-50%, -4px);
+  transition: opacity 0.13s, transform 0.13s var(--ease), visibility 0.13s;
+  transition-delay: 0s;
+}
+
+.toolbar-views .toolbar-tip {
+  top: calc(100% + 16px);
+}
+
+.toolbar-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.toolbar-tip strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.toolbar-tip kbd {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+
+.toolbar-tip span {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 480;
+  line-height: 1.3;
+}
+
+.toolbar-item:hover .toolbar-tip,
+.toolbar-item:has(:focus-visible) .toolbar-tip {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.16s;
+}
+
+.workspace:has(.overlays.panning) .stage {
+  cursor: grab;
+}
+
+.workspace:has(.overlays.panning) .stage:active {
+  cursor: grabbing;
+}
+
+.overlays.panning .crosshair,
+.overlays.panning .handles {
+  display: none;
+}
+
+.overlays.panning .pin {
+  pointer-events: none;
+}

@@ -1,19 +1,9 @@
-import { Ruler as RulerIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { Session } from '../session/session'
 import { lengthOf, type End, type Reading, type Ruler as RulerState } from '../viewer/ruler'
 import { centredOn, Distances, distanceOnScreen } from './Distances'
 import { useEachFrame } from './useEachFrame'
 import './Ruler.css'
-
-export function RulerButton({ session, measuring }: { session: Session, measuring: boolean }) {
-  return (
-    <button className="ruler-button glass" aria-pressed={measuring} onClick={session.toggleRuler} title="Measure between two points  M">
-      <RulerIcon size={19} />
-      Measure
-    </button>
-  )
-}
 
 export function Ruler({ session, ruler: { from } }: { session: Session, ruler: RulerState }) {
   return (

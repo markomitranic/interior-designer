@@ -1,10 +1,10 @@
-.workspace:has(.overlays.planning) .stage,
-.workspace:has(.overlays.planning) .stage:active {
+.workspace:has(.overlays.planning:not(.panning)) .stage,
+.workspace:has(.overlays.planning:not(.panning)) .stage:active {
   cursor: none;
 }
 
-.workspace:has(.overlays.building) .stage,
-.workspace:has(.overlays.building) .stage:active {
+.workspace:has(.overlays.building:not(.panning)) .stage,
+.workspace:has(.overlays.building:not(.panning)) .stage:active {
   cursor: url('./crosshair.svg') 16 16, crosshair;
 }
 

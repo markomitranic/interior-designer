@@ -11,6 +11,7 @@ const anywhere = [
   ['F', 'Show everything'],
   ['R', 'Reset camera'],
   ['V', 'Floor plan, and back'],
+  ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light'],
   ['C', 'Walls down, cut, up, or with the roof'],
   ['PgUp PgDn', 'Change floor'],

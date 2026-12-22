@@ -240,7 +240,7 @@ test('clicking a tape’s label brings up an X that removes only that one, and U
   await expectLength(page, 400)
   await expect.poll(async () => JSON.parse((await project.read('.studio/measurements.json'))!)).toHaveLength(1)
 
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(labels(page)).toHaveCount(2)
 })
 

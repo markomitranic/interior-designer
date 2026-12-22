@@ -109,6 +109,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
   let flat = true
+  let panning = false
   let tilted = false
   let drag: Drag | null = null
   let flight: Flight | null = null
@@ -253,11 +254,11 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function grab(event: PointerEvent) {
-    if (event.pointerType === 'touch' || walking || claims(event)) return
+    if (event.pointerType === 'touch' || walking || (!panning && claims(event))) return
 
     if (event.button > 2) return
     interrupt()
-    drag = { mode: event.button === 0 ? 'look' : 'pan', travel: 0, up: 0, sideways: 0 }
+    drag = { mode: event.button === 0 && !panning ? 'look' : 'pan', travel: 0, up: 0, sideways: 0 }
   }
 
   function lookAhead(event: PointerEvent) {
@@ -560,8 +561,10 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     frameFrom(box, new THREE.Vector3(centre.x, target.y, centre.z), viewing(), true)
   }
 
+  const wantFlat = () => flat || Boolean(flight?.flattening)
+
   function setFlat(on: boolean, box: THREE.Box3) {
-    if (on === flat) return
+    if (on === wantFlat()) return
 
     drag = null
     if (flat) leavePlan()
@@ -571,6 +574,12 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     else tiltTo(TILTED, Math.max(around, overTheWalls), FLIGHT_MS)
     aim()
     notify()
+  }
+
+  function setPanning(on: boolean) {
+    if (panning === on) return
+    panning = on
+    if (drag && on) drag.mode = 'pan'
   }
 
   function setHeight(height: number) {
@@ -620,6 +629,8 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   return {
     camera: () => flat ? plan : lens,
     isFlat: () => flat,
+    wantFlat,
+    setPanning,
     pulledBack: () => flat ? 0 : pulledBack,
     onChange(listener: () => void) {
       listeners.add(listener)

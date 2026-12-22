@@ -1,4 +1,8 @@
 .mode-switch {
+  position: absolute;
+  top: 68px;
+  left: 14px;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
