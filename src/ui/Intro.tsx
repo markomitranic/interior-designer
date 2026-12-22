@@ -24,7 +24,7 @@ export function Intro({ onChoose, onClose }: Props) {
         <div className="step-picture" key={index}>{step.picture}</div>
 
         <div className="intro-text" aria-live="polite">
-          <h2 id="intro-title">{step.title}</h2>
+          <h2 id="intro-title"><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h2>
           <p className="dialog-body">{step.text}</p>
         </div>
 

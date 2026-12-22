@@ -27,6 +27,7 @@
   grid-template-columns: 30% 1fr;
   height: 100%;
   background: var(--card-solid);
+  color: var(--ink);
   font-size: clamp(10.5px, 2.5cqw, 15px);
   line-height: 1.45;
 }

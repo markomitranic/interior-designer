@@ -24,8 +24,6 @@
   --raised: #fff;
   --well: rgba(21, 23, 22, 0.05);
   --sunken: #e0e2e1;
-  --stone-face: #d2d5d3;
-  --stone-edge: #b3b7b5;
   --chip: rgba(255, 255, 255, 0.7);
   --good-on-ink: #7ee2a8;
   --backdrop: rgba(18, 22, 20, 0.28);
@@ -69,8 +67,6 @@
     --raised: #2c2e2d;
     --well: rgba(255, 255, 255, 0.06);
     --sunken: #262827;
-    --stone-face: #3b3e3d;
-    --stone-edge: #0c0d0d;
     --chip: rgba(0, 0, 0, 0.28);
     --good-on-ink: #1f8a52;
     --backdrop: rgba(0, 0, 0, 0.45);
