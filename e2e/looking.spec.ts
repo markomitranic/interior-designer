@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, middleOfPicture, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -429,10 +429,10 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
 test('tilting to the top snaps into the floor plan, and tilting away leaves it without a jump', async ({ page }) => {
   const project = await openProject(page, 'Tilting', {
     'scene.js': room,
-    'notes.json': JSON.stringify([{ id: 'a', text: 'Corner', at: [2, 0, 1.5], object: null, createdAt: '2026-01-01T10:00:00Z' }]),
   })
   await project.rendered()
   const walls = pickedWalls(page)
+  await project.fill(note('a', 'Corner', { at: [2, 0, 1.5], object: null }))
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
   const plan = await pin()
   const drag = async (x: number, y: number) => {

@@ -2,7 +2,7 @@
 
 A free 3D studio for your home where your AI does the modelling.
 
-Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things, pin to-dos and rearrange the furniture yourself, from above or in 3D, and the page writes what you see and do back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
+Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things, leave to-dos your AI answers, and rearrange the furniture yourself, from above or in 3D, and the page writes what you see and do back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
 
 ## How a project works
 
@@ -14,8 +14,8 @@ my-living-room/
   scene.js       export default a THREE.Object3D
   layout.json    where every piece of furniture stands and how it is turned, which pieces are grouped, copied or stowed, and how far lamps are dimmed
   room.js …      the sample room's other files; a new project starts as a copy of the demo
-  notes.json     the person's to-dos for the agent, pinned in the model
-  .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/
+  notes/         the person's to-dos for the agent, a folder per conversation
+  .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/, listen
 ```
 
 - The page reads the folder with the File System Access API, so it needs a Chromium browser. In Brave, turn on `brave://flags/#file-system-access-api`.
@@ -27,8 +27,17 @@ my-living-room/
 - The switch under the project's name picks the controls. In Edit the cursor selects, moves, turns, copies, stows and dims. View is first person: the mouse looks around, `W A S D` walk and the up and down arrows change the height, with everything but the key hints and the height scale out of sight. A click or `Esc` leaves it, always back to Edit. Outside the floor plan the switch never moves the camera. From the plan, View lands at eye height at the middle of the plan. View always shows the house whole, roof included. Hovering Edit lists the four wall settings, and picking one from the floor plan or from inside a room also moves the camera to where it shows.
 - In Edit the page draws the whole crosshair, so the lines and the middle move as one. While a model builds the page is stuck, so the same middle becomes a system cursor and the lines go away.
 - There is no 2D or 3D button. Tilting the camera to within 10° of straight down snaps it into a flat floor plan, and tilting away leaves the plan without a snap: the lens narrows and backs away towards the top, so the perspective already looks like the plan when the two swap. The floor keeps its size on screen all the way. `V` does the same from the keyboard.
-- The tabs beside the model are panels. The floors sit under the Edit and View switch. Library lists the furniture. Camera saves renders and sets the lens and the light. To-dos lists what the person pinned for the agent, and clicking one flies there. Decisions compares the options that are still open. Help, at the bottom, has the homepage's steps, the shortcuts and the history.
+- The tabs beside the model are panels. The floors sit under the Edit and View switch. Library lists the furniture. Camera saves renders and sets the lens and the light. To-dos is where the person and the agent talk (see below). Decisions compares the options that are still open. Help, at the bottom, has the homepage's steps, the shortcuts and the history.
 - Library lists every piece in `layout.json` by category, with search and filters. Pieces in the model are greyed and never change place in the list, so dragging one out keeps your position. What you select opens a card at the lower left. A stowed piece is an ordinary piece with `"stowed": true`, and a copy is an entry with `"copyOf"`, so agents fill the library the same way they furnish the room. Pieces describe themselves with `userData.about`.
+
+### Talking to the agent
+
+There is no server and no built-in AI, so the folder carries the conversation. Each to-do is a folder in `notes/` with one file per message (`1-you.md`, `2-ai.md`), the files sent with it, and `pin.json` when it is about a spot in the model. Nobody ever rewrites the other's file, and the last message says whose turn it is.
+
+- **Listening.** The guide has the agent run `.studio/listen` ([`src/folder/listen.sh`](src/folder/listen.sh)), which sleeps until a message needs an answer, prints the conversation, marks it with a `working` file and stops. The agent answers and runs it again. While it waits it touches `.studio/listening`, which is how the page knows that an AI is there.
+- **Finishing.** Marking a to-do as done deletes its folder, a few seconds later so it can be undone. The page refuses while a source file still points into that folder.
+- **Trust.** Your words in each to-do are also kept in the browser. When a project opens, every to-do that doesn't match gets an `inactive` file, and the agent never sees it until the person turns it on. This can't help when an agent is started in someone else's folder before the page has opened it, because then the guide in there is theirs too.
+- `notes/` never reloads the model and isn't part of the history.
 
 [`public/llms.txt`](public/llms.txt) is the contract with the agent. The app writes it into every project as `AGENTS.md` each time the project opens, replacing whatever was there, so a downloaded project can't swap in its own AGENTS.md or CLAUDE.md.
 

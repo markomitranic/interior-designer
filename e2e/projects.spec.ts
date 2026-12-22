@@ -194,6 +194,48 @@ test('the demo room stays out of the recent projects, since it has its own butto
   await expect(page.getByRole('button', { name: /^Demo room/ })).toHaveCount(0)
 })
 
+test('the demo has no to-dos, and says to save it instead', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the demo room' }).first().click()
+  await folder(page, 'Demo room').rendered()
+
+  await page.keyboard.press('n')
+  await expect(page.getByRole('heading', { name: 'Not available in the demo' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+})
+
+test('a changed demo asks to be saved, and saving it opens a project with your changes', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the demo room' }).first().click()
+  await folder(page, 'Demo room').rendered()
+  const notice = page.getByRole('complementary', { name: 'Save the demo' })
+  await expect(notice).not.toContainText('Your changes are gone when you leave')
+
+  const sofa = 'Söderhamn 4-seat sofa with chaise 291×151'
+  await page.getByRole('button', { name: sofa }).click()
+  await page.getByRole('button', { name: 'Stow' }).click()
+  await expect(notice).toContainText('Your changes are gone when you leave')
+
+  const taken = folder(page, 'Taken')
+  await taken.write('letter.txt', 'Dear Anna')
+  await taken.offerToPicker()
+  await notice.getByRole('button', { name: 'Save to your computer' }).click()
+  await expect(page.locator('.toast')).toContainText('“Taken” already has files in it')
+  expect(await taken.list()).toEqual(['letter.txt'])
+
+  const mine = folder(page, 'My room')
+  await mine.offerToPicker()
+  await notice.getByRole('button', { name: 'Save to your computer' }).click()
+  await expect(page.getByRole('banner')).toContainText('My room')
+  await expect(notice).toHaveCount(0)
+  expect((await mine.rendered()).ok).toBe(true)
+  expect((await mine.layout()).objects[sofa].stowed).toBe(true)
+  expect(await mine.read('AGENTS.md')).toContain('Listen for to-dos')
+
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible()
+})
+
 test('the demo room renders without errors', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Try the demo room' }).first().click()

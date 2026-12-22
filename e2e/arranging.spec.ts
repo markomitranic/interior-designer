@@ -98,7 +98,7 @@ test('a piece can be selected and moved from the To-dos tab too', async ({ page 
   await page.getByRole('button', { name: 'To-dos' }).click()
 
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+  await expect(page.getByTestId('sidebar')).toContainText('On Table 120×80')
   await drag(page, middle, { x: 120, y: 0 })
 
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)

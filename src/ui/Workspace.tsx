@@ -4,6 +4,8 @@ import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
+import { Drawing } from './Drawing'
+import { DemoNotice, useSaveDemo } from './SaveDemo'
 import { ErrorSheet } from './ErrorSheet'
 import { FrameRate } from './FrameRate'
 import { Height } from './Height'
@@ -13,18 +15,20 @@ import { Pins } from './Pins'
 import { ProjectBar } from './ProjectBar'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
+import { useAnswers } from './Todos'
+import { useDrops } from './useDrops'
 import { ViewBar } from './ViewBar'
 import { Walking } from './Walking'
 import './Workspace.css'
 
-type Props = { project: Opened, onLeave: () => void }
+type Props = { project: Opened, onOpen: (opened: Opened) => void, onLeave: () => void }
 
-export function Workspace({ project, onLeave }: Props) {
+export function Workspace({ project, onOpen, onLeave }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
-    const created = createSession(project.folder, canvas.current!)
+    const created = createSession(project, canvas.current!)
     if (project.fresh) created.setPanel('help')
     setSession(created)
     document.title = `${project.name} – Interior Designer`
@@ -38,15 +42,15 @@ export function Workspace({ project, onLeave }: Props) {
   return (
     <div className="workspace">
       <canvas ref={canvas} className="stage" tabIndex={-1} />
-      {session && <Overlays session={session} project={project} onLeave={onLeave} />}
+      {session && <Overlays session={session} project={project} onOpen={onOpen} onLeave={onLeave} />}
       <FrameRate />
     </div>
   )
 }
 
-type OverlayProps = { session: Session, project: Opened, onLeave: () => void }
+type OverlayProps = Props & { session: Session }
 
-function Overlays({ session, project, onLeave }: OverlayProps) {
+function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const state = useStore(session.store)
   const [showingHistory, showHistory] = useState(false)
 
@@ -54,11 +58,15 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   const viewing = state.mode === 'view'
 
   useShortcuts(session, showingHistory, showHistory)
+  useAnswers(session, state)
+  const dropping = useDrops(session)
+  const saving = useSaveDemo(session, project, onOpen)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''}`}>
+    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} />}
       {planning && <Crosshair session={session} />}
+      {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ModeSwitch session={session} state={state} />}
@@ -66,9 +74,11 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
       {!state.preview && <Details session={session} state={state} />}
-      {!state.preview && <Sidebar session={session} state={state} name={project.name} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
+      {!state.preview && <Sidebar session={session} state={state} name={project.name} saving={project.demo ? saving : null} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
+      {project.demo && !state.preview && <DemoNotice changed={state.unsaved} saving={saving} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
+      {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}
       {showingHistory && <HistoryPanel session={session} state={state} onClose={() => showHistory(false)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
     </div>

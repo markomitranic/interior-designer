@@ -1,4 +1,4 @@
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as Press } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session, SessionState } from '../session/session'
@@ -102,6 +102,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
             <input value={query} onChange={event => search(event.target.value)} placeholder="Find a piece" aria-label="Find a piece" />
           </label>
         )}
+        <button className="icon-button small" onClick={session.askForPiece} data-tip="Ask your AI for a new piece" data-tip-side="end" aria-label="Ask your AI for a new piece"><Plus size={16} /></button>
       </header>
 
       {items.length > 0 && (

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Prompt } from './Prompt'
+import { LISTEN_PROMPT } from './prompts'
 import arcLamp from './story/arc-lamp.webp'
 import armchair from './story/armchair.webp'
 import bookcase from './story/bookcase.webp'
@@ -19,12 +20,13 @@ const PHOTO_PROMPT = 'Please generate a photorealistic image based on this shot.
 export const setup: Step[] = [
   {
     title: 'Start a project in a folder',
-    text: 'Start a new project in an empty folder on your computer. Then open the same folder in Claude Cowork, Claude Code, Codex, Cursor or any AI that can edit files. The instructions it needs are already inside, and your project stays on your computer.',
+    text: 'Start a new project in an empty folder on your computer. Then open the same folder in Claude Cowork, Claude Code, Codex, Cursor or any AI that can edit files. The instructions it needs are already inside, and your project stays on your computer. Send it this message, and it waits for you in the app.',
     picture: <img src={house} alt="The demo house from above, with its front walls cut away" />,
+    more: <Prompt text={LISTEN_PROMPT} label="Copy this prompt" />,
   },
   {
     title: 'Tell it what you want',
-    text: 'Talk to it as you would to a friend, and send photos of the things you own. It finds the exact products, looks up their sizes and builds them. Keep this page open next to your AI, and every change appears live in the house.',
+    text: 'Talk to it as you would to a friend, and send photos of the things you own. It finds the exact products, looks up their sizes and builds them. Every change appears live in the house. Once your AI listens, you can stay here: write to it in To-dos, drop in photos, or pin a note to the spot you mean.',
     picture: (
       <div className="before-after">
         <img src={whiteSofa} alt="" />

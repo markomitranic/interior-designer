@@ -37,6 +37,8 @@
 
   --enamel: #124a9c;
   --enamel-deep: #0c3a80;
+  --answered: #1f7a48;
+  --answered-ink: #1f7a48;
 
   --radius: 14px;
   --radius-small: 9px;
@@ -83,6 +85,8 @@
     --backdrop: rgba(3, 12, 9, 0.55);
     --enamel: #1c4f9f;
     --enamel-deep: #2559ad;
+    --answered: #23804d;
+    --answered-ink: #5fd094;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 32px rgba(0, 0, 0, 0.38);
     --shadow-high: 0 2px 4px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55);
 

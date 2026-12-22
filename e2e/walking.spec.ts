@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 test.use({ channel: 'chromium' })
 
@@ -62,9 +62,10 @@ const sees = (page: Page, project: Project, colour: 'red' | 'green' | 'blue') =>
   expect(seen).toBeGreaterThan(Math.max(...Object.values<number>(others)) + 60)
 }).toPass({ timeout: 8_000 })
 
+const cornerNote = note('a', 'Look here', { at: [2, 0, 1], object: 'Floor' })
+
 const pinned = {
   'scene.js': room,
-  'notes.json': JSON.stringify([{ id: 'a', text: 'Look here', at: [2, 0, 1], object: 'Floor', createdAt: '2026-01-01T10:00:00Z' }]),
 }
 
 test('View from 2D goes straight into first person in the room, and a click goes straight back to Edit', async ({ page }) => {
@@ -91,6 +92,7 @@ test('View from 2D goes straight into first person in the room, and a click goes
 test('View shows only the key hints and the height, and the side arrows do nothing', async ({ page }) => {
   const project = await openProject(page, 'Clear view', pinned)
   await project.rendered()
+  await project.fill(cornerNote)
   await mode(page, 'View').click()
   await page.waitForTimeout(1200)
 
@@ -118,6 +120,7 @@ test('a double click on View does not fall straight back out', async ({ page }) 
 test('in 3D, going into View and out again never moves the camera', async ({ page }) => {
   const project = await openProject(page, 'Holding still', pinned)
   await project.rendered()
+  await project.fill(cornerNote)
   const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
   await togglePlan(page)
   await page.waitForTimeout(300)
@@ -139,6 +142,7 @@ test('from above you look around from where you are, and View from the plan step
   page.on('pageerror', error => errors.push(error))
   const project = await openProject(page, 'From above', pinned)
   await project.rendered()
+  await project.fill(cornerNote)
   const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
 
   await togglePlan(page)
@@ -270,7 +274,10 @@ test('N while walking pins a to-do on what you are looking at', async ({ page })
   await page.keyboard.press('n')
   await expect(page.getByTestId('walking')).toBeHidden()
   await page.getByPlaceholder('What should change here?').fill('Paint this white')
-  await page.getByRole('button', { name: 'Add to-do', exact: true }).click()
+  await page.keyboard.press('Enter')
 
-  await expect.poll(async () => JSON.parse(await project.read('notes.json') || '[]')).toEqual([expect.objectContaining({ text: 'Paint this white', object: 'Inner wall' })])
+  await expect.poll(() => project.list('notes')).toHaveLength(1)
+  const [id] = await project.list('notes')
+  await expect.poll(() => project.read(`notes/${id}/1-you.md`)).toBe('Paint this white\n')
+  expect(JSON.parse((await project.read(`notes/${id}/pin.json`))!)).toEqual(expect.objectContaining({ object: 'Inner wall' }))
 })

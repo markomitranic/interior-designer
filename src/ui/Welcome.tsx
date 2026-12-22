@@ -1,7 +1,7 @@
 import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
-import { agentFilesIn, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
+import { agentFilesIn, canPick, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
 import { Dialog } from './Dialog'
 import oldBirch from './garden/birch-old.webp'
@@ -15,8 +15,6 @@ import { ago } from './time'
 import './Welcome.css'
 
 type Asking = { folder: Folder, agentFiles: string[] } | null
-
-const canPick = typeof window.showDirectoryPicker === 'function'
 
 const fromTheDoor: Stone[] = [
   [1392, 560, -10],
@@ -207,7 +205,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             <li><strong>Change or delete your other projects.</strong></li>
             <li><strong>Run code in this tab</strong> that you never see.</li>
           </ul>
-          <p>To help, we replace <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> with our own every time a project opens. Other files can still carry instructions.</p>
+          <p>To help, we replace <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> with our own every time a project opens, and switch off to-dos you didn’t write in this browser. Other files can still carry instructions.</p>
           {asking.agentFiles.length > 0 && (
             <div className="agent-files">
               <p>This folder also has instructions or settings for AI tools, which we leave alone. They can make your AI run commands. Look inside before you start your AI here.</p>

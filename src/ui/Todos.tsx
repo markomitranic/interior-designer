@@ -1,46 +1,154 @@
-import { Check, MapPinPlus } from 'lucide-react'
-import type { Session, SessionState } from '../session/session'
-import type { Todo } from '../studio/todos'
+import { ArrowLeft, Check, Copy, RotateCcw, Trash2, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import type { Presence, Session, SessionState } from '../session/session'
+import type { Todo, TodoState } from '../studio/todos'
+import { Composer } from './Composer'
+import { LISTEN_PROMPT } from './prompts'
+import { summary, Thread } from './Thread'
 import { ago } from './time'
 import { toast } from './toast'
 import './Todos.css'
 
-export async function completeTodo(session: Session, todo: Todo, index: number) {
-  await session.completeTodo(todo.id)
-  toast('To-do done', { undo: () => session.reopenTodo(todo, index) })
+const UNDO_MS = 5000
+
+export const activeIn = (todos: Todo[]) => todos.filter(({ state }) => state !== 'inactive')
+
+export const labels: Record<TodoState, string> = { waiting: 'Waiting', working: 'Working on it', answered: 'Answered', inactive: 'Inactive' }
+
+export async function completeTodo(session: Session, id: string) {
+  const problem = await session.completeTodo(id)
+  if (problem) return toast(problem, { failed: true })
+
+  const deletion = setTimeout(() => session.deleteTodo(id), UNDO_MS)
+  toast('To-do done', {
+    action: {
+      label: 'Undo',
+      run: () => {
+        clearTimeout(deletion)
+        session.reopenTodo(id)
+      },
+    },
+  })
+}
+
+export function useAnswers(session: Session, { todos, todo: open }: SessionState) {
+  const seen = useRef<Map<string, TodoState>>(new Map())
+
+  useEffect(() => {
+    const active = activeIn(todos)
+    const answered = active.find(({ id, state }) => state === 'answered' && id !== open && ['waiting', 'working'].includes(seen.current.get(id) ?? ''))
+    seen.current = new Map(todos.map(({ id, state }) => [id, state]))
+    if (!answered) return
+
+    toast(`Your AI answered to-do ${active.indexOf(answered) + 1}`, { action: { label: 'Open', run: () => session.showTodo(answered) } })
+  }, [session, todos, open])
 }
 
 export function Todos({ session, state }: { session: Session, state: SessionState }) {
+  const { todos, draft, placing, newPiece, selection, selected } = state
+  const active = activeIn(todos)
+  const inactive = todos.filter(({ state }) => state === 'inactive')
+  const open = active.find(({ id }) => id === state.todo)
+
+  if (open) return (
+    <div className="todos">
+      <header>
+        <button className="icon-button small" onClick={() => session.openTodo(null)} aria-label="Back to all to-dos"><ArrowLeft size={16} /></button>
+        <span className="plate">{active.indexOf(open) + 1}</span>
+        <h2 title={open.pin?.object ?? undefined}>{open.pin?.object ?? 'Chat'}</h2>
+        <button className="icon-button small" onClick={() => completeTodo(session, open.id)} data-tip="Mark as done" data-tip-side="end" aria-label="Mark as done"><Check size={16} /></button>
+      </header>
+      <Status presence={state.presence} />
+      <Thread session={session} state={state} todo={open} onClose={() => session.openTodo(null)} />
+    </div>
+  )
+
+  const about = newPiece
+    ? <>New piece for the Library <button type="button" onClick={session.cancelTodo} aria-label="Not a new piece"><X size={12} /></button></>
+    : selection && selected.length === 1
+      ? <>On {selection.name} <button type="button" onClick={session.clearSelection} aria-label="Not about this piece"><X size={12} /></button></>
+      : null
+
   return (
     <div className="todos">
-      <header>To-dos</header>
+      <header><h2>To-dos</h2></header>
+      <Status presence={state.presence} />
 
-      {state.todos.length === 0 && <p>Nothing to do. Point at something and write what should change. Your AI goes through the list with you before it starts.</p>}
+      <div className="todos-list">
+        {todos.length === 0 && <p>Ask for anything, or press <kbd>N</kbd> and click the spot you mean. Your AI starts when you send it, answers here, and also gets a picture of what you see.</p>}
 
-      <ol aria-label="To-dos">
-        {state.todos.map((todo, index) => (
+        <ol aria-label="To-dos">
+          {active.map((todo, index) => (
+            <li key={todo.id} className={todo.state}>
+              <button className="todo-row" onClick={() => session.goToTodo(todo)}>
+                <span className="plate">{index + 1}</span>
+                <span className="todo-text">
+                  <span>{summary(todo.messages[0])}</span>
+                  <small><b>{labels[todo.state]}</b>{[todo.pin?.object, ago(todo.messages.at(-1)!.sentAt)].filter(Boolean).map(part => ` · ${part}`)}</small>
+                </span>
+              </button>
+              <button className="icon-button small" onClick={() => completeTodo(session, todo.id)} data-tip="Mark as done" data-tip-side="end" aria-label={`Mark to-do ${index + 1} as done`}>
+                <Check size={16} />
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        {inactive.length > 0 && <Inactive session={session} todos={inactive} />}
+      </div>
+
+      {!draft && !placing && (
+        <Composer
+          session={session}
+          state={state}
+          about={about}
+          placeholder={newPiece ? 'Describe it, paste a link or drop a photo' : 'What should your AI do?'}
+          onPin={session.startTodo}
+          onCancel={session.cancelTodo}
+        />
+      )}
+      {placing && <p className="todos-placing">Click the spot in the model.</p>}
+    </div>
+  )
+}
+
+function Inactive({ session, todos }: { session: Session, todos: Todo[] }) {
+  return (
+    <section className="todos-inactive" aria-label="Inactive">
+      <h3>Inactive</h3>
+      <p>These weren’t written in this browser, so your AI ignores them. Read one before you turn it on: your AI does what it says.</p>
+      <ul>
+        {todos.map(todo => (
           <li key={todo.id}>
-            <button className="todo-row" aria-pressed={state.todo === todo.id} onClick={() => session.goToTodo(todo)}>
-              <span className="plate">{index + 1}</span>
-              <span className="todo-text">
-                {todo.text}
-                <small>{[todo.object, ago(Date.parse(todo.createdAt))].filter(Boolean).join(' · ')}</small>
-              </span>
-            </button>
-            <button className="icon-button small" onClick={() => completeTodo(session, todo, index)} data-tip="Mark as done" data-tip-side="end" aria-label={`Mark to-do ${index + 1} as done`}>
-              <Check size={16} />
-            </button>
+            {todo.messages.map(message => <p key={message.file}>{message.text}</p>)}
+            <footer>
+              <button className="button secondary small" onClick={() => session.reactivateTodo(todo)}><RotateCcw size={13} />Turn on</button>
+              <button className="button quiet small" onClick={() => session.deleteTodo(todo.id)}><Trash2 size={13} />Delete</button>
+            </footer>
           </li>
         ))}
-      </ol>
+      </ul>
+    </section>
+  )
+}
 
-      <footer>
-        <button className="button secondary small" onClick={session.startTodo} disabled={state.placing}>
-          <MapPinPlus size={15} />
-          {state.placing ? 'Click where it goes' : 'Add a to-do'}
-          {!state.placing && <kbd>N</kbd>}
-        </button>
-      </footer>
+const statuses: Record<Presence, string> = {
+  listening: 'Your AI is listening',
+  working: 'Your AI is working',
+  quiet: 'Your AI has gone quiet. It may be waiting for your permission in its own app.',
+  away: 'No AI is listening. Open this folder in your AI and send it this:',
+}
+
+function Status({ presence }: { presence: Presence }) {
+  async function copy() {
+    await navigator.clipboard.writeText(LISTEN_PROMPT)
+    toast('Prompt copied')
+  }
+
+  return (
+    <div className={`todos-status ${presence}`} role="status">
+      <span>{statuses[presence]}</span>
+      {presence === 'away' && <button className="listen-prompt" onClick={copy} title="Copy the prompt">{LISTEN_PROMPT}<Copy size={13} /></button>}
     </div>
   )
 }

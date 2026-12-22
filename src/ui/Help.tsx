@@ -5,7 +5,7 @@ import { Prompt } from './Prompt'
 import { story } from './steps'
 import './Help.css'
 
-const FIRST_PROMPT = 'Read AGENTS.md in this folder. Then replace the sample room with a 3D model of my living room. First ask me for what you need: measurements or, even better, photos, floor plans, and product names or links for the furniture.'
+const FIRST_PROMPT = 'Read AGENTS.md in this folder. Then replace the sample room with a 3D model of my living room. First ask me for what you need: measurements or, even better, photos, floor plans, and product names or links for the furniture. When you are done, listen for my to-dos.'
 
 const anywhere = [
   ['F', 'Show everything'],

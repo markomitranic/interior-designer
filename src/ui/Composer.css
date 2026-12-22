@@ -1,0 +1,133 @@
+.composer {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--raised);
+  transition: border-color 0.15s;
+}
+
+.composer:focus-within {
+  border-color: var(--accent);
+}
+
+.composer-about {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.composer-about button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+.composer-about button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: 180px;
+  padding: 10px 12px 2px;
+  border: 0;
+  background: none;
+  resize: none;
+  field-sizing: content;
+  font: 14px/1.45 var(--font);
+  color: var(--ink);
+  outline: none;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.composer footer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 6px;
+}
+
+.composer-send {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 8px;
+  background: var(--enamel);
+  color: #fff;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.composer-send:hover:not(:disabled) {
+  background: var(--enamel-deep);
+}
+
+.composer-send:disabled {
+  opacity: 0.3;
+}
+
+.composer-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px 0;
+  list-style: none;
+}
+
+.composer-files li {
+  position: relative;
+  max-width: 100%;
+}
+
+.composer-files img {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.composer-files span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  height: 32px;
+  padding: 0 14px 0 9px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--well);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-files span svg {
+  flex: none;
+}
+
+.composer-files button {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+}

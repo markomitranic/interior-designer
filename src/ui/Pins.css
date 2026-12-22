@@ -42,13 +42,34 @@
   transform: scale(1.14);
 }
 
-.pin-card,
-.composer {
+.pin.answered .pin-dot {
+  --enamel: var(--answered);
+}
+
+.pin.working .pin-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: pin-working 1.6s infinite var(--ease);
+}
+
+@keyframes pin-working {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--enamel) 60%, transparent);
+  }
+
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+.pin-card {
   position: absolute;
   left: 24px;
   bottom: 14px;
   width: 260px;
-  padding: 12px 12px 8px 14px;
+  padding: 12px 14px;
   border-radius: 12px;
   opacity: 0;
   pointer-events: none;
@@ -56,93 +77,78 @@
   transition: opacity 0.15s, transform 0.15s var(--ease);
 }
 
-.pin[data-left] :is(.pin-card, .composer) {
+.pin[data-left] .pin-card {
   right: 24px;
   left: auto;
 }
 
-.pin[data-below] :is(.pin-card, .composer) {
+.pin[data-below] .pin-card {
   top: -40px;
   bottom: auto;
 }
 
 .pin:hover .pin-card,
-.pin.open .pin-card {
+.pin-card:is(.pin-thread, .pin-draft) {
   opacity: 1;
   pointer-events: auto;
   transform: none;
   z-index: 2;
 }
 
-.pin.open {
+.pin:is(:hover, .open, .composing) {
   z-index: 3;
 }
 
-.pin-card p {
+.pin-card > p {
+  display: -webkit-box;
   margin: 0;
-  white-space: pre-wrap;
+  overflow: hidden;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
 }
 
-.pin-card footer,
-.composer footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 8px;
+.pin-card > small {
+  display: block;
+  margin-top: 5px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.pin-card footer span {
+.pin-thread {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: 400px;
+  padding: 0;
+  background: var(--card-solid);
+}
+
+.pin-thread > header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 6px 14px;
+}
+
+.pin-thread h2 {
   flex: 1;
   min-width: 0;
+  margin: 0;
   overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.composer {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-  width: 290px;
-  padding: 12px;
+.pin-draft {
+  width: 300px;
+  padding: 0;
   animation: rise 0.2s var(--ease);
 }
 
-.composer-object {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 560;
-}
-
-.composer textarea {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  resize: none;
-  font: 14px/1.45 var(--font);
-  color: var(--ink);
-  outline: none;
-}
-
-.composer textarea::placeholder {
-  color: var(--faint);
-}
-
-.composer footer span {
-  flex: 1;
-  display: flex;
-  gap: 3px;
-}
-
-.composer kbd {
-  min-width: 18px;
-  height: 18px;
-  font-size: 10px;
+.pin-draft .composer {
+  box-shadow: var(--shadow);
 }

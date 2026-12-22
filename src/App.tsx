@@ -55,7 +55,7 @@ export function App() {
 
   return (
     <>
-      {opened ? <Suspense><Workspace project={opened} onLeave={leave} /></Suspense> : <Welcome onOpen={setOpened} />}
+      {opened ? <Suspense><Workspace key={opened.demo ? 'demo' : 'project'} project={opened} onOpen={setOpened} onLeave={leave} /></Suspense> : <Welcome onOpen={setOpened} />}
       <Toasts />
     </>
   )

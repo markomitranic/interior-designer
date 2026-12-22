@@ -20,6 +20,10 @@
   width: 372px;
 }
 
+.sidebar.todo {
+  width: 340px;
+}
+
 .sidebar-inside {
   display: flex;
   flex-direction: column;
@@ -30,7 +34,7 @@
   pointer-events: auto;
 }
 
-.sidebar:is(.library, .help) .sidebar-inside {
+.sidebar:is(.library, .todo, .help) .sidebar-inside {
   height: 100%;
   max-height: none;
 }
@@ -50,7 +54,7 @@
   bottom: 12px;
 }
 
-.sidebar.open:is(.camera, .todo, .decide) .tabs.last {
+.sidebar.open:is(.camera, .decide) .tabs.last {
   right: -14px;
 }
 
@@ -88,4 +92,8 @@
   margin: 1px -2px -2px;
   font-size: 13px;
   writing-mode: horizontal-tb;
+}
+
+.tab-count.answered {
+  --enamel: var(--answered);
 }

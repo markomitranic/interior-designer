@@ -1,13 +1,15 @@
-import { Check } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Session, SessionState } from '../session/session'
 import type { Spot } from '../studio/todos'
+import { Composer } from './Composer'
+import { summary, Thread } from './Thread'
 import { ago } from './time'
-import { completeTodo } from './Todos'
+import { activeIn, completeTodo, labels } from './Todos'
 import './Pins.css'
 
 const SIDE_ROOM = 750
-const TOP_ROOM = 200
+const TOP_ROOM = 440
 
 type PinProps = { session: Session, spot: Spot, className: string, children: ReactNode }
 
@@ -27,51 +29,47 @@ function Pin({ session, spot, className, children }: PinProps) {
 
 export function Pins({ session, state }: { session: Session, state: SessionState }) {
   const roofed = state.walls === 'roof' && !state.inside
+  const inPanel = state.panel === 'todo' && state.sidebarOpen
 
   return (
     <div className="pins">
-      {state.todos.map((todo, index) => roofed && session.viewer.isUnderRoof(session.viewer.pointOf(todo)) ? null : (
-        <Pin key={todo.id} session={session} spot={todo} className={`pin ${state.todo === todo.id ? 'open' : ''}`}>
-          <button className="plate pin-dot" onClick={() => session.openTodo(state.todo === todo.id ? null : todo.id)} aria-label={`To-do ${index + 1}`}>
-            {index + 1}
-          </button>
-          <div className="pin-card glass">
-            <p>{todo.text}</p>
-            <footer>
-              <span>{[todo.object, ago(Date.parse(todo.createdAt))].filter(Boolean).join(' · ')}</span>
-              <button className="icon-button small" onClick={() => completeTodo(session, todo, index)} aria-label="Mark as done">
-                <Check size={15} />
-              </button>
-            </footer>
+      {activeIn(state.todos).map((todo, index) => {
+        if (!todo.pin || (roofed && session.viewer.isUnderRoof(session.viewer.pointOf(todo.pin)))) return null
+        const open = state.todo === todo.id
+
+        return (
+          <Pin key={todo.id} session={session} spot={todo.pin} className={`pin ${todo.state} ${open ? 'open' : ''}`}>
+            <button className="plate pin-dot" onClick={() => session.openTodo(open ? null : todo.id)} aria-label={`To-do ${index + 1}`}>
+              {index + 1}
+            </button>
+
+            {open && !inPanel ? (
+              <section className="pin-card pin-thread glass" aria-label={`Conversation about to-do ${index + 1}`}>
+                <header>
+                  <h2>{todo.pin.object ?? 'To-do'}</h2>
+                  <button className="icon-button small" onClick={() => completeTodo(session, todo.id)} aria-label="Mark as done"><Check size={15} /></button>
+                  <button className="icon-button small" onClick={() => session.openTodo(null)} aria-label="Close"><X size={15} /></button>
+                </header>
+                <Thread session={session} state={state} todo={todo} onClose={() => session.openTodo(null)} />
+              </section>
+            ) : !open && (
+              <div className="pin-card glass">
+                <p>{summary(todo.messages.at(-1)!)}</p>
+                <small>{[labels[todo.state], ago(todo.messages.at(-1)!.sentAt)].join(' · ')}</small>
+              </div>
+            )}
+          </Pin>
+        )
+      })}
+
+      {state.draft && (
+        <Pin session={session} spot={state.draft} className="pin composing">
+          <span className="plate pin-dot">+</span>
+          <div className="pin-card pin-draft">
+            <Composer session={session} state={state} about={state.draft.object && `On ${state.draft.object}`} placeholder="What should change here?" onCancel={session.cancelTodo} />
           </div>
         </Pin>
-      ))}
-
-      {state.draft && <Composer key={state.draft.at.join()} session={session} spot={state.draft} />}
+      )}
     </div>
-  )
-}
-
-function Composer({ session, spot }: { session: Session, spot: Spot }) {
-  const [text, setText] = useState('')
-
-  function keys(event: KeyboardEvent) {
-    if (event.key === 'Escape') session.cancelTodo()
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) session.saveTodo(text)
-  }
-
-  return (
-    <Pin session={session} spot={spot} className="pin composing">
-      <span className="plate pin-dot">+</span>
-      <form className="composer glass" onSubmit={event => { event.preventDefault(); session.saveTodo(text) }}>
-        {spot.object && <span className="composer-object">On {spot.object}</span>}
-        <textarea autoFocus value={text} onChange={event => setText(event.target.value)} onKeyDown={keys} placeholder="What should change here?" rows={3} />
-        <footer>
-          <span><kbd>⌘</kbd> <kbd>↵</kbd></span>
-          <button type="button" className="button quiet small" onClick={session.cancelTodo}>Cancel</button>
-          <button type="submit" className="button primary small" disabled={!text.trim()}>Add to-do</button>
-        </footer>
-      </form>
-    </Pin>
   )
 }

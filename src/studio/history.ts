@@ -1,4 +1,5 @@
-import { TODOS } from './todos'
+import { stamp } from './stamp'
+import { isNote } from './todos'
 import { listFiles, MANIFEST, openFolder, readFile, readText, removeEntry, writeFile, type Folder } from '../folder/files'
 
 export type Snapshot = { id: string, createdAt: number, hash: string, thumb: string | null }
@@ -6,13 +7,7 @@ export type Snapshot = { id: string, createdAt: number, hash: string, thumb: str
 const LIMIT = 40
 const ROOT = '.studio/history'
 
-const isSource = (path: string) => /\.(m?js|json)$/.test(path) && path !== TODOS && path !== MANIFEST
-
-const pad = (value: number, length = 2) => String(value).padStart(length, '0')
-
-function stamp(date: Date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}-${pad(date.getMilliseconds(), 3)}`
-}
+const isSource = (path: string) => /\.(m?js|json)$/.test(path) && !isNote(path) && path !== MANIFEST
 
 async function fingerprint(sources: Sources) {
   const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(sources)))

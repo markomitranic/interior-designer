@@ -1,12 +1,13 @@
 import type { Object3D, Vector3Tuple } from 'three'
 import { watch } from '../bridge/watch'
-import type { Folder } from '../folder/files'
+import { readFile, type Folder } from '../folder/files'
+import type { Opened } from '../folder/projects'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
-import { readTodos, TODOS, writeTodos, type Spot, type Todo } from '../studio/todos'
+import { deleteTodo, isNote, markDone, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
@@ -20,6 +21,10 @@ export type ShownError = SceneError & { excerpt: { number: number, text: string 
 export type Mode = 'edit' | 'view'
 
 export type Panel = 'library' | 'camera' | 'todo' | 'decide' | 'help'
+
+export type Presence = 'away' | 'listening' | 'working' | 'quiet'
+
+export type Compose = { text: string, attachments: Attachment[] }
 
 export type SessionState = {
   updatedAt: number | null
@@ -49,6 +54,11 @@ export type SessionState = {
   todo: string | null
   placing: boolean
   draft: Spot | null
+  composing: Record<string, Compose>
+  newPiece: boolean
+  drawing: boolean
+  presence: Presence
+  unsaved: boolean
   history: Snapshot[]
   preview: Snapshot | null
 }
@@ -57,8 +67,17 @@ const SIDEBAR_OPEN = 'sidebar-open'
 const REST_MS = 700
 const CLICK_SLOP = 5
 const DOUBLE_CLICK_MS = 400
+const PRESENCE_MS = 2000
+const HEARTBEAT_FRESH = 30_000
+const BETWEEN_TODOS = 60_000
+const QUIET_AFTER = 180_000
 
-const affectsModel = (path: string) => path !== TODOS && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
+const NEW = 'new'
+const nothing: Compose = { text: '', attachments: [] }
+
+export const composedIn = ({ composing, todo }: SessionState) => composing[todo ?? NEW] ?? nothing
+
+const affectsModel = (path: string) => !isNote(path) && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every(name => b.includes(name))
 
@@ -69,7 +88,7 @@ function toggled(selected: string[], members: string[]) {
 
 type Loaded = { logs: Log[], levels: number[], decisions: Decision[] }
 
-export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
+export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
     updatedAt: null,
     building: true,
@@ -98,6 +117,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     todo: null,
     placing: false,
     draft: null,
+    composing: {},
+    newPiece: false,
+    drawing: false,
+    presence: 'away',
+    unsaved: false,
     history: [],
     preview: null,
   })
@@ -112,11 +136,20 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   let queue: Promise<unknown> = Promise.resolve()
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
+  let changedAt = 0
 
   const enqueue = (task: () => Promise<unknown>) => {
     queue = queue.then(task).catch(error => console.error(error))
     return queue
   }
+
+  const attempt = (task: () => Promise<unknown>) => new Promise<string | null>(resolve => enqueue(() => task().then(
+    () => resolve(null),
+    error => {
+      console.error(error)
+      resolve((error as Error).message)
+    },
+  )))
 
   const historyReady = listSnapshots(folder).then(history => store.set({ history }))
 
@@ -127,7 +160,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   })
 
   const stopWatching = watch(folder, changed => {
-    if (changed.includes(TODOS)) enqueue(refreshTodos)
+    changedAt = Date.now()
+    if (changed.some(isNote)) refreshTodos()
     if (changed.some(affectsModel)) enqueue(reload)
     else if (changed.includes(LAYOUT)) enqueue(relayout)
     if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
@@ -153,9 +187,35 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     }, REST_MS)
   })
 
+  let reading = 0
+
   async function refreshTodos() {
-    store.set({ todos: await readTodos(folder) })
+    if (demo) return
+
+    const current = ++reading
+    const todos = await readTodos(folder)
+    if (disposed || current !== reading) return
+
+    store.set(({ todo }) => ({ todos, todo: todos.some(({ id }) => id === todo) ? todo : null }))
+    await refreshPresence()
   }
+
+  async function refreshPresence() {
+    const heartbeat = await readHeartbeat(folder) ?? 0
+    const { todos } = store.get()
+    const now = Date.now()
+    const working = todos.find(({ state }) => state === 'working')
+    const answeredAt = Math.max(0, ...todos.flatMap(({ messages }) => messages.filter(({ author }) => author === 'ai').map(({ sentAt }) => sentAt)))
+
+    const presence: Presence = working
+      ? now - Math.max(working.startedAt ?? 0, changedAt) > QUIET_AFTER ? 'quiet' : 'working'
+      : now - heartbeat < HEARTBEAT_FRESH || now - answeredAt < BETWEEN_TODOS ? 'listening' : 'away'
+
+    if (!disposed && presence !== store.get().presence) store.set({ presence })
+  }
+
+  refreshTodos()
+  const checking = setInterval(refreshPresence, PRESENCE_MS)
 
   const groupOf = (name: string) => Object.keys(layout.groups).find(group => layout.groups[group].includes(name)) ?? null
 
@@ -204,6 +264,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     layout = next
     viewer.arrange(next)
     reselect(true)
+    store.set({ unsaved: demo })
     enqueue(async () => { written = await writeLayout(folder, next) })
   }
 
@@ -412,7 +473,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const left = selected.filter(viewer.isShowing)
     if (left.length < selected.length) select(left)
 
-    store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items() }))
+    store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items(), unsaved: demo }))
 
     enqueue(async () => {
       await writeChoices(folder, store.get().choices)
@@ -451,26 +512,46 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     return { at, object, ...(offset && { offset }) }
   }
 
-  async function saveTodo(text: string) {
-    const draft = store.get().draft
-    if (!draft || !text.trim()) return
+  function compose(change: Partial<Compose>) {
+    store.set(state => ({ composing: { ...state.composing, [state.todo ?? NEW]: { ...composedIn(state), ...change } } }))
+  }
 
-    const todo: Todo = { id: crypto.randomUUID(), text: text.trim(), ...draft, createdAt: new Date().toISOString() }
-    const todos = [...await readTodos(folder), todo]
-    store.set({ todos, draft: null })
-    await writeTodos(folder, todos)
+  function composedOn(): Spot | null {
+    const { draft, selection, selected, newPiece } = store.get()
+    if (draft || newPiece || !selection || selected.length !== 1) return draft
+    return spotAt(selection.point, selection.name)
+  }
+
+  async function send() {
+    const state = store.get()
+    const { text, attachments } = composedIn(state)
+    if (!text.trim() && !attachments.length) return
+
+    const view = state.updatedAt ? await viewer.photograph('view', 1280, 'image/jpeg') : null
+    const written = state.newPiece && !state.todo ? `New piece for the library: ${text.trim()}` : text
+    const message = { text: written, attachments, view }
+
+    if (state.todo) {
+      const open = (await readTodos(folder)).find(({ id }) => id === state.todo)
+      if (!open) throw new Error('This to-do isn’t in the folder anymore.')
+      await sendMessage(folder, open, message)
+    } else {
+      const id = await startTodo(folder, composedOn(), message)
+      if (!state.draft) store.set({ todo: id })
+    }
+
+    const { [state.todo ?? NEW]: _, ...composing } = store.get().composing
+    store.set({ composing, draft: null, newPiece: false })
+    await refreshTodos()
   }
 
   async function completeTodo(id: string) {
-    const todos = (await readTodos(folder)).filter(todo => todo.id !== id)
-    store.set({ todos, todo: null })
-    await writeTodos(folder, todos)
-  }
+    const sources = await readSources(folder)
+    const user = sources.find(([, text]) => text.includes(pathOf(id, '')))
+    if (user) throw new Error(`${user[0]} still uses a file from this to-do. Ask your AI to copy it into the project first.`)
 
-  async function reopenTodo(todo: Todo, index: number) {
-    const todos = (await readTodos(folder)).toSpliced(index, 0, todo)
-    store.set({ todos })
-    await writeTodos(folder, todos)
+    await markDone(folder, id)
+    await refreshTodos()
   }
 
   function showFloorOf(object: Object3D) {
@@ -482,10 +563,12 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   function goToTodo(todo: Todo) {
-    const object = todo.object ? viewer.findByName(todo.object) : null
+    store.set({ todo: todo.id, placing: false, draft: null })
+    if (!todo.pin) return
+
+    const object = todo.pin.object ? viewer.findByName(todo.pin.object) : null
     if (object) showFloorOf(object)
-    viewer.goTo(viewer.pointOf(todo), object)
-    store.set({ todo: todo.id })
+    viewer.goTo(viewer.pointOf(todo.pin), object)
   }
 
   let travel = 0
@@ -546,12 +629,18 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   function setPanel(panel: Panel) {
-    store.set({ panel, todo: null })
+    store.set({ panel, todo: null, newPiece: false })
   }
 
   function openSidebar(sidebarOpen: boolean) {
     localStorage.setItem(SIDEBAR_OPEN, sidebarOpen ? 'yes' : 'no')
     store.set({ sidebarOpen })
+  }
+
+  function showTodos() {
+    if (viewer.isWalking()) viewer.stopWalking()
+    if (!store.get().sidebarOpen) openSidebar(true)
+    if (store.get().panel !== 'todo') setPanel('todo')
   }
 
   function setFieldOfView(fieldOfView: number) {
@@ -612,6 +701,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
 
       await acceptOption(folder, decision, kept)
       if (gone.length) setLayout(without(layout, gone))
+      store.set({ unsaved: demo })
     },
     setMode,
     setPanel,
@@ -630,7 +720,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     },
 
     startTodo() {
-      if (!viewer.isWalking()) return store.set({ placing: true, draft: null, todo: null })
+      if (demo) return showTodos()
+      if (!viewer.isWalking()) return store.set({ placing: true, draft: null, todo: null, newPiece: false })
 
       const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
       if (!hit) return
@@ -638,15 +729,46 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       store.set({ draft: spotAt(hit.point, hit.object?.name ?? null), todo: null })
     },
     todoAtSelection() {
+      if (demo) return showTodos()
       const selection = store.get().selection
-      if (selection) store.set({ placing: false, draft: spotAt(selection.point, selection.name) })
+      if (selection) store.set({ placing: false, todo: null, newPiece: false, draft: spotAt(selection.point, selection.name) })
     },
-    cancelTodo: () => store.set({ placing: false, draft: null }),
-    saveTodo: (text: string) => enqueue(() => saveTodo(text)),
-    completeTodo: (id: string) => enqueue(() => completeTodo(id)),
-    reopenTodo: (todo: Todo, index: number) => enqueue(() => reopenTodo(todo, index)),
+    cancelTodo: () => store.set({ placing: false, draft: null, newPiece: false }),
     goToTodo,
-    openTodo: (todo: string | null) => store.set({ todo }),
+    openTodo: (todo: string | null) => store.set({ todo, placing: false, draft: null }),
+    write: (text: string) => compose({ text }),
+    attach(attachments: Attachment[]) {
+      const { draft, todo } = store.get()
+      if (demo || (!draft && !todo)) showTodos()
+      if (demo) return
+      compose({ attachments: [...composedIn(store.get()).attachments, ...attachments] })
+    },
+    detach: (attachment: Attachment) => compose({ attachments: composedIn(store.get()).attachments.filter(other => other !== attachment) }),
+    draw: (drawing: boolean) => store.set({ drawing }),
+    showTodo(todo: Todo) {
+      showTodos()
+      goToTodo(todo)
+    },
+    askForPiece() {
+      select([])
+      showTodos()
+      store.set({ newPiece: true, placing: false, draft: null })
+    },
+    send: () => attempt(send),
+    completeTodo: (id: string) => attempt(() => completeTodo(id)),
+    reopenTodo: (id: string) => attempt(async () => {
+      await unmarkDone(folder, id)
+      await refreshTodos()
+    }),
+    deleteTodo: (id: string) => attempt(async () => {
+      await deleteTodo(folder, id)
+      await refreshTodos()
+    }),
+    reactivateTodo: (todo: Todo) => attempt(async () => {
+      await reactivate(folder, todo)
+      await refreshTodos()
+    }),
+    fileOf: (todo: string, name: string) => readFile(folder, pathOf(todo, name)).catch(() => null),
 
     preview: (snapshot: Snapshot) => enqueue(() => preview(snapshot)),
     backToLive: () => enqueue(reload),
@@ -655,9 +777,12 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       await reload()
     }),
 
+    settled: () => enqueue(async () => {}),
+
     dispose() {
       disposed = true
       clearTimeout(rest)
+      clearInterval(checking)
       stopWatching()
       stopListening()
       stopArranging()

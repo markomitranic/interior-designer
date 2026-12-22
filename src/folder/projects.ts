@@ -1,8 +1,10 @@
+import { readChoices, writeChoices } from '../studio/choices'
+import { deactivateUnknown, isNote } from '../studio/todos'
 import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
 import { copyDemo, resetGuide } from './templates'
 
-export type Opened = { folder: Folder, name: string, fresh: boolean }
+export type Opened = { folder: Folder, name: string, fresh: boolean, demo: boolean }
 
 type Found = 'empty' | 'project' | 'other'
 
@@ -43,6 +45,7 @@ export async function agentFilesIn(folder: Folder) {
 }
 
 async function prepare(folder: Folder) {
+  await deactivateUnknown(folder)
   await resetGuide(folder)
   await writeFile(folder, MANIFEST, `${JSON.stringify({ version: 1 }, null, 2)}\n`)
   await rememberRecent(folder)
@@ -51,7 +54,7 @@ async function prepare(folder: Folder) {
 export async function startProject(folder: Folder): Promise<Opened> {
   await copyDemo(folder)
   await prepare(folder)
-  return { folder, name: folder.name, fresh: true }
+  return { folder, name: folder.name, fresh: true, demo: false }
 }
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
@@ -60,7 +63,7 @@ export async function resumeProject(folder: Folder): Promise<Opened> {
   else if (await recognise(folder) !== 'project') throw new Error(`“${folder.name}” isn’t an Interior Designer project anymore.`)
 
   await prepare(folder)
-  return { folder, name: folder.name, fresh: false }
+  return { folder, name: folder.name, fresh: false, demo: await isDemo(folder) }
 }
 
 export function canUseBrowserStorage() {
@@ -86,8 +89,19 @@ export async function openDemo(): Promise<Opened> {
   const folder = await storage.getDirectoryHandle(DEMO, { create: true })
   await copyDemo(folder)
   await prepare(folder)
-  return { folder, name: DEMO, fresh: false }
+  return { folder, name: DEMO, fresh: false, demo: true }
 }
+
+export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
+  if (await recognise(target) !== 'empty') throw new Error(`“${target.name}” already has files in it. Make a new, empty folder for your project.`)
+
+  for (const { path, file } of await listFiles(demo)) if (!isNote(path)) await writeFile(target, path, file)
+  await writeChoices(target, await readChoices(demo))
+  await prepare(target)
+  return { folder: target, name: target.name, fresh: true, demo: false }
+}
+
+export const canPick = typeof window.showDirectoryPicker === 'function'
 
 export async function pickFolder() {
   try {

@@ -154,6 +154,11 @@ export async function openProject(page: Page, name: string, files: Files = {}) {
   return project
 }
 
+export const note = (id: string, text: string, pin?: object) => ({
+  ...(pin && { [`notes/${id}/pin.json`]: JSON.stringify(pin) }),
+  [`notes/${id}/1-you.md`]: text,
+})
+
 export const scene = (body: string) => `import * as THREE from 'three'\n\n${body.trim()}\n`
 
 export type Project = ReturnType<typeof folder>
