@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { GradientEquirectTexture } from 'three-gpu-pathtracer'
+import { backgroundFrom, lightFrom, photographSky, plainSky, softSun, studioBackground } from './skylight'
+import { photographVeil } from './veil'
 
 export type Daylight = 'auto' | 'day' | 'evening'
 
@@ -10,13 +11,13 @@ const themes = {
 }
 
 const lights = {
-  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff' },
-  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a' },
+  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sun: 3.5, sky: 0.85, lamps: 0.5, glow: 0.15, brightness: 1.35 } },
+  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sun: 0.12, sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } },
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')
 
-export const EXPOSURE = 1.15
+const EXPOSURE = 1.15
 
 function beforeToneMapping(hex: string) {
   const color = new THREE.Color(hex)
@@ -62,6 +63,43 @@ function unlitIn(objects: THREE.Object3D[]) {
   return [...materials].map(material => ({ material, byDay: material.color.clone(), byNight: material.userData.evening as string | undefined }))
 }
 
+function sortUnlit(objects: THREE.Object3D[]) {
+  const skies: THREE.Mesh[] = []
+  const veils: THREE.Mesh[] = []
+  const shades: THREE.Mesh[] = []
+
+  for (const object of objects) object.traverseVisible(node => {
+    const mesh = node as THREE.Mesh
+    const material = mesh.material as THREE.MeshBasicMaterial
+    if (!mesh.isMesh || !material.isMeshBasicMaterial) return
+    if (!material.transparent && material.side === THREE.BackSide) skies.push(mesh)
+    else if (material.transparent && material.color.getHex() === 0) shades.push(mesh)
+    else if (material.transparent) veils.push(mesh)
+  })
+
+  return { skies, veils, shades }
+}
+
+function dimLamps(scene: THREE.Scene, level: number, glow: number) {
+  const lights: THREE.Light[] = []
+  const glowing = new Set<THREE.MeshStandardMaterial>()
+
+  scene.traverse(node => {
+    if ((node as THREE.PointLight).isPointLight || (node as THREE.SpotLight).isSpotLight) lights.push(node as THREE.Light)
+    for (const material of [(node as THREE.Mesh).material].flat()) {
+      if ((material as THREE.MeshStandardMaterial)?.emissive) glowing.add(material as THREE.MeshStandardMaterial)
+    }
+  })
+
+  for (const light of lights) light.intensity *= level
+  for (const material of glowing) material.emissiveIntensity *= glow
+
+  return () => {
+    for (const light of lights) light.intensity /= level
+    for (const material of glowing) material.emissiveIntensity /= glow
+  }
+}
+
 export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -97,7 +135,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   const fade = { value: new THREE.Vector3(0, 0, 25) }
   let grid = new THREE.GridHelper()
   let daylight: Daylight = 'auto'
-  let backdrop = false
+  let backdrops: THREE.Object3D[] = []
   let unlit: ReturnType<typeof unlitIn> = []
   const centre = new THREE.Vector3()
   let reach = 10
@@ -124,16 +162,16 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     grid.dispose()
     grid = createGrid(theme.major, theme.minor, fade)
     grid.position.y = ground.position.y + 0.001
-    grid.visible = !backdrop
+    grid.visible = !backdrops.length
     scene.add(grid)
     setDaylight(daylight)
   }
 
-  function setBackdrop(backdrops: THREE.Object3D[]) {
-    backdrop = backdrops.length > 0
+  function setBackdrop(next: THREE.Object3D[]) {
+    backdrops = next
     unlit = unlitIn(backdrops)
-    scene.fog = backdrop ? null : fog
-    grid.visible = !backdrop
+    scene.fog = backdrops.length ? null : fog
+    grid.visible = !backdrops.length
     setDaylight(daylight)
   }
 
@@ -172,30 +210,48 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     grid.position.y = ground.position.y + 0.001
   }
 
-  function forTracing() {
+  function forTracing(camera: THREE.Camera, width: number, height: number) {
     const look = light()
-    const sky = new GradientEquirectTexture(256)
-    sky.topColor.set(look.sky)
-    sky.bottomColor.set(look.ground)
-    sky.update()
-
-    const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
+    const { skies, veils, shades } = sortUnlit(backdrops)
     const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog, grid: grid.visible }
-
-    scene.environment = sky
-    scene.environmentIntensity = look.fill + look.environment
     scene.fog = null
     grid.visible = false
+
+    const photographed = skies.length ? photographSky(renderer, scene, skies, camera.getWorldPosition(new THREE.Vector3())) : null
+    const { environment, scale, falling } = lightFrom(
+      photographed?.light ?? plainSky(new THREE.Color(look.sky), new THREE.Color(look.ground)),
+      look.traced.sky,
+    )
+    const background = photographed ? backgroundFrom(photographed.view, scale) : null
+    const veil = veils.length ? photographVeil(renderer, scene, camera, veils, width, height) : undefined
+
+    const brighten = dimLamps(scene, look.traced.lamps, look.traced.glow)
+    const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
+    const disc = softSun(look.sun, look.traced.sun, look.from, centre)
+    scene.add(disc)
+    const hidden = [sun, sky, ...skies, ...veils, ...shades]
+    for (const object of hidden) object.visible = false
+    scene.environment = environment
+    scene.environmentIntensity = 1
+    scene.background = background ?? studioBackground(paper, falling, look.sun, look.traced.sun, look.from)
     ground.material = floor
 
-    return () => {
-      scene.environment = before.environment
-      scene.environmentIntensity = before.intensity
-      scene.fog = before.fog
-      grid.visible = before.grid
-      ground.material = shadows
-      sky.dispose()
-      floor.dispose()
+    return {
+      look: { veil, veilLight: scale, brightness: look.traced.brightness },
+      restore() {
+        brighten()
+        scene.remove(disc)
+        for (const object of hidden) object.visible = true
+        scene.environment = before.environment
+        scene.environmentIntensity = before.intensity
+        scene.background = paper
+        scene.fog = before.fog
+        grid.visible = before.grid
+        ground.material = shadows
+        environment.dispose()
+        background?.dispose()
+        floor.dispose()
+      },
     }
   }
 

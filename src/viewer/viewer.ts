@@ -8,7 +8,8 @@ import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Deci
 import { createFilm } from './film'
 import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
 import { createNavigation, overviewCamera, planCamera } from './navigation'
-import { createStage, EXPOSURE, type Daylight } from './stage'
+import { createStage, type Daylight } from './stage'
+import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
@@ -48,15 +49,18 @@ export type Described = {
 const SETTLE_FRAMES = 32
 
 const PHOTO_FRAMES = 8
-const SCREENSHOT_SAMPLES = 256
-const LOOK_SAMPLES = 128
+const SCREENSHOT_SAMPLES = 128
+const LOOK_SAMPLES = 72
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
 const LOOK_MAX = { width: 1280, height: 1280 }
 
-type Watch = Pick<Trace, 'canvas' | 'onProgress' | 'signal'>
-type TraceOptions = { maxSize: { width: number, height: number }, type?: Trace['type'] }
+type Watch = Pick<Trace, 'onProgress' | 'signal'> & { canvas?: HTMLCanvasElement }
+type TraceOptions = { maxSize: { width: number, height: number }, type?: string }
 
 const round = (value: number) => Math.round(value * 1000) / 1000
+
+const toPicture = (print: HTMLCanvasElement, type: string | undefined, quality: number) =>
+  new Promise<Blob>((resolve, reject) => print.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, quality))
 
 const metres = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [round(x), round(y), round(z)]
 
@@ -344,7 +348,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     showOutlines(true)
     invalidate()
 
-    return new Promise<Blob>((resolve, reject) => print.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, 0.86))
+    return toPicture(print, type, 0.86)
   }
 
   function photograph(kind: Photo, width = 1280, type = 'image/png') {
@@ -390,7 +394,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const hidden: THREE.Object3D[] = []
 
     model?.traverse(node => {
-      if (!(node as THREE.Mesh).isMesh || !node.visible) return
+      if (!((node as THREE.Mesh).isMesh || (node as THREE.Light).isLight) || !node.visible) return
       for (let current: THREE.Object3D | null = node; current; current = current.parent) if (current === subject) return
       node.visible = false
       hidden.push(node)
@@ -425,20 +429,24 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, watch: Watch = {}) {
-    tracing = true
+  async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
     clearView(camera)
     showOutlines(false)
-    const restoreStage = stage.forTracing()
-    const restoreWalls = walls?.forTracing() ?? (() => {})
     const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
+    const restoreWalls = walls?.forTracing() ?? (() => {})
+    const { look, restore } = stage.forTracing(camera, width, height)
+    Object.assign(print, { width, height })
+    const paper = print.getContext('2d')!
+    tracing = true
 
     try {
       const { trace } = await import('./trace')
-      return await trace(scene, camera, { width, height, samples, exposure: EXPOSURE, type, ...watch })
+      const onPreview = (negative: Negative) => paper.putImageData(develop(negative, look), 0, 0)
+      onPreview(await trace(scene, camera, { width, height, samples, onPreview, ...watch }))
+      return await toPicture(print, type, 0.92)
     } finally {
+      restore()
       restoreWalls()
-      restoreStage()
       showOutlines(true)
       tracing = false
       invalidate()

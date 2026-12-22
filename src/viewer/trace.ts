@@ -1,8 +1,10 @@
 import * as THREE from 'three'
-import { StructTypeNode, WebGPURenderer } from 'three/webgpu'
+import { screenCoordinate, textureLoad } from 'three/tsl'
+import { NodeMaterial, QuadMesh, StructTypeNode, WebGPURenderer } from 'three/webgpu'
 import { initUNetFromURL } from 'oidn-webgpu'
 import { OIDNDenoiser, WebGPUPathTracer } from 'three-gpu-pathtracer/webgpu'
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
+import type { Negative } from './develop'
 
 export type TraceProgress = {
   stage: 'building' | 'compiling' | 'rendering' | 'denoising'
@@ -13,10 +15,7 @@ export type Trace = {
   width: number
   height: number
   samples: number
-  exposure: number
-  type?: 'image/png' | 'image/jpeg' | 'image/webp'
-  quality?: number
-  canvas?: HTMLCanvasElement
+  onPreview?: (negative: Negative) => void
   onProgress?: (progress: TraceProgress) => void
   signal?: AbortSignal
 }
@@ -30,36 +29,16 @@ StructTypeNode.prototype.getLength = function () {
   return length
 }
 
-const MIDDLE_GREY = 0.18
-const BRIGHTEST = 64
-const METER_AFTER = 4
 const MAX_BOUNCES = 8
-const MAX_LAYERS = 48
+const MAX_LAYERS = 24
+const CHECKPOINTS = [2, 8, 24, 48, 72, 96]
+const CHECK_FROM = 24
+const PATCH = 32
+const CLEAN = 0.022
 const FRAME_BUDGET = 3_050_400
 
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 const yieldTask = () => new Promise<void>(resolve => setTimeout(resolve, 0))
-
-async function meter(renderer: WebGPURenderer, tracer: WebGPUPathTracer) {
-  const target = new THREE.RenderTarget(1, 1, { type: THREE.FloatType })
-
-  try {
-    tracer.renderTo(target, { output: 'accumulated' })
-    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height) as Float32Array
-    let sum = 0
-    let count = 0
-
-    for (let index = 0; index < pixels.length; index += 4 * 5) {
-      const light = 0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]
-      sum += Math.log(Math.max(light, 0.002))
-      count++
-    }
-
-    return Math.exp(sum / count)
-  } finally {
-    target.dispose()
-  }
-}
 
 type Glowing = THREE.Mesh & { visibleToShadowRays?: boolean }
 
@@ -85,16 +64,36 @@ function unlitAsLight(scene: THREE.Scene) {
   }
 }
 
-export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, exposure, type = 'image/png', quality = 0.92, canvas = document.createElement('canvas'), onProgress, signal }: Trace) {
-  canvas.width = width
-  canvas.height = height
+function patchLight({ pixels, width, height }: Negative) {
+  const across = Math.floor(width / PATCH)
+  const patches = new Float32Array(across * Math.floor(height / PATCH))
 
-  const renderer = new WebGPURenderer({ canvas, antialias: false })
+  for (let y = 0; y < Math.floor(height / PATCH) * PATCH; y++) {
+    for (let x = 0; x < across * PATCH; x++) {
+      patches[Math.floor(y / PATCH) * across + Math.floor(x / PATCH)] += THREE.DataUtils.fromHalfFloat(pixels[(y * width + x) * 4 + 1]) / PATCH ** 2
+    }
+  }
+
+  return patches
+}
+
+const grainBetween = (before: Float32Array, after: Float32Array) =>
+  Math.sqrt(after.reduce((sum, light, patch) => sum + Math.log((light + 1e-4) / (before[patch] + 1e-4)) ** 2, 0) / after.length)
+
+class ColorKeepingDenoiser extends OIDNDenoiser {
+  onColors = (_colors: THREE.Texture) => {}
+
+  override denoise(picture: THREE.Texture, colors?: THREE.Texture | null, normals?: THREE.Texture | null) {
+    if (colors) this.onColors(colors)
+    return super.denoise(picture, colors, normals)
+  }
+}
+
+export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, onPreview, onProgress, signal }: Trace): Promise<Negative> {
+  const renderer = new WebGPURenderer({ antialias: false })
   await renderer.init()
   renderer.setPixelRatio(1)
   renderer.setSize(width, height, false)
-  renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = exposure
 
   const tracer = new WebGPUPathTracer(renderer)
   tracer.maxSamples = samples
@@ -110,22 +109,30 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
   tracer.setBVHWorker(GenerateMeshBVHWorker)
   if (onProgress) tracer.addEventListener('progress', onProgress)
 
-  const state: { stage: TraceProgress['stage'], complete: boolean } = { stage: 'building', complete: false }
-  let metered = false
-  let meterPending: Promise<void> | null = null
-
+  const state: { stage: TraceProgress['stage'], samples: number, complete: boolean } = { stage: 'building', samples: 0, complete: false }
   tracer.addEventListener('progress', ({ stage, samples: counts }) => {
     state.stage = stage
-    if (metered || stage !== 'rendering' || !counts || counts.avg < METER_AFTER) return
-    metered = true
-    meterPending = meter(renderer, tracer).then(average => {
-      const gain = Math.min(Math.max(MIDDLE_GREY / (average * exposure), 1), BRIGHTEST)
-      renderer.toneMappingExposure = exposure * gain
-    })
+    state.samples = counts?.avg ?? 0
   })
-  tracer.setDenoiser(new OIDNDenoiser({ initUNetFromURL, auxWeightsUrl: '/oidn/rt_hdr_alb_nrm.tza' }))
 
+  const target = new THREE.RenderTarget(width, height, { type: THREE.HalfFloatType })
+  const colorTarget = new THREE.RenderTarget(width, height, { type: THREE.HalfFloatType, depthBuffer: false })
+  const denoiser = new ColorKeepingDenoiser({ initUNetFromURL, auxWeightsUrl: '/oidn/rt_hdr_alb_nrm.tza' })
+  denoiser.onColors = colors => {
+    const material = new NodeMaterial()
+    material.fragmentNode = textureLoad(colors, screenCoordinate)
+    renderer.setRenderTarget(colorTarget)
+    new QuadMesh(material).render(renderer)
+    renderer.setRenderTarget(null)
+    material.dispose()
+  }
+  tracer.setDenoiser(denoiser)
   const restore = unlitAsLight(scene)
+
+  async function readNegative(output: 'accumulated' | 'beauty') {
+    tracer.renderTo(target, { output })
+    return { width, height, pixels: await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height) as Uint16Array }
+  }
 
   try {
     await tracer.setScene(scene, camera)
@@ -135,6 +142,8 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
 
     const queue = (renderer.backend as { device?: GPUDevice }).device?.queue
     let previousBatch = Promise.resolve()
+    const checkpoints = CHECKPOINTS.filter(count => count < samples)
+    let earlier: Float32Array | null = null
 
     while (!state.complete) {
       signal?.throwIfAborted()
@@ -146,18 +155,27 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
         await previousBatch
         previousBatch = currentBatch
         await yieldTask()
+        if (state.samples >= checkpoints[0]) {
+          const checkpoint = checkpoints.shift()!
+          const negative = await readNegative('accumulated')
+          onPreview?.(negative)
+          if (checkpoint >= CHECK_FROM) {
+            const patches = patchLight(negative)
+            if (earlier && grainBetween(earlier, patches) < CLEAN) tracer.maxSamples = checkpoint
+            earlier = patches
+          }
+        }
       } else {
         await nextFrame()
       }
     }
 
-    await meterPending
-    tracer.renderTo(null, { output: 'beauty' })
-    await queue?.onSubmittedWorkDone()
-
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, quality))
+    const colors = await renderer.readRenderTargetPixelsAsync(colorTarget, 0, 0, width, height) as Uint16Array
+    return { ...await readNegative('beauty'), colors }
   } finally {
     restore()
+    target.dispose()
+    colorTarget.dispose()
     tracer.dispose()
     renderer.dispose()
   }
