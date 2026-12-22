@@ -6,8 +6,8 @@ import { photographVeil } from './veil'
 export type Daylight = 'auto' | 'day' | 'evening'
 
 const themes = {
-  light: { paper: '#e3ebd9', major: '#8ea37b', minor: '#b2c3a0', shadow: 0.14 },
-  dark: { paper: '#0d1f1a', major: '#2b463c', minor: '#19302a', shadow: 0.4 },
+  light: { paper: '#e3ebd9', shadow: 0.14 },
+  dark: { paper: '#0d1f1a', shadow: 0.4 },
 }
 
 const lights = {
@@ -25,30 +25,6 @@ function beforeToneMapping(hex: string) {
   if (darkest >= 0.04) return color
 
   return color.addScalar(Math.sqrt(darkest / 6.25) - darkest).multiplyScalar(1 / EXPOSURE)
-}
-
-const gridVertex = `
-#include <project_vertex>
-vGridSpot = (modelMatrix * vec4(transformed, 1.0)).xz;
-`
-
-const gridFragment = `
-#include <fog_fragment>
-gl_FragColor.a *= 1.0 - smoothstep(gridFade.z, gridFade.z * 2.0, distance(vGridSpot, gridFade.xy));
-`
-
-function createGrid(major: string, minor: string, fade: { value: THREE.Vector3 }) {
-  const grid = new THREE.GridHelper(240, 240, beforeToneMapping(major), beforeToneMapping(minor))
-  const material = grid.material as THREE.LineBasicMaterial
-  material.transparent = true
-  material.opacity = 0.5
-  material.depthWrite = false
-  material.onBeforeCompile = shader => {
-    shader.uniforms.gridFade = fade
-    shader.vertexShader = `varying vec2 vGridSpot;\n${shader.vertexShader.replace('#include <project_vertex>', gridVertex)}`
-    shader.fragmentShader = `uniform vec3 gridFade;\nvarying vec2 vGridSpot;\n${shader.fragmentShader.replace('#include <fog_fragment>', gridFragment)}`
-  }
-  return grid
 }
 
 function unlitIn(objects: THREE.Object3D[]) {
@@ -132,8 +108,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   ground.position.y = -0.002
   ground.receiveShadow = true
 
-  const fade = { value: new THREE.Vector3(0, 0, 25) }
-  let grid = new THREE.GridHelper()
   let daylight: Daylight = 'auto'
   let backdrops: THREE.Object3D[] = []
   let unlit: ReturnType<typeof unlitIn> = []
@@ -158,12 +132,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     fog.color.copy(paper)
     shadows.opacity = theme.shadow
 
-    scene.remove(grid)
-    grid.dispose()
-    grid = createGrid(theme.major, theme.minor, fade)
-    grid.position.y = ground.position.y + 0.001
-    grid.visible = !backdrops.length
-    scene.add(grid)
     setDaylight(daylight)
   }
 
@@ -171,7 +139,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     backdrops = next
     unlit = unlitIn(backdrops)
     scene.fog = backdrops.length ? null : fog
-    grid.visible = !backdrops.length
     setDaylight(daylight)
   }
 
@@ -197,7 +164,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     const sphere = box.getBoundingSphere(new THREE.Sphere())
     reach = Math.max(sphere.radius, 2) * 1.05
     centre.copy(sphere.center)
-    fade.value.set(centre.x, centre.z, Math.max(reach * 2.5, 12))
     placeSun()
 
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach * 0.5, far: reach * 5 })
@@ -206,7 +172,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     clearHaze(0)
 
     ground.position.y = Math.min(0, box.min.y) - 0.002
-    grid.position.y = ground.position.y + 0.001
   }
 
   function clearHaze(pulledBack: number) {
@@ -218,9 +183,8 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   function forTracing(camera: THREE.Camera, width: number, height: number) {
     const look = light()
     const { skies, veils, shades } = sortUnlit(backdrops)
-    const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog, grid: grid.visible }
+    const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog }
     scene.fog = null
-    grid.visible = false
 
     const photographed = skies.length ? photographSky(renderer, scene, skies, camera.getWorldPosition(new THREE.Vector3())) : null
     const { environment, scale, falling } = lightFrom(
@@ -251,7 +215,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
         scene.environmentIntensity = before.intensity
         scene.background = paper
         scene.fog = before.fog
-        grid.visible = before.grid
         ground.material = shadows
         environment.dispose()
         background?.dispose()
@@ -265,6 +228,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   return {
     scene,
+    hasBackdrop: () => backdrops.length > 0,
     fit,
     clearHaze,
     setBackdrop,

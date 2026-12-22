@@ -171,6 +171,7 @@ export function stove() {
     ...glow(),
     pipe,
   ]), {
+    heldBy: 'floor',
     kind: 'Heating',
     facts: { Maker: 'Contura', Output: '5 kW' },
     links: { Contura: 'https://www.contura.eu/en-gb/stove-collection/wood-burning-stove/contura-510-style' },

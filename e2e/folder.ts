@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 export type Files = Record<string, string>
 
 export type Layout = {
-  objects: Record<string, { at: [number, number, number], turn: number, copyOf?: string, stowed?: boolean, level?: number }>
+  objects: Record<string, { at: [number, number, number], turn: number, copyOf?: string, stowed?: boolean }>
   groups: Record<string, string[]>
   lights?: Record<string, number>
 }
@@ -14,7 +14,7 @@ export type Status = {
   error?: { message: string, file: string | null, line: number | null, column: number | null }
   logs: { level: string, text: string }[]
   decisions?: { name: string, options: string[] }[]
-  objects?: { name: string, centre: number[], size: number[] }[]
+  objects?: { name: string, centre: number[], size: number[], level?: number }[]
   storage?: { name: string, size: number[] }[]
 }
 

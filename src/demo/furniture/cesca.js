@@ -39,6 +39,7 @@ export function cesca() {
     place(seat, [0, 0.4355, 0.0715]),
     place(back, [0, 0.6766, -0.2637], [Math.PI / 2 - LEAN, 0, 0]),
   ]), {
+    heldBy: 'floor',
     kind: 'Seating',
     note: 'Cantilevered chromed steel tube with a cane seat and back in beech frames.',
     facts: { Maker: 'Knoll', Designer: 'Marcel Breuer, 1928' },

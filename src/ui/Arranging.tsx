@@ -114,7 +114,7 @@ type Drawn = {
   distances: Distance[]
   ghosts: Point[][]
   reading: (Point & { label: string }) | null
-  handles: (Point & { plane: Plane }) | null
+  handles: (Point & { plane: Plane, lifts: boolean }) | null
   hint: string | null
 }
 
@@ -132,7 +132,7 @@ const degrees = (value: number, signed: boolean) => `${signed && value > 0 ? '+'
 
 function hints(action: Action, plane: Plane, fromHandle: boolean) {
   if (action === 'turn') return 'Turns in steps of 15°. Hold Ctrl for any angle'
-  if (action === 'lift') return plane === 'wall' ? 'Raise or lower' : 'Stops at the floor and at surfaces. Hold Ctrl for any height'
+  if (action === 'lift') return 'Raise or lower'
   return plane === 'wall' && !fromHandle ? 'Move along the wall, up and down too' : moves[plane]
 }
 
@@ -182,7 +182,7 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
     const guides = session.viewer.guides()
     const handlesOf = (handles: ViewerGuides['handles']) => {
       const at = handles && handlesAt(screen(handles.centre), handles.corners.map(screen))
-      return at && { ...at, plane: handles.plane }
+      return at && { ...at, plane: handles.plane, lifts: handles.lifts }
     }
 
     return guides && {
@@ -192,7 +192,7 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
       hint: guides.doing && hintFor(guides.doing),
       reading: guides.turn
         ? { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees, !guides.turn.snapped) }
-        : guides.height && { x: guides.height.x, y: guides.height.y, label: `${centimetres(guides.height.above)} above the floor` },
+        : guides.height && { x: guides.height.x, y: guides.height.y, label: `${centimetres(Math.abs(guides.height.above))} ${guides.height.above < -0.005 ? 'below' : 'above'} the floor` },
     }
   })
 
@@ -217,7 +217,7 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
       {drawn.handles && !writing && (
         <div className="handles" style={centredOn(drawn.handles)}>
           <TodoButton session={session} />
-          {drawn.handles.plane !== 'map' && (
+          {drawn.handles.lifts && (
             <Handle label="Raise or lower" onTake={event => session.viewer.takeHandle('lift', event)}>
               <MoveVertical size={18} />
             </Handle>

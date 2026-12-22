@@ -184,5 +184,5 @@ export function cityBike(name) {
     ...kickstand(),
   )
   bike.rotation.x = LEAN
-  return about(named(name, [bike]), { kind: 'Garden' })
+  return about(named(name, [bike]), { heldBy: 'floor', kind: 'Garden' })
 }

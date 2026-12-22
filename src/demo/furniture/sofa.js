@@ -115,6 +115,7 @@ export function soderhamn() {
     place(pillow([0.4, 0.4, 0.15], look.navyLinen, 57), [-SECTION / 2 + 0.06, SEAT + 0.22, BACK + FRAME + 0.33], [-0.5, 0.35, -0.22]),
     throwBlanket(),
   ]), {
+    heldBy: 'floor',
     kind: 'Seating',
     note: 'Four sections with a chaise longue and an open end, in Viarp beige-brown.',
     facts: { Maker: 'IKEA', Designer: 'Ola Wihlborg', Article: '893.058.23' },

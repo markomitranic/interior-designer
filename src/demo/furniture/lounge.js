@@ -25,6 +25,7 @@ export function eamesLounge() {
     chair.clone(),
     place(ottoman.clone(), [0, 0, 1]),
   ]), {
+    heldBy: 'floor',
     kind: 'Seating',
     facts: { Maker: 'Herman Miller', Designer: 'Charles and Ray Eames, 1956', Finish: 'Walnut and cognac leather' },
     links: { 'Herman Miller': 'https://www.hermanmiller.com/products/seating/lounge-seating/eames-lounge-chair-and-ottoman/' },

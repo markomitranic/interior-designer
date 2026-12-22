@@ -12,7 +12,8 @@ import { readTapes, writeTapes } from '../studio/tapes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
-import { createViewer, FIELD_OF_VIEW, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
+import { holders } from '../viewer/held'
+import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
@@ -169,6 +170,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let past: Layout[] = []
   let future: Layout[] = []
   let loaded: Loaded = { logs: [], levels: [], decisions: [] }
+  let findings: Arranged = { unplaced: [], guessed: {} }
   let folding = false
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
@@ -350,8 +352,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function place(name: string, placement: Placement) {
-    const { stowed: _, level: __, ...kept } = layout.objects[name] ?? {}
+    const { stowed: _, ...kept } = layout.objects[name] ?? {}
     commit({ ...layout, objects: { ...layout.objects, [name]: { ...kept, ...placement } } })
+    showPiece(name)
     select([name])
   }
 
@@ -382,14 +385,17 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function takeOut(item: string) {
-    const { at, turn, level } = layout.objects[item]
-    place(item, { at, turn, ...(level !== undefined && { level }) })
+    const { at, turn } = layout.objects[item]
+    place(item, { at, turn })
   }
 
   function showItem(item: string) {
     const standing = Object.keys(layout.objects).filter(name => viewer.originalOf(name) === item && isPiece(name))
     const [first] = standing
-    if (!standing.some(name => store.get().selected.includes(name))) select(first ? [first] : [])
+    if (!standing.some(name => store.get().selected.includes(name))) {
+      if (first) showPiece(first)
+      select(first ? [first] : [])
+    }
     store.set({ item })
   }
 
@@ -410,14 +416,18 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     objects: { ...layout.objects, ...Object.fromEntries(Object.entries(placements).map(([name, placement]) => [name, { ...layout.objects[name], ...placement }])) },
   }))
 
-  function unplacedLogs(names: string[]): Log[] {
-    return names.map(name => {
+  function arrangedLogs({ unplaced, guessed }: Arranged): Log[] {
+    const missing = unplaced.map((name): Log => {
       const original = layout.objects[name]?.copyOf
       const text = original
         ? `layout.json places “${name}” as a copy of “${original}”, but nothing in the model has that name.`
         : `layout.json places “${name}”, but nothing in the model has that name.`
       return { level: 'warn', text }
     })
+
+    const guesses = Object.entries(guessed).map(([name, held]) => `“${name}”: '${held}'`)
+    if (!guesses.length) return missing
+    return [...missing, { level: 'warn', text: `userData.heldBy is missing or isn’t one of ${holders.map(holder => `'${holder}'`).join(', ')}, so the app guessed. Set the right one in the code of each piece: ${guesses.join(', ')}.` }]
   }
 
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
@@ -446,7 +456,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const shown = viewer.show(result.model, preview ? read.layout : layout)
     viewer.setEditable(!preview)
-    result.logs.push(...unplacedLogs(shown.unplaced))
+    findings = shown.arranged
     reselect()
 
     store.set({
@@ -485,8 +495,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (read.error || error) return reload()
 
     if (adopt(read.layout, read.text)) {
-      const unplaced = viewer.arrange(layout)
-      loaded = { ...loaded, logs: [...loaded.logs.filter(log => !log.text.startsWith('layout.json places')), ...unplacedLogs(unplaced)] }
+      findings = viewer.arrange(layout)
       reselect(true)
     }
 
@@ -503,7 +512,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ history })
 
     await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, ...loaded, objects: viewer.inventory(), storage: viewer.stored() })
+    await writeStatus(folder, { ok: true, ...loaded, logs: [...loaded.logs, ...arrangedLogs(findings)], objects: viewer.inventory(), storage: viewer.stored() })
   }
 
   function choose(decision: string, option: string) {
@@ -641,6 +650,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     else if (floor !== level || walls === 'roof') setLevel(floor)
   }
 
+  function showPiece(name: string) {
+    const piece = viewer.findByName(name)
+    if (piece && store.get().walls !== 'roof') showFloorOf(piece)
+  }
+
   function goToTodo(todo: Todo) {
     store.set({ talk: { at: 'todo', id: todo.id } })
     if (!todo.pin) return
@@ -692,6 +706,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer.setLevel(level)
     store.set({ level })
     if (store.get().walls === 'roof') setWalls('cutaway')
+
+    const { selected } = store.get()
+    const stays = selected.filter(name => (viewer.levelOf(viewer.findByName(name)!) ?? 0) === level)
+    if (stays.length < selected.length) select(stays)
   }
 
   function putTalkAside() {

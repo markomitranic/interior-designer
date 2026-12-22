@@ -134,7 +134,7 @@ function sitting() {
     tarnoChair(),
     festoon('Festoon lights', [DECK.from - 0.02, 2.3, -2.55], [4.98, 2.6, -2.96], 0.35, 9),
     gronsprot('GRÖNSPRÖT wall up/downlight 28 cm – by the door', [DECK.from - 0.03, 1.9, -0.72], Math.PI / 2),
-    about(named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, 0.009, 0])]), { kind: 'Rugs' }),
+    about(named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, 0.009, 0])]), { heldBy: 'floor', kind: 'Rugs' }),
   ]
 }
 

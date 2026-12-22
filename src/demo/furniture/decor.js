@@ -8,6 +8,7 @@ const rug = await model('lohals')
 
 export function lohalsRug() {
   return about(named('LOHALS rug 160×230 – flatwoven jute', [rug.clone()]), {
+    heldBy: 'floor',
     kind: 'Rugs',
     facts: { Maker: 'IKEA', Material: 'Jute', Thickness: '13 mm', Article: '502.773.93' },
     links: { IKEA: 'https://www.ikea.com/gb/en/p/lohals-rug-flatwoven-natural-50277393/' },
@@ -138,7 +139,7 @@ export function fiddleLeafFig(name) {
     place(soilMound(0.144), [0, 0.295, 0]),
     new THREE.Mesh(mergeGeometries([trunk.geometry, east.geometry, west.geometry, north.geometry]), look.figBark),
     leaves,
-  ]), { kind: 'Plants' })
+  ]), { heldBy: 'floor', kind: 'Plants' })
 }
 
 function print(name, artwork, [width, height]) {
@@ -157,7 +158,7 @@ function print(name, artwork, [width, height]) {
   ])
 
   group.userData.wall = true
-  return about(group, { kind: 'Pictures', facts: { Artist: 'Vilhelm Lundstrøm', Frame: 'Oak, 22 mm' } })
+  return about(group, { heldBy: 'wall', kind: 'Pictures', facts: { Artist: 'Vilhelm Lundstrøm', Frame: 'Oak, 22 mm' } })
 }
 
 export function prints() {
@@ -175,11 +176,11 @@ export function stonewareVase() {
     [[0, 0.2, 0], [0.01, 0.38, 0.03], [0.06, 0.5, 0.08], [0.05, 0.64, 0.14]],
   ].map(points => swept(points, 0.003, look.stem, 32))
 
-  return about(named('Stoneware vase Ø12 with branches', [vase, ...branches]), { kind: 'Decor' })
+  return about(named('Stoneware vase Ø12 with branches', [vase, ...branches]), { heldBy: 'surface', kind: 'Decor' })
 }
 
 export function ceramicBowl() {
   return about(named('Ceramic bowl Ø24', [
     lathe([[0, 0], [0.05, 0], [0.1, 0.03], [0.12, 0.06], [0.115, 0.062], [0.095, 0.032], [0.045, 0.008], [0, 0.008]], look.ceramics[2]),
-  ]), { kind: 'Decor' })
+  ]), { heldBy: 'surface', kind: 'Decor' })
 }

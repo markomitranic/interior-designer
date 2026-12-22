@@ -4,17 +4,18 @@ import { placement, type Layout, type Placement } from '../studio/layout'
 import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
-import { inBackdrop, isShown, onThePlot, ownBox, sizeOf } from './bounds'
+import { inBackdrop, isShown, onThePlot, ownBox, pushInto, sizeOf } from './bounds'
 import { findContacts, type Contact } from './contacts'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createDimmer, emits, type Lights } from './dimmer'
 import { createFilm } from './film'
 import { CLASH } from './glow'
-import { findLevels, floorOf, followsLevel, isRoof, levelNames, levelOf, levelShows } from './levels'
+import type { FloorPlane } from './grid'
+import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
 import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
-import { createPieces, copyPiece, type Item } from './pieces'
+import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
 import './raycast'
@@ -28,7 +29,7 @@ import { createWalls, isCutAway, type WallMode } from './walls'
 
 export { EYE, FIELD_OF_VIEW }
 
-export type { Choices, Daylight, Decision, Item, WallMode }
+export type { Arranged, Choices, Daylight, Decision, Item, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -66,6 +67,9 @@ const PORTRAITS_WAIT_MS = 250
 
 const NEARBY = 4
 const HEADROOM = 2.5
+const PAST_THE_PLOT = 1.5
+const EDGE = 0.02
+const PAPER_GRID = 25
 const SCREENSHOT_SAMPLES = 128
 const LOOK_SAMPLES = 72
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
@@ -91,10 +95,10 @@ const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
 
 const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
 
-function modelBounds(root: THREE.Object3D, visibleOnly = true) {
+function modelBounds(root: THREE.Object3D, visibleOnly = true, counts: (object: THREE.Object3D) => boolean = () => true) {
   const box = new THREE.Box3()
   const add = (node: THREE.Object3D) => {
-    if ((node as THREE.Mesh).isMesh && !inBackdrop(node)) box.expandByObject(node)
+    if ((node as THREE.Mesh).isMesh && !inBackdrop(node) && counts(node)) box.expandByObject(node)
   }
 
   if (visibleOnly) root.traverseVisible(add)
@@ -124,8 +128,13 @@ function standingRoom(root: THREE.Object3D) {
   return room.isEmpty() ? new THREE.Box3().setFromPoints([house.getCenter(new THREE.Vector3())]) : room
 }
 
-function ceilingOf(root: THREE.Object3D, levels: number[]) {
-  return Math.max(wallBounds(root, false).max.y, (floorOf(root, levels.at(-1) ?? 0) ?? 0) + HEADROOM)
+function ceilingOf(root: THREE.Object3D, highest: number) {
+  return Math.max(wallBounds(root, false).max.y, highest + HEADROOM)
+}
+
+function isNamedIn({ objects }: Layout, object: THREE.Object3D) {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) if (current.name in objects) return true
+  return false
 }
 
 function release(root: THREE.Object3D) {
@@ -159,13 +168,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const dimmer = createDimmer()
-  const landing = createLanding({ canvas, camera, pieces })
-  const carrying = createCarry({ canvas, pieces, landing, invalidate })
+  const landing = createLanding({ canvas, camera, pieces, storeys: () => storeys })
+  const carrying = createCarry({ canvas, pieces, landing, storey: () => shownStorey(), plot: () => grounds(), invalidate })
   const arrange = createArrange({
     canvas,
     camera,
     pieces,
     landing,
+    plot: () => grounds(),
     hit: (clientX, clientY) => hitAt(clientX, clientY)?.object ?? null,
     invalidate,
     onArranged: placements => arrangedListeners.forEach(listener => listener(placements)),
@@ -203,8 +213,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let model: THREE.Object3D | null = null
   let walls: ReturnType<typeof createWalls> | null = null
   let aside: ReturnType<typeof createAside> | null = null
-  let levels: number[] = []
   let level = 0
+  let storeys: Storey[] = [{ level: 0, line: 0, from: -Infinity, to: Infinity }]
+  let plot = ROOM.clone()
   let whole = false
   let lights: Lights = {}
   let decisions: Decision[] = []
@@ -239,7 +250,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const touring = camera === navigation.camera() && navigation.isWalking()
     const flat = camera instanceof THREE.OrthographicCamera
     showWhole(!flat && (standing || touring || wallMode === 'roof'))
-    walls?.update(camera, whole ? 'roof' : wallMode, level, levels[0] ?? 0)
+    walls?.update(camera, whole ? 'roof' : wallMode, level)
     aside?.update(camera)
     stage.clearHaze(camera === navigation.camera() ? navigation.pulledBack() : 0)
   }
@@ -297,11 +308,31 @@ export function createViewer(canvas: HTMLCanvasElement) {
     shown.settling--
     clearView(camera)
     spares.balance()
-    film.render(camera, {
+    film.render(camera, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
     })
+  }
+
+  const storeyOn = (level: number) => storeys.find(storey => storey.level === level)!
+
+  const shownStorey = () => storeyOn(whole && wallMode === 'roof' ? 0 : level)
+
+  const greysBelow = () => !navigation.isWalking() && shownStorey().level > 0
+
+  const grounds = () => stage.hasBackdrop() ? plot : plot.clone().expandByVector(new THREE.Vector3(PAPER_GRID, 0, PAPER_GRID))
+
+  function isGreyed(point: THREE.Vector3) {
+    return greysBelow() && (point.y < shownStorey().from || pushInto(grounds(), new THREE.Box3(point, point)).length() > EDGE)
+  }
+
+  function floorPlane(): FloorPlane {
+    return { height: shownStorey().line, plot, fade: stage.hasBackdrop() ? PAST_THE_PLOT : PAPER_GRID, greysBelow: greysBelow(), onSurfaces: true }
+  }
+
+  function paperGrid(): FloorPlane | null {
+    return stage.hasBackdrop() ? null : { height: 0, plot, fade: PAPER_GRID, greysBelow: false, onSurfaces: false }
   }
 
   function resize() {
@@ -332,9 +363,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return model ? houseBounds(model) : ROOM.clone()
   }
 
-  function floor() {
-    return model && level ? floorOf(model, level) ?? 0 : 0
-  }
+  const floor = () => storeyOn(level).line
 
   function show(next: THREE.Object3D, layout: Layout) {
     const first = !model
@@ -357,10 +386,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     model = next
     scene.add(next)
-    levels = findLevels(next)
-    level = !first && levels.includes(level) ? level : 0
+    const isBuilt = (object: THREE.Object3D) => !isNamedIn(layout, object)
+    storeys = findStoreys(next, isBuilt)
+    level = !first && storeys.some(storey => storey.level === level) ? level : 0
     decisions = findDecisions(next)
-    const unplaced = pieces.load(next, layout)
+    const arranged = pieces.load(next, layout, storeys)
     lights = layout.lights
     dimmer.apply(lights, findNamed)
 
@@ -368,15 +398,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
     next.traverse(node => { if (node.userData.backdrop === true) backdrops.push(node) })
     stage.setBackdrop(backdrops)
 
-    const whole = modelBounds(next, false)
-    walls = createWalls(next, recast)
-    aside = createAside(next, whole, recast)
+    const everything = modelBounds(next, false)
+    plot = modelBounds(next, false, isBuilt)
+    walls = createWalls(next, storeys[0].level, recast)
+    aside = createAside(next, everything, recast)
     reveal()
-    fit(whole)
-    navigation.setCeiling(ceilingOf(next, levels))
+    fit(everything)
+    navigation.setCeiling(ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
-    return { levels, levelNames: levelNames(next), level, decisions, unplaced }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged }
   }
 
   function setLevel(next: number) {
@@ -391,9 +422,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(pointerOf(canvas, clientX, clientY), navigation.camera())
 
-    return raycaster
+    const hit = raycaster
       .intersectObjects(objects, false)
-      .find(({ object, point }) => !isCutAway(object, point)) ?? null
+      .find(({ object, point }) => !isCutAway(object, point))
+    return hit && !isGreyed(hit.point) ? hit : null
   }
 
   function pick(clientX: number, clientY: number) {
@@ -420,7 +452,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     const objects = onThePlot(model)
     const cast = (x: number, y: number) => hitAt(x, y, objects)
-    const caught = ctrlKey ? null : snapTo(clientX, clientY, { canvas, camera: navigation.camera(), pieces, cast })
+    const near = ctrlKey ? null : snapTo(clientX, clientY, { canvas, camera: navigation.camera(), pieces, cast })
+    const caught = near && !isGreyed(near.point) ? near : null
     const hit = caught ?? cast(clientX, clientY)
     if (!hit) return null
 
@@ -470,15 +503,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     })
   }
 
-  function rearrange(layout: Layout) {
-    if (!model) return []
+  function rearrange(layout: Layout): Arranged {
+    if (!model) return { unplaced: [], guessed: {} }
 
     walls?.raise()
     dimmer.restore()
-    const unplaced = pieces.arrange(layout)
+    const arranged = pieces.arrange(layout)
     setLights(layout.lights)
     reveal()
-    return unplaced
+    return arranged
   }
 
   function carry(name: string, onEnd: (placement: Placement | null) => void) {
@@ -488,10 +521,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     dimmer.restore()
     const taken = pieces.isStanding(original) ? copyPiece(original) : original
     setLights(lights)
-    carrying.carry(taken, model, spot => {
-      const elsewhere = spot && spot.level !== pieces.levelOfOriginal(name)
-      onEnd(spot && { ...placement(spot.at, spot.turn), ...(elsewhere && { level: spot.level }) })
-    })
+    carrying.carry(taken, model, spot => onEnd(spot && placement(spot.at, spot.turn)))
   }
 
   function highlight(objects: THREE.Object3D[]) {
@@ -525,7 +555,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     clearView(camera)
     spares.balance()
     recast()
-    darkroom.render(camera)
+    darkroom.render(camera, paperGrid())
 
     recast()
     showOutlines(true)

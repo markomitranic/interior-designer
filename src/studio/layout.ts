@@ -4,7 +4,7 @@ import type { SceneError } from '../runtime/errors'
 
 export const LAYOUT = 'layout.json'
 
-export type Placement = { at: Vector3Tuple, turn: number, level?: number, copyOf?: string, stowed?: true }
+export type Placement = { at: Vector3Tuple, turn: number, copyOf?: string, stowed?: true }
 
 export type Layout = {
   objects: Record<string, Placement>
@@ -22,14 +22,13 @@ const isPoint = (value: unknown): value is Vector3Tuple => Array.isArray(value) 
 function readPlacement(value: unknown): Placement | null {
   if (!isRecord(value)) return null
 
-  const { at, turn = 0, level, copyOf, stowed } = value
+  const { at, turn = 0, copyOf, stowed } = value
   if (!isPoint(at) && (at !== undefined || stowed !== true)) return null
   if (typeof turn !== 'number' || !Number.isFinite(turn)) return null
 
   return {
     at: at ?? [0, 0, 0],
     turn,
-    ...(typeof level === 'number' && { level }),
     ...(typeof copyOf === 'string' && { copyOf }),
     ...(stowed === true && { stowed }),
   }
@@ -133,11 +132,10 @@ export function placement(at: Vector3Tuple, turn: number): Placement {
 const name = (value: string) => JSON.stringify(value)
 
 function formatLayout({ objects, groups, lights }: Layout) {
-  const placed = Object.entries(objects).map(([object, { at, turn, level, copyOf, stowed }]) => {
+  const placed = Object.entries(objects).map(([object, { at, turn, copyOf, stowed }]) => {
     const fields = [
       `"at": [${at.join(', ')}]`,
       `"turn": ${turn}`,
-      ...(level === undefined ? [] : [`"level": ${level}`]),
       ...(copyOf ? [`"copyOf": ${name(copyOf)}`] : []),
       ...(stowed ? ['"stowed": true'] : []),
     ]

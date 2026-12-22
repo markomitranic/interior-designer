@@ -92,6 +92,7 @@ export function ph5(name, { size = 1, hang = 1.5 } = {}) {
   ceiling.userData.wall = true
 
   return about(named(name, [shades, ceiling]), {
+    heldBy: 'ceiling',
     kind: 'Lighting',
     facts: { Maker: 'Louis Poulsen', Designer: 'Poul Henningsen, 1958' },
     links: { 'Louis Poulsen': 'https://www.louispoulsen.com/en/c/indoor-lighting/pendants/ph-5' },
@@ -114,5 +115,5 @@ export function arcLamp() {
     lathe([[0, 0], [0.17, 0], [0.175, 0.012], [0.17, 0.03], [0.03, 0.04], [0, 0.04]], look.blackened, 64),
     swept(reach, 0.01, look.steel, 160),
     place(shade, [1.42, 1.62, 0], [0, 0, -0.35]),
-  ]), { kind: 'Lighting' })
+  ]), { heldBy: 'floor', kind: 'Lighting' })
 }

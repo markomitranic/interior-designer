@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { aboutOf, type About } from './about'
-import { isShown, sizeOf } from './bounds'
+import { footOf, isShown, sizeOf } from './bounds'
 import { isOption } from './decisions'
-import { levelOf } from './levels'
+import { guessHeldBy, saysHeldBy, type HeldBy } from './held'
+import { levelOf, storeyAt, type Storey } from './levels'
 
 export type Item = {
   name: string
@@ -13,7 +14,9 @@ export type Item = {
   about: About
 }
 
-type Original = { object: THREE.Object3D, parent: THREE.Object3D, level: number | null, ownLevel: unknown }
+export type Arranged = { unplaced: string[], guessed: Record<string, HeldBy> }
+
+type Original = { object: THREE.Object3D, parent: THREE.Object3D }
 
 export const tuple = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [x, y, z]
 
@@ -60,14 +63,11 @@ export function copyPiece(source: THREE.Object3D) {
   return copy
 }
 
-function setLevel(object: THREE.Object3D, level: unknown) {
-  if (typeof level === 'number') object.userData.level = level
-  else delete object.userData.level
-}
-
 export function createPieces() {
   let root = new THREE.Object3D()
   let layout: Layout['objects'] = {}
+  let storeys: Storey[] = []
+  let guessed: Arranged['guessed'] = {}
   const originals = new Map<string, Original>()
   const copies = new Map<string, THREE.Object3D>()
   const standing = new Map<THREE.Object3D, string>()
@@ -79,33 +79,41 @@ export function createPieces() {
     const object = root.getObjectByName(name)
     if (!object?.parent) return null
 
-    const original = { object, parent: object.parent, level: levelOf(object), ownLevel: object.userData.level }
+    const original = { object, parent: object.parent }
     originals.set(name, original)
     return original
   }
 
-  function seat({ object, parent, level, ownLevel }: Original, place: Placement) {
-    const moved = place.level !== undefined && place.level !== (level ?? 0)
-    const home = moved ? root : parent
+  function seat(object: THREE.Object3D, home: THREE.Object3D, place: Placement) {
     if (object.parent !== home) home.add(object)
-    setLevel(object, moved ? place.level : ownLevel)
+    put(object, place)
+
+    const { level } = storeyAt(storeys, footOf(object))
+    object.userData.level = level
+    if (level >= (levelOf(home) ?? level)) return
+
+    root.add(object)
     put(object, place)
   }
 
-  function copyOf(name: string, { object, level }: Original, place: Placement) {
+  function copyOf(name: string, { object }: Original, place: Placement) {
     const copy = copies.get(name) ?? copyPiece(object)
     copy.name = name
-    setLevel(copy, place.level ?? level)
-    if (!copy.parent) root.add(copy)
     copies.set(name, copy)
-    put(copy, place)
+    seat(copy, root, place)
     return copy
   }
 
-  function arrange(next: Layout) {
+  function holdUp(name: string, { object }: Original, stowed: boolean) {
+    if (saysHeldBy(object)) return
+    guessed[name] = guessHeldBy(object, storeyAt(storeys, footOf(object)).line, stowed)
+    object.userData.heldBy = guessed[name]
+  }
+
+  function arrange(next: Layout): Arranged {
     layout = next.objects
     standing.clear()
-    const missing: string[] = []
+    const unplaced: string[] = []
 
     for (const [name, original] of originals) {
       if (name in layout) continue
@@ -124,12 +132,14 @@ export function createPieces() {
 
       const original = find(name)
       if (!original) {
-        missing.push(name)
+        unplaced.push(name)
       } else if (place.stowed) {
         original.object.removeFromParent()
         put(original.object, place)
+        holdUp(name, original, true)
       } else {
-        seat(original, place)
+        seat(original.object, original.parent, place)
+        holdUp(name, original, false)
         standing.set(original.object, name)
       }
     }
@@ -139,14 +149,16 @@ export function createPieces() {
 
       const original = originals.get(place.copyOf)
       if (original) standing.set(copyOf(name, original, place), name)
-      else missing.push(name)
+      else unplaced.push(name)
     }
 
-    return missing
+    return { unplaced, guessed }
   }
 
-  function load(model: THREE.Object3D, next: Layout) {
+  function load(model: THREE.Object3D, next: Layout, standsIn: Storey[]) {
     root = model
+    storeys = standsIn
+    guessed = {}
     originals.clear()
     copies.clear()
     return arrange(next)
@@ -218,7 +230,6 @@ export function createPieces() {
     standing: (name: string) => copies.get(name) ?? (layout[name]?.stowed ? null : originals.get(name)?.object ?? null),
     nameOf: (object: THREE.Object3D) => standing.get(object) ?? null,
     originalOf: (name: string) => layout[name]?.copyOf ?? (name in layout ? name : null),
-    levelOfOriginal: (name: string) => originals.get(name)?.level ?? 0,
     original: (name: string) => originals.get(name)?.object ?? null,
     root: () => root,
   }

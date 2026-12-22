@@ -5,9 +5,10 @@ const room = scene(`
 globalThis.builds = (globalThis.builds ?? 0) + 1
 
 const material = new THREE.MeshStandardMaterial()
-const piece = (name, [width, height, depth]) => {
+const piece = (name, [width, height, depth], heldBy = 'floor') => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(0, height / 2, 0), material)
   mesh.name = name
+  mesh.userData.heldBy = heldBy
   return mesh
 }
 
@@ -202,14 +203,14 @@ test('clicking a handle picks the piece up until the next click, and Esc puts it
   expect((await project.layout()).objects['Table 120×80'].at).toEqual(at)
 })
 
-test('in 3D a piece moves sideways and up or down with separate handles, and lands on what is under it', async ({ page }) => {
+test('in 3D a picture moves along its wall and up or down, a table only across the floor, and a vase onto what is under it', async ({ page }) => {
   const project = await openProject(page, 'Planes', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Vase Ø10', [0.1, 0.3, 0.1]),\n  piece('Table"),
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Vase Ø10', [0.1, 0.3, 0.1], 'surface'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
       'Print 100×70': { at: [0, 1.2, -1.98], turn: 0 },
-      'Vase Ø10': { at: [0, 1.1, 0], turn: 0 },
+      'Vase Ø10': { at: [0, 0.74, 0], turn: 0 },
     }, groups: {} }),
   })
   await project.rendered()
@@ -241,16 +242,15 @@ test('in 3D a piece moves sideways and up or down with separate handles, and lan
   await expect.poll(async () => at('Table 120×80')).not.toEqual([0, 0, 0])
   expect((await at('Table 120×80'))[1]).toBe(0)
 
-  await dragHandle('Raise or lower', { x: 0, y: 200 })
-  await page.waitForTimeout(500)
-  expect((await at('Table 120×80'))[1]).toBe(0)
+  await expect(page.getByRole('button', { name: 'Raise or lower' })).toHaveCount(0)
 
   await pick('Vase Ø10')
-  await dragHandle('Raise or lower', { x: 0, y: 10 })
-  await expect.poll(async () => (await at('Vase Ø10'))[1]).toBeLessThan(1.1)
-  const lowered = (await at('Vase Ø10'))[1]
-  const justAboveTheTable = Math.round((lowered - 0.76) / (1.1 - lowered) * 10)
-  await dragHandle('Raise or lower', { x: 0, y: justAboveTheTable })
+  await expect(page.getByRole('button', { name: 'Raise or lower' })).toHaveCount(0)
+  await dragHandle('Move across the floor', { x: 200, y: 0 })
+  await expect.poll(async () => (await at('Vase Ø10'))[0]).toBeGreaterThan(0.6)
+  expect((await at('Vase Ø10'))[1]).toBe(0)
+
+  await dragHandle('Move across the floor', { x: -200, y: 0 })
   await expect.poll(async () => (await at('Vase Ø10'))[1]).toBeCloseTo(0.74, 3)
 })
 
@@ -588,7 +588,7 @@ test('a thin piece pushed into a wall stays where it is put', async ({ page }) =
 
 test('in the plan a picture stays flat on the wall it is dragged along, and turns onto the next one', async ({ page }) => {
   const project = await openProject(page, 'Picture in the plan', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Table"),
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
@@ -614,7 +614,7 @@ test('in the plan a picture stays flat on the wall it is dragged along, and turn
 
 test('in the plan a picture stops at the corner instead of running into the next wall', async ({ page }) => {
   const project = await openProject(page, 'Picture in the corner', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Table"),
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },

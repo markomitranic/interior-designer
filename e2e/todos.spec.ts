@@ -311,7 +311,9 @@ const box = (name, level, bottom) => {
 
 const slab = new THREE.Mesh(new THREE.BoxGeometry(20, 0.1, 20).translate(0, -0.05, 0), new THREE.MeshStandardMaterial())
 slab.name = 'Ground'
-export default new THREE.Group().add(slab, box('Chair', 0, 0), box('Desk', 1, 2.6))
+const upstairs = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 3).translate(-7, 2.55, 7), new THREE.MeshStandardMaterial())
+upstairs.userData.level = 1
+export default new THREE.Group().add(slab, upstairs, box('Chair', 0, 0), box('Desk', 1, 2.6))
 `),
   'layout.json': JSON.stringify({ objects: { Chair: { at: [7, 0, -7], turn: 0 }, Desk: { at: [-7, 2.6, 7], turn: 0 } } }),
 }

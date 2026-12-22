@@ -151,7 +151,8 @@ export function named(name, parts, [x, z] = [0, 0], turn = 0) {
   return group
 }
 
-export function about(piece, details) {
+export function about(piece, { heldBy, ...details }) {
+  piece.userData.heldBy = heldBy
   piece.userData.about = details
   return piece
 }

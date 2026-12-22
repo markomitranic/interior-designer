@@ -51,8 +51,25 @@ export function sizeOf(object: THREE.Object3D): THREE.Vector3Tuple {
   return [x, y, z]
 }
 
+export const originOf = (object: THREE.Object3D) => object.getWorldPosition(new THREE.Vector3()).y
+
+export function undersideOf(object: THREE.Object3D) {
+  const box = boxAround([object])
+  return box.isEmpty() ? originOf(object) : box.min.y
+}
+
+export const footOf = (object: THREE.Object3D) => Math.max(originOf(object), undersideOf(object))
+
 export function boxAround(objects: THREE.Object3D[]) {
   const box = new THREE.Box3()
   for (const object of objects) box.union(new THREE.Box3().setFromObject(object))
   return box
+}
+
+export function pushInto(plot: THREE.Box3, { min, max }: THREE.Box3) {
+  return new THREE.Vector3(
+    Math.max(plot.min.x - min.x, Math.min(plot.max.x - max.x, 0)),
+    0,
+    Math.max(plot.min.z - min.z, Math.min(plot.max.z - max.z, 0)),
+  )
 }

@@ -1,4 +1,9 @@
-import { Box3, type Object3D } from 'three'
+import { Box3, Vector3, type InstancedMesh, type Mesh, type Object3D } from 'three'
+
+const SMALLEST_FLOOR = 1
+const LEVEL_ENOUGH = 0.99
+const SUNK = 0.05
+const GARDEN = 0.5
 
 const own = (object: Object3D) => typeof object.userData.level === 'number' ? object.userData.level as number : null
 
@@ -11,7 +16,7 @@ export function levelOf(object: Object3D) {
   return null
 }
 
-export function findLevels(model: Object3D) {
+function findLevels(model: Object3D) {
   const levels = new Set([0])
 
   model.traverse(object => {
@@ -49,12 +54,55 @@ export function levelNames(model: Object3D) {
   return names
 }
 
-export function floorOf(model: Object3D, level: number) {
-  const box = new Box3()
+export type Storey = { level: number, line: number, from: number, to: number }
 
-  model.traverse(object => {
-    if (own(object) === level) box.expandByObject(object)
+function lineOf(model: Object3D, level: number, isBuilt: (object: Object3D) => boolean) {
+  const around = new Box3()
+  const areas = new Map<number, { area: number, height: number }>()
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()]
+  const facing = new Vector3()
+  const footprint = new Vector3()
+
+  model.traverse(node => {
+    const mesh = node as Mesh
+    if (!mesh.isMesh || levelOf(mesh) !== level || !isBuilt(mesh)) return
+    const box = new Box3().setFromObject(mesh)
+    around.union(box)
+    box.getSize(footprint)
+    if ((mesh as InstancedMesh).isInstancedMesh || isRoof(mesh) || footprint.x * footprint.z < SMALLEST_FLOOR) return
+
+    const { index, attributes: { position } } = mesh.geometry
+    const corner = (at: number, into: Vector3) => into.fromBufferAttribute(position, index ? index.getX(at) : at).applyMatrix4(mesh.matrixWorld)
+
+    for (let at = 0; at < (index ?? position).count; at += 3) {
+      corner(at, a)
+      facing.subVectors(corner(at + 1, b), a).cross(corner(at + 2, c).sub(a))
+      const area = facing.length() / 2
+      if (facing.y / 2 < area * LEVEL_ENOUGH) continue
+
+      const centimetre = Math.round(a.y * 100)
+      const known = areas.get(centimetre) ?? { area: 0, height: a.y }
+      areas.set(centimetre, { area: known.area + area, height: Math.max(known.height, a.y) })
+    }
   })
 
-  return box.isEmpty() ? null : box.min.y
+  if (around.isEmpty()) return null
+  return [...areas.values()].reduce((one, other) => other.area > one.area ? other : one, { area: 0, height: around.min.y }).height
 }
+
+export function findStoreys(model: Object3D, isBuilt: (object: Object3D) => boolean): Storey[] {
+  model.updateMatrixWorld(true)
+
+  const lines = findLevels(model).flatMap(level => {
+    const line = level === 0 ? 0 : lineOf(model, level, isBuilt)
+    return line === null ? [] : [{ level, line, from: line - (level === 0 ? GARDEN : SUNK) }]
+  })
+
+  return lines.map((storey, index) => ({
+    ...storey,
+    from: index === 0 ? -Infinity : storey.from,
+    to: lines[index + 1]?.from ?? Infinity,
+  }))
+}
+
+export const storeyAt = (storeys: Storey[], height: number) => storeys.findLast(({ from }) => from <= height) ?? storeys[0]

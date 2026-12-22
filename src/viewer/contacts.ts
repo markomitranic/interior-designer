@@ -82,8 +82,10 @@ function createTrail() {
 
 type Trail = ReturnType<typeof createTrail>
 
-const crosses = (one: THREE.Mesh, other: THREE.Mesh) =>
-  treeOf(other.geometry).intersectsGeometry(one.geometry, other.matrixWorld.clone().invert().multiply(one.matrixWorld))
+function crosses(one: THREE.Mesh, other: THREE.Mesh) {
+  treeOf(one.geometry)
+  return treeOf(other.geometry).intersectsGeometry(one.geometry, other.matrixWorld.clone().invert().multiply(one.matrixWorld))
+}
 
 function follow(mesh: THREE.Mesh, place: THREE.Matrix4, other: THREE.Mesh, otherPlace: THREE.Matrix4, trail: Trail) {
   const crossing = new THREE.Line3()

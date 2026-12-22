@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { placement, type Placement } from '../studio/layout'
-import { boxAround, isShown, ownBox } from './bounds'
+import { boxAround, isShown, measuredBox, ownBox, pushInto } from './bounds'
+import { hangs, heldBy } from './held'
 import { createHold, footprintOf, type Hold } from './hold'
-import type { Landing } from './landing'
+import { between, keepIn, settle, type Landing, type Rest } from './landing'
+import type { Storey } from './levels'
 import { placementOf, put, tuple, type Pieces } from './pieces'
 import { metresPerPixel } from './scale'
 
@@ -16,11 +18,13 @@ export type Guides = {
   ghosts: THREE.Vector3Tuple[][]
   turn: { x: number, y: number, degrees: number, snapped: boolean } | null
   height: { x: number, y: number, above: number } | null
-  handles: { centre: THREE.Vector3Tuple, corners: THREE.Vector3Tuple[], plane: Plane } | null
+  handles: { centre: THREE.Vector3Tuple, corners: THREE.Vector3Tuple[], plane: Plane, lifts: boolean } | null
   doing: { action: Action, plane: Plane, fromHandle: boolean, held: boolean, atWall: boolean } | null
 }
 
 type Start = { piece: THREE.Object3D, from: Placement }
+
+type Settling = { piece: THREE.Object3D, rest: Rest }
 
 type Track = (clientX: number, clientY: number) => THREE.Vector3 | null
 
@@ -30,6 +34,7 @@ type Gesture = {
   held: boolean
   track: Track
   slide: ReturnType<Landing['slide']>
+  settling: Settling[]
   hold: Hold
   hung: boolean
   atWall: boolean
@@ -43,9 +48,8 @@ type Gesture = {
   degrees: number
   startY: number
   perPixel: number
-  rise: number
-  ledges: number[]
-  floor: number
+  storey: Storey
+  plot: THREE.Box3
   snap: boolean
 }
 
@@ -54,6 +58,7 @@ type Options = {
   camera: () => THREE.Camera
   pieces: Pieces
   landing: Landing
+  plot: () => THREE.Box3
   hit: (clientX: number, clientY: number) => THREE.Object3D | null
   invalidate: () => void
   onArranged: (placements: Record<string, Placement>) => void
@@ -69,7 +74,6 @@ const EYE_LEVEL = 0.6
 const FARTHEST = 30
 const DEGREES_PER_PIXEL = 0.5
 const GAP = 0.05
-const LEDGE_REACH = 0.04
 const STEEPEST = 0.35
 const STEP = 0.05
 const PUSH_THROUGH = { pixels: 30, least: 0.08, most: 0.3 }
@@ -92,7 +96,7 @@ function cornersOf({ min, max }: THREE.Box3): THREE.Vector3Tuple[] {
   return [min.y, max.y].flatMap(y => [[min.x, y, min.z], [max.x, y, min.z], [min.x, y, max.z], [max.x, y, max.z]] as THREE.Vector3Tuple[])
 }
 
-export function createArrange({ canvas, camera, pieces, landing, hit, invalidate, onArranged }: Options) {
+export function createArrange({ canvas, camera, pieces, landing, plot, hit, invalidate, onArranged }: Options) {
   let selected: THREE.Object3D[] = []
   let gesture: Gesture | null = null
   let editable = true
@@ -170,9 +174,22 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     changed()
   }
 
-  const isHung = () => selected.length === 1 && landing.hangs(selected[0])
+  const isHung = () => selected.length === 1 && heldBy(selected[0]) === 'wall'
+
+  const isLoose = () => selected.length === 1 && heldBy(selected[0]) === 'surface'
+
+  function slideFrom({ clientX, clientY }: PointerEvent) {
+    if (isLoose()) return landing.shift(selected[0], clientX, clientY)
+    return !isFlat() && isHung() ? landing.slide(selected[0], clientX, clientY) : null
+  }
+
+  function settlingFrom(pieces: THREE.Object3D[]): Settling[] {
+    const [first, last] = [pieces.filter(piece => heldBy(piece) === 'floor'), pieces.filter(piece => heldBy(piece) === 'surface')]
+    return [...first, ...last].map(piece => ({ piece, rest: landing.resting(piece) }))
+  }
 
   function begin(mode: Action, event: PointerEvent, grabbed: THREE.Vector3, fromHandle: boolean) {
+    const starts = selected.map(piece => ({ piece, from: placementOf(piece) }))
     const box = boxAround(selected)
     const pivot = box.getCenter(new THREE.Vector3()).setY(box.min.y)
     gesture = {
@@ -180,12 +197,13 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       fromHandle,
       held: false,
       track: trackFrom(grabbed, event.clientX, event.clientY),
-      slide: !isFlat() && isHung() ? landing.slide(selected[0], event.clientX, event.clientY) : null,
+      slide: slideFrom(event),
+      settling: mode === 'move' && !isLoose() ? settlingFrom(selected) : [],
       hold: createHold(pieces, selected, THREE.MathUtils.clamp(metresPerPixel(camera(), canvas, grabbed) * PUSH_THROUGH.pixels, PUSH_THROUGH.least, PUSH_THROUGH.most)),
       hung: isHung(),
       atWall: false,
-      starts: selected.map(piece => ({ piece, from: placementOf(piece) })),
-      ghosts: selected.map(piece => outlineOf(piece, landing.hangs(piece))),
+      starts,
+      ghosts: selected.map(piece => outlineOf(piece, heldBy(piece) === 'wall')),
       grabbed,
       pivot,
       aim: fromPivot(pivot, event.clientX, event.clientY) < STILL_RADIUS ? null : angleOf(grabbed, pivot),
@@ -194,9 +212,8 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       degrees: 0,
       startY: event.clientY,
       perPixel: risePerPixel(box.getCenter(new THREE.Vector3())),
-      rise: 0,
-      ledges: mode === 'lift' && selected.length === 1 && !isHung() ? landing.ledgesUnder(selected[0]) : [],
-      floor: landing.floorUnder(selected[0]),
+      storey: landing.storeyOf(selected[0]),
+      plot: plot().clone().union(box),
       snap: !event.ctrlKey,
     }
   }
@@ -214,31 +231,26 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       const offset = new THREE.Vector3(...from.at).sub(gesture.pivot).applyAxisAngle(UP, turn)
       put(piece, { at: tuple(offset.add(gesture.pivot).setY(from.at[1])), turn: from.turn + degrees })
     }
+    keepIn(gesture.plot, selected)
   }
 
-  function applyLift({ starts, pivot, rise, ledges, floor, snap }: Gesture) {
-    const lowest = Math.min(floor, pivot.y)
-    const free = Math.max(lowest, pivot.y + rise)
-    const nearest = ledges.toSorted((one, other) => Math.abs(one - free) - Math.abs(other - free)).at(0)
-    const bottom = snap && nearest !== undefined && Math.abs(nearest - free) < LEDGE_REACH ? nearest : free
-    for (const { piece, from } of starts) put(piece, { at: [from.at[0], from.at[1] + bottom - pivot.y, from.at[2]], turn: from.turn })
-  }
-
-  function lift(gesture: Gesture, { clientY }: PointerEvent) {
-    gesture.rise = (gesture.startY - clientY) * gesture.perPixel
-    applyLift(gesture)
+  function lift({ starts, storey, startY, perPixel }: Gesture, { clientY }: PointerEvent) {
+    const rise = starts.reduce((rise, { piece, from }) => between(storey, measuredBox(piece), from.at[1] + rise) - from.at[1], (startY - clientY) * perPixel)
+    for (const { piece, from } of starts) put(piece, { at: [from.at[0], from.at[1] + rise, from.at[2]], turn: from.turn })
   }
 
   function slideOrMove(gesture: Gesture) {
     const seenFrom = gesture.starts.map(({ piece }) => footprintOf(piece).centre)
     follow(gesture)
     gesture.atWall = gesture.snap && gesture.hold.settle(gesture.hung && isFlat(), seenFrom)
+    keepIn(gesture.plot, selected)
+    for (const { piece, rest } of gesture.settling) settle(piece, rest)
   }
 
-  function follow({ slide, track, starts, grabbed, fromHandle, pointer }: Gesture) {
+  function follow({ slide, hung, track, starts, grabbed, fromHandle, pointer }: Gesture) {
     if (slide) {
       const spot = slide(pointer.x, pointer.y)
-      if (spot) put(starts[0].piece, fromHandle ? { ...spot, at: [spot.at[0], starts[0].from.at[1], spot.at[2]] } : spot)
+      if (spot) put(starts[0].piece, hung && fromHandle ? { ...spot, at: [spot.at[0], starts[0].from.at[1], spot.at[2]] } : spot)
       return
     }
 
@@ -316,7 +328,6 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
 
     if (gesture.mode === 'turn') applyTurn(gesture)
     else if (gesture.mode === 'move') slideOrMove(gesture)
-    else applyLift(gesture)
     changed()
   }
 
@@ -357,8 +368,8 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
 
   function height(): Guides['height'] {
     if (!gesture || gesture.travel < DRAG_START) return null
-    if (gesture.mode !== 'lift' && (!gesture.slide || gesture.fromHandle || gesture.mode === 'turn')) return null
-    return { ...gesture.pointer, above: boxAround(selected).min.y - gesture.floor }
+    if (gesture.mode !== 'lift' && (!gesture.slide || !gesture.hung || gesture.fromHandle || gesture.mode === 'turn')) return null
+    return { ...gesture.pointer, above: boxAround(selected).min.y - gesture.storey.line }
   }
 
   function measure(): Guides | null {
@@ -373,9 +384,9 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       ghosts: gesture && gesture.travel >= DRAG_START ? gesture.ghosts : [],
       turn: turning(),
       height: height(),
-      handles: gesture ? null : { centre: tuple(around.getCenter(new THREE.Vector3())), corners: cornersOf(around), plane: isFlat() ? 'map' : isHung() ? 'wall' : 'floor' },
+      handles: gesture ? null : { centre: tuple(around.getCenter(new THREE.Vector3())), corners: cornersOf(around), plane: isFlat() ? 'map' : isHung() ? 'wall' : 'floor', lifts: !isFlat() && selected.every(hangs) },
       doing: gesture && (gesture.held || gesture.travel >= DRAG_START)
-        ? { action: gesture.mode, plane: isFlat() ? 'map' : gesture.slide ? 'wall' : 'floor', fromHandle: gesture.fromHandle, held: gesture.held, atWall: gesture.atWall }
+        ? { action: gesture.mode, plane: isFlat() ? 'map' : gesture.slide && gesture.hung ? 'wall' : 'floor', fromHandle: gesture.fromHandle, held: gesture.held, atWall: gesture.atWall }
         : null,
     }
   }
@@ -396,16 +407,18 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
 
     const across = [new THREE.Vector3(size.x + GAP, 0, 0), new THREE.Vector3(-size.x - GAP, 0, 0)]
     const along = [new THREE.Vector3(0, 0, size.z + GAP), new THREE.Vector3(0, 0, -size.z - GAP)]
-    const onWall = selected.every(landing.hangs)
+    const onWall = selected.every(piece => heldBy(piece) === 'wall')
     const nearest = onWall ? size.x > size.z ? across : along : [...across, ...along]
     const steps = [1, 2, 3, 4].flatMap(times => nearest.map(step => step.clone().multiplyScalar(times)))
-    const hasRoom = (step: THREE.Vector3) => walls.every(({ from, to, length }) => {
+    const outside = (step: THREE.Vector3) => pushInto(plot(), box.clone().translate(step))
+    const hasRoom = (step: THREE.Vector3) => outside(step).lengthSq() === 0 && walls.every(({ from, to, length }) => {
       const towards = new THREE.Vector3(...to).sub(new THREE.Vector3(...from)).dot(step) > 0
       return !towards || length > step.length()
     })
     const isClear = (step: THREE.Vector3) => !others.some(other => other.intersectsBox(box.clone().translate(step)))
 
-    return steps.find(step => hasRoom(step) && isClear(step)) ?? steps.find(hasRoom) ?? steps[0]
+    const best = steps.find(step => hasRoom(step) && isClear(step)) ?? steps.find(hasRoom) ?? steps[0]
+    return best.add(outside(best))
   }
 
   return {

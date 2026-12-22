@@ -47,7 +47,7 @@ export function bookcase() {
     ...doors,
     ...knobs,
     ...library(spaces, { front, seed: 11 }),
-  ]), { kind: 'Shelves and cabinets' })
+  ]), { heldBy: 'floor', kind: 'Shelves and cabinets' })
 }
 
 function disc(radius, height, [x, bottom, z], material, segments = 64) {
@@ -198,5 +198,5 @@ export function recordCabinet() {
     place(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.3), look.blackened), [-width / 2 + 2.5 * cube, lift + 0.067, 0]),
     place(turntable(), [-0.46, top, 0.025]),
     place(sadeSleeve(), [0.05, top, -0.156]),
-  ]), { kind: 'Shelves and cabinets' })
+  ]), { heldBy: 'floor', kind: 'Shelves and cabinets' })
 }

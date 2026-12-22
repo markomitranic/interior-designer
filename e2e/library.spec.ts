@@ -7,6 +7,7 @@ const piece = (name, [width, height, depth], about) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(0, height / 2, 0), material)
   mesh.name = name
   mesh.userData.about = about
+  mesh.userData.heldBy = 'floor'
   return mesh
 }
 
@@ -179,9 +180,10 @@ export default new THREE.Group().add(slab('Ground floor', 0, 0), slab('First flo
   await dragOut(page, 'Chair', middle)
 
   await expect.poll(async () => (await project.layout()).objects['Chair (2)'])
-    .toMatchObject({ copyOf: 'Chair', level: 1 })
+    .toMatchObject({ copyOf: 'Chair' })
   const { at } = (await project.layout()).objects['Chair (2)']
   expect(at[1]).toBeCloseTo(2.6, 2)
+  await expect.poll(async () => (await project.status())?.objects?.find(({ name }) => name === 'Chair (2)')?.level).toBe(1)
 })
 
 test('a copy faces the way layout.json says, also when its original is turned around', async ({ page }) => {

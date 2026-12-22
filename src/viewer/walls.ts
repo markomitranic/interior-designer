@@ -7,7 +7,7 @@ type Wall = {
   meshes: THREE.Mesh[]
   box: THREE.Box3
   centre: THREE.Vector3
-  level: number | null
+  level: number
   outer: boolean
   cut: boolean
 }
@@ -66,13 +66,13 @@ function isOuter(box: THREE.Box3, around: THREE.Box3) {
   return size.x >= size.z ? northOrSouth : eastOrWest
 }
 
-export function createWalls(model: THREE.Object3D, recast: () => void) {
+export function createWalls(model: THREE.Object3D, lowest: number, recast: () => void) {
   const walls: Wall[] = []
-  const floors = new Map<number | null, Floor>()
+  const floors = new Map<number, Floor>()
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   const clones = new Map<string, THREE.Material>()
 
-  function floorFor(level: number | null) {
+  function floorFor(level: number) {
     const known = floors.get(level)
     if (known) return known
 
@@ -97,7 +97,7 @@ export function createWalls(model: THREE.Object3D, recast: () => void) {
 
       const box = new THREE.Box3().setFromObject(object)
       if (meshes.length && !box.isEmpty()) {
-        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object), outer: false, cut: false })
+        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object) ?? lowest, outer: false, cut: false })
       }
     })
 
@@ -144,7 +144,7 @@ export function createWalls(model: THREE.Object3D, recast: () => void) {
     return offset.dot(ahead) < 0
   }
 
-  function update(camera: THREE.Camera, mode: WallMode, level: number, lowest: number) {
+  function update(camera: THREE.Camera, mode: WallMode, level: number) {
     const plan = (camera as THREE.OrthographicCamera).isOrthographicCamera
     camera.getWorldDirection(ahead).setY(0).normalize()
 
@@ -156,7 +156,7 @@ export function createWalls(model: THREE.Object3D, recast: () => void) {
     }
 
     for (const wall of walls) {
-      const onLevel = (wall.level ?? lowest) === level
+      const onLevel = wall.level === level
       const floor = floors.get(wall.level)!
 
       if (!onLevel) setCut(wall, false)

@@ -2,6 +2,7 @@ import { N8AOPass } from 'n8ao'
 import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { createGlow } from './glow'
+import { createGrid, type FloorPlane } from './grid'
 import { createOutline } from './outline'
 
 type Marks = { objects: THREE.Object3D[], colour: string, clashes: THREE.Vector3[] }
@@ -37,6 +38,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
   const size = new THREE.Vector2()
   const exposed = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) })
   const shaded = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const developed = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
 
   const occlusion = new N8AOPass(scene, new THREE.PerspectiveCamera(), 1, 1)
   occlusion.beautyRenderTarget.dispose()
@@ -44,7 +46,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
   Object.assign(occlusion.configuration, print ? atOnce : live)
 
   const output = new OutputPass()
-  output.renderToScreen = !print
+  const grid = createGrid(renderer)
   const outline = print ? null : createOutline(renderer, scene)
   const glow = print ? null : createGlow(renderer)
 
@@ -52,11 +54,12 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     if (size.x === width && size.y === height) return
     size.set(width, height)
     shaded.setSize(width, height)
+    developed.setSize(width, height)
     occlusion.setSize(width, height)
     outline?.setSize(width, height)
   }
 
-  function render(camera: THREE.Camera, marks?: Marks) {
+  function render(camera: THREE.Camera, floor: FloorPlane | null, marks?: Marks) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
     fitTo(x, y)
     aimAt(occlusion, camera)
@@ -64,7 +67,9 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     renderer.setRenderTarget(exposed)
     renderer.render(scene, camera)
     occlusion.render(renderer, shaded, exposed, 0, false)
-    output.render(renderer, print ?? exposed, shaded, 0, false)
+    output.renderToScreen = !print && !floor
+    output.render(renderer, floor ? developed : print ?? developed, shaded, 0, false)
+    if (floor) grid.render(camera, floor, developed, exposed.depthTexture!, print)
     if (marks?.clashes.length) glow?.render(camera, marks.clashes, exposed.depthTexture!)
     if (marks?.objects.length) outline?.render(camera, marks.objects, exposed.depthTexture!, marks.colour)
     renderer.setRenderTarget(null)
@@ -74,6 +79,8 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     exposed.depthTexture?.dispose()
     exposed.dispose()
     shaded.dispose()
+    developed.dispose()
+    grid.dispose()
     occlusion.dispose()
     output.dispose()
     outline?.dispose()

@@ -91,5 +91,5 @@ export function millie() {
 
   const light = place(new THREE.PointLight('#ffc48a', 0.45, 3, 2), [0, bulb, 0])
 
-  return about(named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light]), { kind: 'Lighting' })
+  return about(named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light]), { heldBy: 'surface', kind: 'Lighting' })
 }

@@ -8,6 +8,7 @@ const [table, chair] = await Promise.all([model('tarno-table'), model('tarno-cha
 
 export function tarnoTable() {
   return about(named('TÄRNÖ table 55×54 – acacia, black steel', [table.clone()]), {
+    heldBy: 'floor',
     kind: 'Garden',
     note: 'Folds flat for the winter.',
     facts: { Maker: 'IKEA', Material: 'Solid acacia, powder-coated steel', Article: '700.954.29' },
@@ -17,6 +18,7 @@ export function tarnoTable() {
 
 export function tarnoChair() {
   return about(named('TÄRNÖ chair – acacia, black steel', [place(chair.clone(), [0, 0, 0], [0, Math.PI, 0])]), {
+    heldBy: 'floor',
     kind: 'Garden',
     note: 'Folds flat for the winter.',
     facts: { Maker: 'IKEA', Material: 'Solid acacia, powder-coated steel', Article: '900.954.28' },
