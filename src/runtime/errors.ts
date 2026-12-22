@@ -1,4 +1,5 @@
 import { listFiles, readText, type Folder } from '../folder/files'
+import { isNote } from '../studio/todos'
 
 export type SceneError = {
   message: string
@@ -24,7 +25,7 @@ async function findSyntaxError(root: Folder) {
   const { parse } = await import('acorn')
 
   for (const { path, file } of await listFiles(root)) {
-    if (!isModule(path)) continue
+    if (!isModule(path) || isNote(path)) continue
 
     try {
       parse(await file.text(), { ecmaVersion: 'latest', sourceType: 'module' })

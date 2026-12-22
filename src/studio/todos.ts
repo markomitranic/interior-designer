@@ -12,7 +12,7 @@ export type Attachment = { file: File, label: string }
 
 export type Message = { file: string, number: number, author: 'you' | 'ai', text: string, sentAt: number }
 
-export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive'
+export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive' | 'done'
 
 export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null }
 
@@ -29,10 +29,12 @@ function isSpot(value: unknown): value is Spot {
 
 async function readPin(note: Folder) {
   const pin: unknown = await readText(note, 'pin.json').then(JSON.parse).catch(() => null)
-  return isSpot(pin) ? { ...pin, object: typeof pin.object === 'string' ? pin.object : null } : null
+  return isSpot(pin) ? { at: pin.at, object: typeof pin.object === 'string' ? pin.object : null, offset: pin.offset } : null
 }
 
-async function readTodo(note: Folder): Promise<Todo & { done: boolean } | null> {
+const writePin = (folder: Folder, id: string, pin: Spot) => writeFile(folder, pathOf(id, 'pin.json'), `${JSON.stringify(pin, null, 2)}\n`)
+
+async function readTodo(note: Folder): Promise<Todo> {
   const names: string[] = []
   for await (const name of note.keys()) names.push(name)
 
@@ -47,20 +49,20 @@ async function readTodo(note: Folder): Promise<Todo & { done: boolean } | null> 
   }
 
   messages.sort((a, b) => a.number - b.number || a.author.localeCompare(b.author))
-  if (!messages.some(({ author }) => author === 'you')) return null
 
   const claim = names.includes('working') ? await readFile(note, 'working').catch(() => null) : null
-  const answered = messages.at(-1)!.author === 'ai'
-  const state = names.includes('inactive') ? 'inactive' : answered ? 'answered' : claim ? 'working' : 'waiting'
+  const answeredAt = messages.findLast(({ author }) => author === 'ai')?.sentAt ?? 0
+  const working = claim !== null && claim.lastModified > answeredAt
+  const state = names.includes('done') ? 'done' : names.includes('inactive') ? 'inactive' : messages.at(-1)?.author === 'ai' ? 'answered' : working ? 'working' : 'waiting'
 
-  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, done: names.includes('done') }
+  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null }
 }
 
 async function readAll(folder: Folder) {
   const notes = await openFolder(folder, NOTES).catch(() => null)
   if (!notes) return []
 
-  const found: (Todo & { done: boolean })[] = []
+  const found: Todo[] = []
   for await (const handle of notes.values()) {
     const todo = handle.kind === 'directory' ? await readTodo(handle as Folder).catch(() => null) : null
     if (todo) found.push(todo)
@@ -70,7 +72,7 @@ async function readAll(folder: Folder) {
 }
 
 export async function readTodos(folder: Folder): Promise<Todo[]> {
-  return (await readAll(folder)).filter(({ done }) => !done).map(({ done: _, ...todo }) => todo)
+  return (await readAll(folder)).filter(({ state, messages }) => state !== 'done' && messages.some(({ author }) => author === 'you'))
 }
 
 const receipt = (id: string) => `note ${id}`
@@ -98,7 +100,7 @@ export async function sendMessage(folder: Folder, { id, messages }: Pick<Todo, '
 
 export async function startTodo(folder: Folder, pin: Spot | null, draft: Draft) {
   const id = stamp(new Date())
-  if (pin) await writeFile(folder, pathOf(id, 'pin.json'), `${JSON.stringify(pin, null, 2)}\n`)
+  if (pin) await writePin(folder, id, pin)
   await sendMessage(folder, { id, messages: [] }, draft)
   return id
 }
@@ -112,7 +114,9 @@ export async function deleteTodo(folder: Folder, id: string) {
   localStorage.removeItem(receipt(id))
 }
 
-export async function reactivate(folder: Folder, { id, messages }: Todo) {
+export async function reactivate(folder: Folder, { id, pin, messages }: Todo) {
+  if (pin) await writePin(folder, id, pin)
+  else await removeEntry(folder, pathOf(id, 'pin.json')).catch(() => null)
   claimAsMine(id, messages)
   await removeEntry(folder, pathOf(id, 'inactive'))
 }
@@ -128,7 +132,7 @@ async function moveIntoFolders(folder: Folder) {
   for (const [index, todo] of old.entries()) {
     if (typeof todo?.text !== 'string') continue
     const id = `${stamp(new Date(Date.parse(todo.createdAt) || Date.now()))}-${index + 1}`
-    if (isSpot(todo)) await writeFile(folder, pathOf(id, 'pin.json'), `${JSON.stringify({ at: todo.at, object: todo.object, offset: todo.offset }, null, 2)}\n`)
+    if (isSpot(todo)) await writePin(folder, id, { at: todo.at, object: todo.object, offset: todo.offset })
     await writeFile(folder, pathOf(id, '1-you.md'), `${todo.text}\n`)
   }
 
@@ -139,7 +143,7 @@ export async function deactivateUnknown(folder: Folder) {
   await moveIntoFolders(folder)
 
   for (const todo of await readAll(folder)) {
-    if (todo.done) await deleteTodo(folder, todo.id)
+    if (todo.state === 'done') await deleteTodo(folder, todo.id)
     else if (todo.state !== 'inactive' && !isMine(todo)) await writeFile(folder, pathOf(todo.id, 'inactive'), '')
   }
 }

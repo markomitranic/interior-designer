@@ -32,10 +32,10 @@ my-living-room/
 
 ### Talking to the agent
 
-There is no server and no built-in AI, so the folder carries the conversation. Each to-do is a folder in `notes/` with one file per message (`1-you.md`, `2-ai.md`), the files sent with it, and `pin.json` when it is about a spot in the model. Nobody ever rewrites the other's file, and the last message says whose turn it is.
+There is no server and no built-in AI, so the folder carries the conversation. Each to-do is a folder in `notes/` with one file per message (`1-you.md`, `2-ai.md`), the files sent with it, and `pin.json` when it is about a spot in the model. Nobody ever rewrites the other's file, and the last message says whose turn it is. A message sent while the agent works lands in the same folder: the agent looks for one before each change and before it answers, and one it misses comes up next.
 
 - **Listening.** The guide has the agent run `.studio/listen` ([`src/folder/listen.sh`](src/folder/listen.sh)), which sleeps until a message needs an answer, prints the conversation, marks it with a `working` file and stops. The agent answers and runs it again. While it waits it touches `.studio/listening`, which is how the page knows that an AI is there.
-- **Finishing.** Marking a to-do as done deletes its folder, a few seconds later so it can be undone. The page refuses while a source file still points into that folder.
+- **Finishing.** Marking a to-do as done puts a `done` file in its folder, which Undo takes out again. The folder is deleted the next time the project opens. The page refuses while a source file still points into that folder.
 - **Trust.** Your words in each to-do are also kept in the browser. When a project opens, every to-do that doesn't match gets an `inactive` file, and the agent never sees it until the person turns it on. This can't help when an agent is started in someone else's folder before the page has opened it, because then the guide in there is theirs too.
 - `notes/` never reloads the model and isn't part of the history.
 

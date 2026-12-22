@@ -156,6 +156,10 @@
   --enamel: var(--enamel-deep);
 }
 
+.handles .todo-here {
+  cursor: pointer;
+}
+
 .handles .floor {
   transform: perspective(40px) rotateX(48deg) scale(1.3);
 }

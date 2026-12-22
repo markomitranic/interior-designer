@@ -1,4 +1,4 @@
-import { ArrowUpRight, Copy, CopyPlus, Group, MapPinPlus, PackageOpen, PackagePlus, Trash2, Undo2, Ungroup, X } from 'lucide-react'
+import { ArrowUpRight, Copy, CopyPlus, Group, PackageOpen, PackagePlus, Trash2, Undo2, Ungroup, X } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { Item } from '../viewer/viewer'
 import { Portrait } from './Portrait'
@@ -34,14 +34,9 @@ export function Details({ session, state }: { session: Session, state: SessionSt
       <header>
         <h2>{several ? group ?? `${selected.length} objects` : name}</h2>
         {selection && !several && (
-          <>
-            <button className="icon-button small" onClick={session.todoAtSelection} data-tip="Add a to-do here" data-tip-side="end" aria-label="Add a to-do here">
-              <MapPinPlus size={15} />
-            </button>
-            <button className="icon-button small" onClick={() => copyName(name)} data-tip="Copy the name" data-tip-side="end" aria-label="Copy name">
-              <Copy size={14} />
-            </button>
-          </>
+          <button className="icon-button small" onClick={() => copyName(name)} data-tip="Copy the name" data-tip-side="end" aria-label="Copy name">
+            <Copy size={14} />
+          </button>
         )}
         <button className="icon-button small" onClick={session.clearSelection} aria-label="Clear selection">
           <X size={15} />

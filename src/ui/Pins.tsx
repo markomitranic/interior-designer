@@ -1,6 +1,6 @@
-import { Check, X } from 'lucide-react'
+import { Check, MapPinPlus, X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { Session, SessionState } from '../session/session'
+import { inTodoPanel, isWritingInModel, openTodoIn, type Session, type SessionState } from '../session/session'
 import type { Spot } from '../studio/todos'
 import { Composer } from './Composer'
 import { summary, Thread } from './Thread'
@@ -10,6 +10,7 @@ import './Pins.css'
 
 const SIDE_ROOM = 750
 const TOP_ROOM = 440
+const BELOW_POINT = 45
 
 type PinProps = { session: Session, spot: Spot, className: string, children: ReactNode }
 
@@ -29,17 +30,17 @@ function Pin({ session, spot, className, children }: PinProps) {
 
 export function Pins({ session, state }: { session: Session, state: SessionState }) {
   const roofed = state.walls === 'roof' && !state.inside
-  const inPanel = state.panel === 'todo' && state.sidebarOpen
+  const inPanel = inTodoPanel(state)
 
   return (
     <div className="pins">
       {activeIn(state.todos).map((todo, index) => {
         if (!todo.pin || (roofed && session.viewer.isUnderRoof(session.viewer.pointOf(todo.pin)))) return null
-        const open = state.todo === todo.id
+        const open = openTodoIn(state) === todo.id
 
         return (
           <Pin key={todo.id} session={session} spot={todo.pin} className={`pin ${todo.state} ${open ? 'open' : ''}`}>
-            <button className="plate pin-dot" onClick={() => session.openTodo(open ? null : todo.id)} aria-label={`To-do ${index + 1}`}>
+            <button className="plate pin-dot" onClick={() => open ? session.closeTodo() : session.openTodo(todo.id)} aria-label={`To-do ${index + 1}`}>
               {index + 1}
             </button>
 
@@ -48,9 +49,9 @@ export function Pins({ session, state }: { session: Session, state: SessionState
                 <header>
                   <h2>{todo.pin.object ?? 'To-do'}</h2>
                   <button className="icon-button small" onClick={() => completeTodo(session, todo.id)} aria-label="Mark as done"><Check size={15} /></button>
-                  <button className="icon-button small" onClick={() => session.openTodo(null)} aria-label="Close"><X size={15} /></button>
+                  <button className="icon-button small" onClick={session.closeTodo} aria-label="Close"><X size={15} /></button>
                 </header>
-                <Thread session={session} state={state} todo={todo} onClose={() => session.openTodo(null)} />
+                <Thread session={session} state={state} todo={todo} onClose={session.closeTodo} />
               </section>
             ) : !open && (
               <div className="pin-card glass">
@@ -62,14 +63,42 @@ export function Pins({ session, state }: { session: Session, state: SessionState
         )
       })}
 
-      {state.draft && (
-        <Pin session={session} spot={state.draft} className="pin composing">
+      {state.talk.at === 'spot' && (
+        <Pin session={session} spot={state.talk.spot} className="pin composing">
           <span className="plate pin-dot">+</span>
           <div className="pin-card pin-draft">
-            <Composer session={session} state={state} about={state.draft.object && `On ${state.draft.object}`} placeholder="What should change here?" onCancel={session.cancelTodo} />
+            <Composer session={session} state={state} about={state.talk.spot.object && `On ${state.talk.spot.object}`} placeholder="What should change here?" onCancel={session.closeTodo} />
           </div>
         </Pin>
       )}
     </div>
+  )
+}
+
+export function TodoHere({ session, state }: { session: Session, state: SessionState }) {
+  const element = useRef<HTMLDivElement>(null)
+  const point = state.selection?.point
+
+  useEffect(() => session.viewer.onFrame(() => {
+    if (!point) return
+    const { x, y, hidden } = session.viewer.toScreen(point)
+    element.current?.style.setProperty('transform', `translate3d(${x}px, ${y + BELOW_POINT}px, 0) translateX(-50%)`)
+    element.current?.style.setProperty('visibility', hidden ? 'hidden' : '')
+  }), [session, point])
+
+  if (!point || isWritingInModel(state) || state.preview || (state.mode === 'edit' && state.movable)) return null
+
+  return (
+    <div ref={element} className="handles">
+      <TodoButton session={session} />
+    </div>
+  )
+}
+
+export function TodoButton({ session }: { session: Session }) {
+  return (
+    <button className="plate todo-here" tabIndex={-1} aria-label="Add a to-do here" data-tip="Add a to-do here" onClick={session.todoAtSelection}>
+      <MapPinPlus size={17} />
+    </button>
   )
 }

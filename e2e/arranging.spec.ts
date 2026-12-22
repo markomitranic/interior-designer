@@ -173,7 +173,7 @@ test('the two handles on the selected piece move it and turn it', async ({ page 
 
   const turn = page.getByRole('button', { name: 'Turn', exact: true })
   await turn.hover()
-  await drag(page, await middleOf(turn), { x: -20, y: -90 })
+  await drag(page, await middleOf(turn), { x: -44, y: -90 })
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].turn).toBe(90)
   expect((await project.layout()).objects['Table 120×80'].at).toEqual(at)
 })

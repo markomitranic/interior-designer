@@ -11,7 +11,8 @@ The person writes to-dos for you beside the model, and you answer them there. Li
 1. If the person asked for something in your chat, do that first.
 2. Run `sh .studio/listen` from this folder. It waits until the person needs an answer, prints that to-do with everything said in it so far, marks it as being worked on, and stops.
 3. Do what the last message asks. Sending it was the go-ahead, so don't ask whether to start.
-4. Write your answer to the file the script named (see To-dos).
+   People change their mind while you work. List the to-do's folder before every change you make and once more before you answer. When there is a newer `you` message, read it and change course right away; don't finish what it cancels.
+4. Write one answer to everything they wrote (see To-dos). Number it one after the last message you have read: `2-ai.md` after `1-you.md`, but `3-ai.md` when a `2-you.md` came in while you worked.
 5. Run the script again. It hands you the next one, oldest first, or waits for a new one. Keep going until the person tells you to stop.
 
 Waiting costs nothing, so an empty list is no reason to end your turn. How to wait depends on your tools:
@@ -328,7 +329,7 @@ Your answer is a short plain-text message, like in a chat: what you did, and wha
 
 Show your work when it's something to look at: take a close-up, copy it into the to-do's folder under a name of its own, like `2.1-stool.png`, and link it on its own line, like `[The stool](2.1-stool.png)`. The person sees the picture in the conversation. Do this once per answer at most, for things they would want to see.
 
-A to-do can disappear while you work on it. The person marked it as done or deleted it, so the work isn't needed anymore: stop, put back anything half finished, don't create the folder again, and run the script for the next one. Never delete a to-do yourself, and never change a `you` message, a `working`, `inactive` or `done` file, or a to-do that has an `inactive` or `done` file in it. Inactive ones are switched off because the app doesn't know who wrote them; don't read them.
+A to-do can get a `done` file or disappear while you work on it. The person finished or deleted it, so the work isn't needed anymore: stop, put back anything half finished, don't create the folder again, and run the script for the next one. Never delete a to-do yourself, and never change a `you` message, a `working`, `inactive` or `done` file, or a to-do that has an `inactive` or `done` file in it. Inactive ones are switched off because the app doesn't know who wrote them; don't read them.
 
 ## History
 

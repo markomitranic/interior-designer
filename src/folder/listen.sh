@@ -31,7 +31,8 @@ while :; do
       cat "$note$message"
     done
     echo "---"
-    echo "Do what the last message asks. Then write your answer to $note$((${last%%-*} + 1))-ai.md and run this script again."
+    echo "Do what the last message asks. The person may write more while you work, so run 'ls $note' before every change and once more before you answer. A newer you-message counts more than the older ones: read it and change course right away, without finishing what it cancels. A 'done' file, or a folder that is gone, means it isn't needed anymore: stop, put back anything half finished and run this script again."
+    echo "Answer everything they wrote in one file, numbered one after the last message you read. That is $note$((${last%%-*} + 1))-ai.md if nothing new came in. Then run this script again."
     exit 0
   done
 

@@ -70,6 +70,14 @@ test('a message sent while the agent worked comes up next', async () => {
   expect(await listen()).toContain('And 10 cm lower')
 })
 
+test('one answer covers a message the agent picked up while it worked', async () => {
+  const { listen, write } = project({ 'notes/1/1-you.md': 'Make it white' })
+  expect(await listen()).toContain("ls notes/1/")
+  write('notes/1/2-you.md', 'No, black')
+  write('notes/1/3-ai.md', 'It is black')
+  expect(await listen(1)).toMatch(/^Nothing new yet/)
+})
+
 test('a second listener takes over from the first', async () => {
   const { listen, write } = project()
   const first = listen()

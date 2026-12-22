@@ -17,7 +17,6 @@ type Props = {
 }
 
 export function Composer({ session, state, placeholder, about, onPin, onCancel }: Props) {
-  const [sending, setSending] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const { text, attachments } = composedIn(state)
@@ -25,14 +24,10 @@ export function Composer({ session, state, placeholder, about, onPin, onCancel }
 
   useEffect(() => {
     if (!state.drawing) box.current?.focus({ preventScroll: true })
-  }, [state.drawing, state.newPiece, state.todo])
+  }, [state.drawing, state.talk])
 
   async function send() {
-    if (empty || sending) return
-
-    setSending(true)
     const problem = await session.send()
-    setSending(false)
     if (problem) toast(`Couldn’t send it. ${problem}`, { failed: true })
   }
 
@@ -67,7 +62,7 @@ export function Composer({ session, state, placeholder, about, onPin, onCancel }
             <MapPinPlus size={15} />
           </button>
         )}
-        <button type="submit" className="composer-send" disabled={empty || sending} aria-label="Send">
+        <button type="submit" className="composer-send" disabled={empty} aria-label="Send">
           <ArrowUp size={16} strokeWidth={2.4} />
         </button>
         <input ref={picker} type="file" multiple hidden onChange={event => {

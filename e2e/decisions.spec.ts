@@ -71,8 +71,8 @@ test('the project opens with the options the person picked last time', async ({ 
   await expect(page.getByTestId('details')).toContainText('White wardrobe')
 })
 
-test('accepting an option rewrites the code to keep only that option', async ({ page }) => {
-  const project = await openProject(page, 'Accepting', { 'scene.js': bedroom })
+test('accepting an option rewrites the code to keep only that option, and not a copy sent with a to-do', async ({ page }) => {
+  const project = await openProject(page, 'Accepting', { 'scene.js': bedroom, 'notes/a/1.1-copy.js': bedroom })
   await project.rendered()
 
   await page.getByRole('button', { name: 'Decisions' }).click()
@@ -85,6 +85,7 @@ test('accepting an option rewrites the code to keep only that option', async ({ 
   await expect(page.getByRole('button', { name: 'Decisions' })).toHaveCount(0)
 
   expect(await project.read('scene.js')).toBe(decided)
+  expect(await project.read('notes/a/1.1-copy.js')).toBe(bedroom)
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('White wardrobe')
 })

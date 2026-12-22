@@ -24,6 +24,8 @@ export type Panel = 'library' | 'camera' | 'todo' | 'decide' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 
+export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string }
+
 export type Compose = { text: string, attachments: Attachment[] }
 
 export type SessionState = {
@@ -51,14 +53,11 @@ export type SessionState = {
   groupable: boolean
   movable: boolean
   todos: Todo[]
-  todo: string | null
-  placing: boolean
-  draft: Spot | null
+  talk: Talk
   composing: Record<string, Compose>
-  newPiece: boolean
   drawing: boolean
   presence: Presence
-  unsaved: boolean
+  changed: boolean
   history: Snapshot[]
   preview: Snapshot | null
 }
@@ -72,10 +71,29 @@ const HEARTBEAT_FRESH = 30_000
 const BETWEEN_TODOS = 60_000
 const QUIET_AFTER = 180_000
 
-const NEW = 'new'
+const LIST: Talk = { at: 'list' }
 const nothing: Compose = { text: '', attachments: [] }
 
-export const composedIn = ({ composing, todo }: SessionState) => composing[todo ?? NEW] ?? nothing
+export const openTodoIn = ({ talk }: SessionState) => talk.at === 'todo' ? talk.id : null
+
+export const pointedAt = ({ talk, selection, selected }: SessionState) => talk.at === 'list' && selected.length === 1 ? selection : null
+
+export const inTodoPanel = ({ panel, sidebarOpen, preview }: SessionState) => panel === 'todo' && sidebarOpen && !preview
+
+export const isWritingInModel = (state: SessionState) => state.talk.at === 'spot' || (state.talk.at === 'todo' && !inTodoPanel(state))
+
+const boxOf = (state: SessionState) => openTodoIn(state) ?? 'new'
+
+export const composedIn = (state: SessionState) => state.composing[boxOf(state)] ?? nothing
+
+function createQueue() {
+  let last: Promise<unknown> = Promise.resolve()
+
+  return (task: () => Promise<unknown>) => {
+    last = last.then(task).catch(error => console.error(error))
+    return last
+  }
+}
 
 const affectsModel = (path: string) => !isNote(path) && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
 
@@ -114,14 +132,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     groupable: false,
     movable: false,
     todos: [],
-    todo: null,
-    placing: false,
-    draft: null,
+    talk: LIST,
     composing: {},
-    newPiece: false,
     drawing: false,
     presence: 'away',
-    unsaved: false,
+    changed: false,
     history: [],
     preview: null,
   })
@@ -133,17 +148,14 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let future: Layout[] = []
   let loaded: Loaded = { logs: [], levels: [], decisions: [] }
   let folding = false
-  let queue: Promise<unknown> = Promise.resolve()
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
   let changedAt = 0
 
-  const enqueue = (task: () => Promise<unknown>) => {
-    queue = queue.then(task).catch(error => console.error(error))
-    return queue
-  }
+  const enqueue = createQueue()
+  const enqueueTodo = createQueue()
 
-  const attempt = (task: () => Promise<unknown>) => new Promise<string | null>(resolve => enqueue(() => task().then(
+  const attempt = (task: () => Promise<unknown>) => new Promise<string | null>(resolve => enqueueTodo(() => task().then(
     () => resolve(null),
     error => {
       console.error(error)
@@ -196,7 +208,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const todos = await readTodos(folder)
     if (disposed || current !== reading) return
 
-    store.set(({ todo }) => ({ todos, todo: todos.some(({ id }) => id === todo) ? todo : null }))
+    store.set(({ talk }) => ({ todos, talk: talk.at === 'todo' && !todos.some(({ id }) => id === talk.id) ? LIST : talk }))
     await refreshPresence()
   }
 
@@ -243,9 +255,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function reselect(moved = false) {
-    const { selected, item } = store.get()
+    const { selected, selection, item } = store.get()
     const items = viewer.items()
-    const kept = select(selected, null, moved ? null : undefined)
+    const kept = select(selected, selection && viewer.findByName(selection.name), moved ? null : undefined)
     store.set({ items })
     if (!kept && items.some(({ name }) => name === item)) store.set({ item })
   }
@@ -264,7 +276,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     layout = next
     viewer.arrange(next)
     reselect(true)
-    store.set({ unsaved: demo })
+    store.set({ changed: true })
     enqueue(async () => { written = await writeLayout(folder, next) })
   }
 
@@ -473,7 +485,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const left = selected.filter(viewer.isShowing)
     if (left.length < selected.length) select(left)
 
-    store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items(), unsaved: demo }))
+    store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items(), changed: true }))
 
     enqueue(async () => {
       await writeChoices(folder, store.get().choices)
@@ -489,8 +501,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function click(clientX: number, clientY: number, adding: boolean) {
     const hit = viewer.pick(clientX, clientY)
 
-    if (store.get().placing) {
-      if (hit) store.set({ placing: false, draft: spotAt(hit.point, hit.object?.name ?? null) })
+    if (store.get().talk.at === 'placing') {
+      if (hit) store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
       return
     }
 
@@ -513,36 +525,47 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function compose(change: Partial<Compose>) {
-    store.set(state => ({ composing: { ...state.composing, [state.todo ?? NEW]: { ...composedIn(state), ...change } } }))
+    store.set(state => ({ composing: { ...state.composing, [boxOf(state)]: { ...composedIn(state), ...change } } }))
   }
 
-  function composedOn(): Spot | null {
-    const { draft, selection, selected, newPiece } = store.get()
-    if (draft || newPiece || !selection || selected.length !== 1) return draft
-    return spotAt(selection.point, selection.name)
+  function spotIn(state: SessionState): Spot | null {
+    if (state.talk.at === 'spot') return state.talk.spot
+    const piece = pointedAt(state)
+    return piece && spotAt(piece.point, piece.name)
   }
 
   async function send() {
     const state = store.get()
-    const { text, attachments } = composedIn(state)
-    if (!text.trim() && !attachments.length) return
+    const { talk } = state
+    const composed = composedIn(state)
+    const text = composed.text.trim()
+    if (!text && !composed.attachments.length) return null
 
-    const view = state.updatedAt ? await viewer.photograph('view', 1280, 'image/jpeg') : null
-    const written = state.newPiece && !state.todo ? `New piece for the library: ${text.trim()}` : text
-    const message = { text: written, attachments, view }
+    const box = boxOf(state)
+    const spot = spotIn(state)
+    const photograph = state.updatedAt ? viewer.photograph('view', 1280, 'image/jpeg') : null
+    const { [box]: _, ...composing } = state.composing
+    store.set({ composing })
 
-    if (state.todo) {
-      const open = (await readTodos(folder)).find(({ id }) => id === state.todo)
-      if (!open) throw new Error('This to-do isn’t in the folder anymore.')
-      await sendMessage(folder, open, message)
-    } else {
-      const id = await startTodo(folder, composedOn(), message)
-      if (!state.draft) store.set({ todo: id })
-    }
+    const problem = await attempt(async () => {
+      const message = { text: talk.at === 'piece' ? `New piece for the library: ${text}` : text, attachments: composed.attachments, view: await photograph }
+      let next = talk.at === 'spot' ? LIST : talk
 
-    const { [state.todo ?? NEW]: _, ...composing } = store.get().composing
-    store.set({ composing, draft: null, newPiece: false })
-    await refreshTodos()
+      if (talk.at === 'todo') {
+        const open = (await readTodos(folder)).find(({ id }) => id === talk.id)
+        if (!open) throw new Error('This to-do isn’t in the folder anymore.')
+        await sendMessage(folder, open, message)
+      } else {
+        const id = await startTodo(folder, spot, message)
+        if (talk.at !== 'spot') next = { at: 'todo', id }
+      }
+
+      await refreshTodos()
+      if (store.get().talk === talk) store.set({ talk: next })
+    })
+
+    if (problem) store.set(({ composing }) => ({ composing: { [box]: composed, ...composing } }))
+    return problem
   }
 
   async function completeTodo(id: string) {
@@ -563,7 +586,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function goToTodo(todo: Todo) {
-    store.set({ todo: todo.id, placing: false, draft: null })
+    store.set({ talk: { at: 'todo', id: todo.id } })
     if (!todo.pin) return
 
     const object = todo.pin.object ? viewer.findByName(todo.pin.object) : null
@@ -623,18 +646,19 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     viewer.putBack()
     select([])
-    store.set({ placing: false, draft: null })
+    if (store.get().talk.at !== 'todo') store.set({ talk: LIST })
     if (flat) viewer.stepInside()
     viewer.walk()
   }
 
   function setPanel(panel: Panel) {
-    store.set({ panel, todo: null, newPiece: false })
+    store.set(({ talk }) => ({ panel, talk: talk.at === 'todo' || talk.at === 'piece' ? LIST : talk }))
   }
 
   function openSidebar(sidebarOpen: boolean) {
     localStorage.setItem(SIDEBAR_OPEN, sidebarOpen ? 'yes' : 'no')
-    store.set({ sidebarOpen })
+    const open = store.get().todos.find(({ id }) => id === openTodoIn(store.get()))
+    store.set({ sidebarOpen, ...(!sidebarOpen && open && !open.pin && { talk: LIST }) })
   }
 
   function showTodos() {
@@ -701,7 +725,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
       await acceptOption(folder, decision, kept)
       if (gone.length) setLayout(without(layout, gone))
-      store.set({ unsaved: demo })
+      store.set({ changed: true })
     },
     setMode,
     setPanel,
@@ -721,25 +745,25 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     startTodo() {
       if (demo) return showTodos()
-      if (!viewer.isWalking()) return store.set({ placing: true, draft: null, todo: null, newPiece: false })
+      if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' } })
 
       const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
       if (!hit) return
       viewer.stopWalking()
-      store.set({ draft: spotAt(hit.point, hit.object?.name ?? null), todo: null })
+      store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
     },
     todoAtSelection() {
       if (demo) return showTodos()
       const selection = store.get().selection
-      if (selection) store.set({ placing: false, todo: null, newPiece: false, draft: spotAt(selection.point, selection.name) })
+      if (selection) store.set({ talk: { at: 'spot', spot: spotAt(selection.point, selection.name) } })
     },
-    cancelTodo: () => store.set({ placing: false, draft: null, newPiece: false }),
+    closeTodo: () => store.set({ talk: LIST }),
     goToTodo,
-    openTodo: (todo: string | null) => store.set({ todo, placing: false, draft: null }),
+    openTodo: (id: string) => store.set({ talk: { at: 'todo', id } }),
     write: (text: string) => compose({ text }),
     attach(attachments: Attachment[]) {
-      const { draft, todo } = store.get()
-      if (demo || (!draft && !todo)) showTodos()
+      const { talk } = store.get()
+      if (demo || (talk.at !== 'spot' && talk.at !== 'todo')) showTodos()
       if (demo) return
       compose({ attachments: [...composedIn(store.get()).attachments, ...attachments] })
     },
@@ -752,9 +776,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     askForPiece() {
       select([])
       showTodos()
-      store.set({ newPiece: true, placing: false, draft: null })
+      store.set({ talk: { at: 'piece' } })
     },
-    send: () => attempt(send),
+    send,
     completeTodo: (id: string) => attempt(() => completeTodo(id)),
     reopenTodo: (id: string) => attempt(async () => {
       await unmarkDone(folder, id)

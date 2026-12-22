@@ -156,7 +156,8 @@
   overflow-wrap: anywhere;
 }
 
-.todo-text small {
+.todo-text small,
+.todos-inactive small {
   display: block;
   margin-top: 1px;
   color: var(--muted);

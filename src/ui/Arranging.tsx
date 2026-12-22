@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Vector3Tuple } from 'three'
 import type { Session } from '../session/session'
 import type { Action, Guides as ViewerGuides, Plane } from '../viewer/arrange'
+import { TodoButton } from './Pins'
 import './Arranging.css'
 
 export function Crosshair({ session }: { session: Session }) {
@@ -58,7 +59,7 @@ type Drawn = {
 const MIN_LINE = 10
 const MIN_LABEL = 46
 const ASIDE = 20
-const HANDLES = { width: 136, height: 44, below: 24, margin: 76 }
+const HANDLES = { width: 180, height: 44, below: 24, margin: 98 }
 
 const moves: Record<Plane, string> = {
   map: 'Move',
@@ -120,7 +121,7 @@ function handlesAt(centre: Seen, corners: Seen[]): Point | null {
   }
 }
 
-export function Guides({ session }: { session: Session }) {
+export function Guides({ session, writing }: { session: Session, writing: boolean }) {
   const [drawn, setDrawn] = useState<Drawn | null>(null)
 
   useEffect(() => {
@@ -189,8 +190,9 @@ export function Guides({ session }: { session: Session }) {
         )}
       </div>
 
-      {drawn.handles && (
+      {drawn.handles && !writing && (
         <div className="handles" style={{ transform: `translate3d(${drawn.handles.x}px, ${drawn.handles.y}px, 0) translate(-50%, -50%)` }}>
+          <TodoButton session={session} />
           {drawn.handles.plane !== 'map' && (
             <Handle label="Raise or lower" onTake={event => session.viewer.takeHandle('lift', event)}>
               <MoveVertical size={18} />

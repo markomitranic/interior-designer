@@ -1,5 +1,6 @@
 import { parse, type AnyNode, type CallExpression, type ImportDeclaration, type Program, type Property, type SpreadElement } from 'acorn'
-import { listFiles, writeFile, type Folder } from '../folder/files'
+import { writeFile, type Folder } from '../folder/files'
+import { readSources } from './history'
 
 const MODULE = 'interior-designer'
 
@@ -128,10 +129,7 @@ function rewrite(source: string, decision: string, option: string) {
 }
 
 export async function acceptOption(folder: Folder, decision: string, option: string) {
-  const scripts = (await listFiles(folder)).filter(({ path }) => /\.m?js$/.test(path))
-
-  for (const { path, file } of scripts) {
-    const source = await file.text()
+  for (const [path, source] of await readSources(folder)) {
     if (!source.includes(decision)) continue
 
     const next = rewrite(source, decision, option)

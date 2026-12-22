@@ -27,8 +27,9 @@ export function useDrops(session: Session) {
     }
 
     const paste = (event: ClipboardEvent) => {
-      const files = event.clipboardData?.files
-      if (!files?.length) return
+      const { files, types = [] } = event.clipboardData ?? {}
+      const isFormattedText = types.includes('text/html') && types.includes('text/plain')
+      if (!files?.length || isFormattedText) return
       event.preventDefault()
       session.attach(attached(files))
     }

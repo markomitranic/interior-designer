@@ -44,7 +44,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       switch (event.key.toLowerCase()) {
         case 'escape':
           if (state.mode === 'view') session.setMode('edit')
-          else if (state.placing || state.draft) session.cancelTodo()
+          else if (state.talk.at === 'placing' || state.talk.at === 'spot') session.closeTodo()
           else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break

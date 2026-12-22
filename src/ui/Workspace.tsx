@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Opened } from '../folder/projects'
-import { createSession, type Session } from '../session/session'
+import { createSession, isWritingInModel, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
@@ -11,7 +11,7 @@ import { FrameRate } from './FrameRate'
 import { Height } from './Height'
 import { HistoryPanel, PreviewBanner } from './History'
 import { ModeSwitch } from './ModeSwitch'
-import { Pins } from './Pins'
+import { Pins, TodoHere } from './Pins'
 import { ProjectBar } from './ProjectBar'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
@@ -56,6 +56,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
 
   const planning = state.mode === 'edit' && !state.preview
   const viewing = state.mode === 'view'
+  const placing = state.talk.at === 'placing'
 
   useShortcuts(session, showingHistory, showHistory)
   useAnswers(session, state)
@@ -63,8 +64,9 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const saving = useSaveDemo(session, project, onOpen)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
-      {planning && <Guides session={session} />}
+    <div className={`overlays ${placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
+      {planning && <Guides session={session} writing={isWritingInModel(state)} />}
+      <TodoHere session={session} state={state} />
       {planning && <Crosshair session={session} />}
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} />
@@ -75,9 +77,9 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {viewing && <Walking />}
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} saving={project.demo ? saving : null} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
-      {project.demo && !state.preview && <DemoNotice changed={state.unsaved} saving={saving} />}
+      {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
-      {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
+      {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
       {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}
       {showingHistory && <HistoryPanel session={session} state={state} onClose={() => showHistory(false)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
