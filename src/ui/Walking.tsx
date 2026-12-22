@@ -1,12 +1,16 @@
 import { Mouse, MousePointerClick } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { isTyping } from '../dom'
 import './Walking.css'
 
-export function Walking() {
+export function useHeldKeys() {
   const [held, setHeld] = useState<string[]>([])
 
   useEffect(() => {
-    const press = ({ code }: KeyboardEvent) => setHeld(codes => codes.includes(code) ? codes : [...codes, code])
+    const press = ({ code, target, metaKey, ctrlKey, altKey }: KeyboardEvent) => {
+      if (isTyping(target) || metaKey || ctrlKey || altKey) return
+      setHeld(codes => codes.includes(code) ? codes : [...codes, code])
+    }
     const release = ({ code }: KeyboardEvent) => setHeld(codes => codes.filter(other => other !== code))
     window.addEventListener('keydown', press)
     window.addEventListener('keyup', release)
@@ -16,6 +20,12 @@ export function Walking() {
     }
   }, [])
 
+  return held
+}
+
+export function Walking() {
+  const held = useHeldKeys()
+
   return (
     <div className="walk-controls" data-testid="walking">
       <span className="walk-dot" />
@@ -24,18 +34,30 @@ export function Walking() {
   )
 }
 
-export function WalkingKeys({ held }: { held: string[] }) {
-  const cap = (label: string, code: string) => <kbd className={held.includes(code) ? 'held' : undefined}>{label}</kbd>
+type Held = { held: string[] }
+
+const capsFor = (held: string[]) => (label: string, code: string) => <kbd className={held.includes(code) ? 'held' : undefined}>{label}</kbd>
+
+export function MoveKeys({ held }: Held) {
+  const cap = capsFor(held)
 
   return (
-    <dl>
+    <dt className="walk-keys">
+      {cap('W', 'KeyW')}
+      {cap('A', 'KeyA')}
+      {cap('S', 'KeyS')}
+      {cap('D', 'KeyD')}
+    </dt>
+  )
+}
+
+export function WalkingKeys({ held }: Held) {
+  const cap = capsFor(held)
+
+  return (
+    <dl className="key-strip">
       <div>
-        <dt className="walk-keys">
-          {cap('W', 'KeyW')}
-          {cap('A', 'KeyA')}
-          {cap('S', 'KeyS')}
-          {cap('D', 'KeyD')}
-        </dt>
+        <MoveKeys held={held} />
         <dd>Walk</dd>
       </div>
       <div>

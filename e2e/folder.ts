@@ -123,6 +123,8 @@ export async function clickCentre(page: Page) {
   await page.mouse.click(width / 2, height / 2)
 }
 
+export const dismissMovingHint = (page: Page) => page.getByRole('button', { name: 'Don’t show this again' }).click()
+
 export async function togglePlan(page: Page) {
   await page.keyboard.press('v')
   await page.waitForTimeout(800)

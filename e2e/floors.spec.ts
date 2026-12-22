@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openProject, scene, togglePlan } from './folder'
+import { dismissMovingHint, openProject, scene, togglePlan } from './folder'
 
 const house = scene(`
 const slab = (name, level, across, top, thickness, color) => {
@@ -38,6 +38,7 @@ export default new THREE.Group().add(floor)
 `),
   })
   await project.rendered()
+  await dismissMovingHint(page)
   await togglePlan(page)
   await page.mouse.move(500, 700)
   const contrast = async () => {
@@ -55,6 +56,7 @@ export default new THREE.Group().add(floor)
 test('on an upper floor, everything below it turns greyish', async ({ page }) => {
   const project = await openProject(page, 'Greyed', { 'scene.js': house, 'layout.json': layout })
   await project.rendered()
+  await dismissMovingHint(page)
   await page.mouse.move(400, 700)
   const colourfulness = async (x: number, y: number) => {
     const spots = await pixels(page, x, y, 12, 12)

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, dismissMovingHint, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -475,6 +475,7 @@ export default new THREE.Group().add(slab('Floor', 8, -0.01, '#808080'), slab('R
 `),
   })
   await project.rendered()
+  await dismissMovingHint(page)
 
   const rugArea = async () => {
     const shot = await page.screenshot()

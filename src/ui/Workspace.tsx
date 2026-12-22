@@ -11,6 +11,7 @@ import { FrameRate } from './FrameRate'
 import { Height } from './Height'
 import { HistoryPanel, PreviewBanner } from './History'
 import { ModeSwitch } from './ModeSwitch'
+import { MovingHint } from './MovingHint'
 import { Pins, TodoHere } from './Pins'
 import { ProjectBar } from './ProjectBar'
 import { Ruler } from './Ruler'
@@ -83,6 +84,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <ViewBar session={session} state={state} />}
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
+      {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} />}
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} saving={project.demo ? saving : null} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}

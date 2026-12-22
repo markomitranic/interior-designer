@@ -1,0 +1,44 @@
+import { Mouse, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { MoveKeys, useHeldKeys } from './Walking'
+import './MovingHint.css'
+
+const MOVING_HINT = 'moving-hint'
+const moves = ['KeyW', 'KeyA', 'KeyS', 'KeyD']
+
+export function MovingHint({ writing }: { writing: boolean }) {
+  const [shown, setShown] = useState(() => localStorage.getItem(MOVING_HINT) !== 'no')
+  const held = useHeldKeys()
+  const moving = moves.some(code => held.includes(code))
+
+  useEffect(() => {
+    if (moving) setShown(false)
+  }, [moving])
+
+  useEffect(() => {
+    const press = ({ target }: PointerEvent) => target instanceof HTMLCanvasElement && setShown(false)
+    window.addEventListener('pointerdown', press)
+    return () => window.removeEventListener('pointerdown', press)
+  }, [])
+
+  function dismiss() {
+    localStorage.setItem(MOVING_HINT, 'no')
+    setShown(false)
+  }
+
+  return (
+    <aside className={`moving-hint ${shown && !writing ? '' : 'gone'}`} aria-label="How to move around">
+      <dl className="key-strip">
+        <div>
+          <dt><Mouse strokeWidth={1.5} /></dt>
+          <dd>Click and drag to turn the camera</dd>
+        </div>
+        <div>
+          <MoveKeys held={held} />
+          <dd>Move</dd>
+        </div>
+      </dl>
+      <button className="icon-button small" onClick={dismiss} aria-label="Don’t show this again" title="Don’t show this again"><X size={15} /></button>
+    </aside>
+  )
+}

@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test'
+import { dismissMovingHint, openProject, scene } from './folder'
+
+test.use({ channel: 'chromium' })
+
+const room = scene(`
+const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10), new THREE.MeshBasicMaterial({ color: '#808080' }))
+floor.name = 'Floor'
+
+const wall = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 0.1), new THREE.MeshBasicMaterial({ color: '#0000ff' }))
+wall.name = 'Wall'
+wall.position.set(0, 1.5, -4)
+export default new THREE.Group().add(floor, wall)
+`)
+
+const hint = (page: Page) => page.getByRole('complementary', { name: 'How to move around' })
+
+async function open(page: Page, name: string) {
+  const project = await openProject(page, name, { 'scene.js': room })
+  await project.rendered()
+  await expect(hint(page)).toBeVisible()
+}
+
+async function viewAndBack(page: Page) {
+  await page.waitForTimeout(500)
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' }).click()
+  await expect(page.getByTestId('walking')).toBeVisible()
+  await expect(hint(page)).toHaveCount(0)
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('walking')).toBeHidden()
+}
+
+test('the hint leaves once you move or drag, and comes back every time you enter Edit', async ({ page }) => {
+  await open(page, 'Learning to move')
+  await page.keyboard.press('w')
+  await expect(hint(page)).toBeHidden()
+
+  await viewAndBack(page)
+  await expect(hint(page)).toBeVisible()
+  await page.mouse.move(640, 400)
+  await page.mouse.down()
+  await page.mouse.move(700, 400, { steps: 4 })
+  await page.mouse.up()
+  await expect(hint(page)).toBeHidden()
+})
+
+test('the X turns the hint off for good', async ({ page }) => {
+  await open(page, 'Knows the keys')
+  await dismissMovingHint(page)
+  await expect(hint(page)).toBeHidden()
+
+  await viewAndBack(page)
+  await expect(hint(page)).toBeHidden()
+
+  await page.reload()
+  await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' })).toBeEnabled()
+  await expect(hint(page)).toBeHidden()
+})
+
+test('the hint stays out of the way of a to-do written where you were looking', async ({ page }) => {
+  await open(page, 'Writing first')
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' }).click()
+  await expect(page.getByTestId('walking')).toBeVisible()
+  await page.waitForTimeout(800)
+  await page.keyboard.press('n')
+  await page.getByPlaceholder('What should change here?').pressSequentially('wasd')
+  await expect(hint(page)).toBeHidden()
+
+  await page.keyboard.press('Escape')
+  await expect(hint(page)).toBeVisible()
+})

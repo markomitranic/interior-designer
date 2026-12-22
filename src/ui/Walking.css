@@ -20,6 +20,10 @@
   position: absolute;
   bottom: 22px;
   left: 50%;
+  transform: translateX(-50%);
+}
+
+.key-strip {
   display: flex;
   align-items: flex-end;
   gap: 2.15em;
@@ -31,22 +35,21 @@
   -webkit-backdrop-filter: var(--blur);
   color: #fff;
   font-size: 13px;
-  transform: translateX(-50%);
 }
 
-.walk-controls dl div {
+.key-strip div {
   display: grid;
   justify-items: center;
   gap: 0.55em;
 }
 
-.walk-controls dt svg {
+.key-strip dt svg {
   display: block;
   width: 2.6em;
   height: 2.6em;
 }
 
-.walk-controls dd {
+.key-strip dd {
   margin: 0;
   font-weight: 580;
   white-space: nowrap;
@@ -72,7 +75,7 @@
   grid-column: 1;
 }
 
-.walk-controls kbd {
+.key-strip kbd {
   display: grid;
   place-items: center;
   min-width: 2.6em;
@@ -88,7 +91,7 @@
   transition: background 0.1s, color 0.1s, transform 0.1s;
 }
 
-.walk-controls kbd.held {
+.key-strip kbd.held {
   border-color: #fff;
   background: var(--enamel);
   transform: translateY(1px);

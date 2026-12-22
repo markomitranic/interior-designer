@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { dismissMovingHint, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 test.use({ channel: 'chromium' })
 
@@ -169,6 +169,7 @@ test('from above you look around from where you are, and View from the plan step
 test('from above, View shows the roof whatever the walls are set to, and Edit takes it off again', async ({ page }) => {
   const project = await openProject(page, 'Whole', { 'scene.js': roofed })
   await project.rendered()
+  await dismissMovingHint(page)
   await togglePlan(page)
   await pickWalls(page, 'Walls down')
   const green = async () => {
