@@ -5,10 +5,17 @@ import { boxAround, isShown, ownBox } from './bounds'
 import type { Landing } from './landing'
 import { placementOf, put, tuple, type Pieces } from './pieces'
 
+export type Action = 'move' | 'lift' | 'turn'
+
+export type Plane = 'map' | 'wall' | 'floor'
+
 export type Guides = {
   distances: { from: THREE.Vector3Tuple, to: THREE.Vector3Tuple, length: number }[]
   ghosts: THREE.Vector3Tuple[][]
   turn: { x: number, y: number, degrees: number, snapped: boolean } | null
+  height: { x: number, y: number, above: number } | null
+  handles: { centre: THREE.Vector3Tuple, corners: THREE.Vector3Tuple[], plane: Plane } | null
+  doing: { action: Action, plane: Plane, fromHandle: boolean, held: boolean } | null
 }
 
 type Start = { piece: THREE.Object3D, from: Placement }
@@ -16,7 +23,9 @@ type Start = { piece: THREE.Object3D, from: Placement }
 type Track = (clientX: number, clientY: number) => THREE.Vector3 | null
 
 type Gesture = {
-  mode: 'move' | 'turn'
+  mode: Action
+  fromHandle: boolean
+  held: boolean
   track: Track
   slide: ReturnType<Landing['slide']>
   starts: Start[]
@@ -27,6 +36,11 @@ type Gesture = {
   travel: number
   pointer: { x: number, y: number }
   degrees: number
+  startY: number
+  perPixel: number
+  rise: number
+  ledges: number[]
+  floor: number
   snap: boolean
 }
 
@@ -50,6 +64,9 @@ const EYE_LEVEL = 0.6
 const FARTHEST = 30
 const DEGREES_PER_PIXEL = 0.5
 const GAP = 0.05
+const LEDGE_REACH = 0.04
+const STEEPEST = 0.35
+const STEP = 0.05
 
 const angleOf = (point: THREE.Vector3, pivot: THREE.Vector3) => Math.atan2(-(point.z - pivot.z), point.x - pivot.x)
 
@@ -63,6 +80,10 @@ function outlineOf(object: THREE.Object3D, hung: boolean): THREE.Vector3Tuple[] 
     ? [[min.x, min.y, min.z], [max.x, min.y, min.z], [max.x, max.y, min.z], [min.x, max.y, min.z]]
     : [[min.x, min.y, min.z], [max.x, min.y, min.z], [max.x, min.y, max.z], [min.x, min.y, max.z]]
   return corners.map(([x, y, z]) => tuple(new THREE.Vector3(x, y, z).applyMatrix4(object.matrixWorld)))
+}
+
+function cornersOf({ min, max }: THREE.Box3): THREE.Vector3Tuple[] {
+  return [min.y, max.y].flatMap(y => [[min.x, y, min.z], [max.x, y, min.z], [min.x, y, max.z], [max.x, y, max.z]] as THREE.Vector3Tuple[])
 }
 
 export function createArrange({ canvas, camera, pieces, landing, hit, invalidate, onArranged }: Options) {
@@ -95,6 +116,19 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     return front && selected.includes(front) ? found.point : null
   }
 
+  function metresPerPixel(at: THREE.Vector3) {
+    if (isFlat()) return 0
+    const eye = camera().getWorldPosition(new THREE.Vector3())
+    return at.distanceTo(eye) * 2 * Math.tan(THREE.MathUtils.degToRad((camera() as THREE.PerspectiveCamera).fov) / 2) / canvas.clientHeight
+  }
+
+  function risePerPixel(at: THREE.Vector3) {
+    if (isFlat()) return 0
+    const raised = at.clone().setY(at.y + STEP).project(camera())
+    const pixels = (raised.y - at.clone().project(camera()).y) * canvas.clientHeight / 2
+    return STEP / Math.max(pixels, STEEPEST * STEP / metresPerPixel(at))
+  }
+
   function trackFrom(grabbed: THREE.Vector3, startX: number, startY: number): Track {
     const eye = camera().getWorldPosition(new THREE.Vector3())
 
@@ -106,7 +140,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       }
     }
 
-    const perPixel = grabbed.distanceTo(eye) * 2 * Math.tan(THREE.MathUtils.degToRad((camera() as THREE.PerspectiveCamera).fov) / 2) / canvas.clientHeight
+    const perPixel = metresPerPixel(grabbed)
     const right = new THREE.Vector3().setFromMatrixColumn(camera().matrixWorld, 0).setY(0).normalize()
     const ahead = new THREE.Vector3().crossVectors(UP, right)
     return (clientX, clientY) => grabbed.clone()
@@ -121,16 +155,33 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function claims(event: PointerEvent) {
+    if (gesture?.held) return true
     if (event.pointerType === 'touch' || (event.button !== 0 && event.button !== 2)) return false
     const grabbed = grip(event.clientX, event.clientY)
     if (!grabbed) return false
 
+    begin(event.button === 2 || event.altKey ? 'turn' : 'move', event, grabbed, false)
+    return true
+  }
+
+  function takeHandle(mode: Action, event: PointerEvent) {
+    if (!editable || !planning || !selected.length || event.pointerType === 'touch' || event.button !== 0) return
+    const centre = boxAround(selected).getCenter(new THREE.Vector3())
+    begin(mode, event, trackFrom(centre, event.clientX, event.clientY)(event.clientX, event.clientY) ?? centre, true)
+    changed()
+  }
+
+  const isHung = () => selected.length === 1 && landing.hangs(selected[0])
+
+  function begin(mode: Action, event: PointerEvent, grabbed: THREE.Vector3, fromHandle: boolean) {
     const box = boxAround(selected)
     const pivot = box.getCenter(new THREE.Vector3()).setY(box.min.y)
     gesture = {
-      mode: event.button === 2 || event.altKey ? 'turn' : 'move',
+      mode,
+      fromHandle,
+      held: false,
       track: trackFrom(grabbed, event.clientX, event.clientY),
-      slide: !isFlat() && selected.length === 1 && landing.hangs(selected[0]) ? landing.slide(selected[0], event.clientX, event.clientY) : null,
+      slide: !isFlat() && isHung() ? landing.slide(selected[0], event.clientX, event.clientY) : null,
       starts: selected.map(piece => ({ piece, from: placementOf(piece) })),
       ghosts: selected.map(piece => outlineOf(piece, landing.hangs(piece))),
       grabbed,
@@ -139,10 +190,13 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       travel: 0,
       pointer: { x: event.clientX, y: event.clientY },
       degrees: 0,
-      snap: event.shiftKey,
+      startY: event.clientY,
+      perPixel: risePerPixel(box.getCenter(new THREE.Vector3())),
+      rise: 0,
+      ledges: mode === 'lift' && selected.length === 1 && !isHung() ? landing.ledgesUnder(selected[0]) : [],
+      floor: landing.floorUnder(selected[0]),
+      snap: !event.ctrlKey,
     }
-
-    return true
   }
 
   function turned({ starts, degrees, snap }: Gesture) {
@@ -160,10 +214,23 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     }
   }
 
-  function slideOrMove({ slide, track, starts, grabbed }: Gesture, { clientX, clientY }: PointerEvent) {
+  function applyLift({ starts, pivot, rise, ledges, floor, snap }: Gesture) {
+    const lowest = Math.min(floor, pivot.y)
+    const free = Math.max(lowest, pivot.y + rise)
+    const nearest = ledges.toSorted((one, other) => Math.abs(one - free) - Math.abs(other - free)).at(0)
+    const bottom = snap && nearest !== undefined && Math.abs(nearest - free) < LEDGE_REACH ? nearest : free
+    for (const { piece, from } of starts) put(piece, { at: [from.at[0], from.at[1] + bottom - pivot.y, from.at[2]], turn: from.turn })
+  }
+
+  function lift(gesture: Gesture, { clientY }: PointerEvent) {
+    gesture.rise = (gesture.startY - clientY) * gesture.perPixel
+    applyLift(gesture)
+  }
+
+  function slideOrMove({ slide, track, starts, grabbed, fromHandle }: Gesture, { clientX, clientY }: PointerEvent) {
     if (slide) {
       const spot = slide(clientX, clientY)
-      if (spot) put(starts[0].piece, spot)
+      if (spot) put(starts[0].piece, fromHandle ? { ...spot, at: [spot.at[0], starts[0].from.at[1], spot.at[2]] } : spot)
       return
     }
 
@@ -196,16 +263,22 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
 
     gesture.travel += Math.hypot(event.movementX, event.movementY)
     gesture.pointer = { x: event.clientX, y: event.clientY }
-    gesture.snap = event.shiftKey
+    gesture.snap = !event.ctrlKey
     if (gesture.travel < DRAG_START) return
 
     if (gesture.mode === 'move') slideOrMove(gesture, event)
+    else if (gesture.mode === 'lift') lift(gesture, event)
     else turn(gesture, event)
     changed()
   }
 
   function finish() {
     if (!gesture) return
+    if (gesture.fromHandle && !gesture.held && gesture.travel < DRAG_START) {
+      gesture.held = true
+      changed()
+      return
+    }
 
     const done = gesture
     gesture = null
@@ -215,22 +288,26 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     onArranged(Object.fromEntries(done.starts.map(({ piece }) => [pieces.nameOf(piece)!, placementOf(piece)])))
   }
 
-  function cancel(event: KeyboardEvent) {
-    if (!gesture || event.key !== 'Escape') return
-
-    event.stopPropagation()
-    for (const { piece, from } of gesture.starts) put(piece, from)
+  function putBack() {
+    for (const { piece, from } of gesture?.starts ?? []) put(piece, from)
     gesture = null
     changed()
   }
 
-  function snap(event: KeyboardEvent) {
-    if (event.key !== 'Shift' || gesture?.mode !== 'turn') return
+  function cancel(event: KeyboardEvent) {
+    if (!gesture || event.key !== 'Escape') return
+    event.stopPropagation()
+    putBack()
+  }
 
-    gesture.snap = event.type === 'keydown'
+  function snap(event: KeyboardEvent) {
+    if (event.key !== 'Control' || !gesture || gesture.mode === 'move') return
+
+    gesture.snap = event.type === 'keyup'
     if (gesture.travel < DRAG_START) return
 
-    applyTurn(gesture)
+    if (gesture.mode === 'turn') applyTurn(gesture)
+    else applyLift(gesture)
     changed()
   }
 
@@ -269,16 +346,28 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     return { ...pointer, degrees: snap ? placement(starts[0].from.at, starts[0].from.turn + degrees).turn : degrees, snapped: snap }
   }
 
+  function height(): Guides['height'] {
+    if (!gesture || gesture.travel < DRAG_START) return null
+    if (gesture.mode !== 'lift' && (!gesture.slide || gesture.fromHandle || gesture.mode === 'turn')) return null
+    return { ...gesture.pointer, above: boxAround(selected).min.y - gesture.floor }
+  }
+
   function measure(): Guides | null {
     if (!planning || !selected.length) return null
 
     const shown = selected.filter(isShown)
     if (!shown.length) return null
 
+    const around = boxAround(shown)
     return {
-      distances: wallsFrom(boxAround(shown)),
+      distances: wallsFrom(around),
       ghosts: gesture && gesture.travel >= DRAG_START ? gesture.ghosts : [],
       turn: turning(),
+      height: height(),
+      handles: gesture ? null : { centre: tuple(around.getCenter(new THREE.Vector3())), corners: cornersOf(around), plane: isFlat() ? 'map' : isHung() ? 'wall' : 'floor' },
+      doing: gesture && (gesture.held || gesture.travel >= DRAG_START)
+        ? { action: gesture.mode, plane: isFlat() ? 'map' : gesture.slide ? 'wall' : 'floor', fromHandle: gesture.fromHandle, held: gesture.held }
+        : null,
     }
   }
 
@@ -313,6 +402,8 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   return {
     select,
     claims,
+    takeHandle,
+    isHolding: () => gesture?.held === true,
     grabs: (clientX: number, clientY: number) => grip(clientX, clientY) !== null,
     guides,
     beside,
@@ -322,12 +413,11 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     },
     setPlanning(next: boolean) {
       planning = next
-      gesture = null
-      changed()
+      putBack()
     },
     setEditable(next: boolean) {
       editable = next
-      if (!next) gesture = null
+      if (!next) putBack()
     },
     dispose() {
       window.removeEventListener('pointermove', move)

@@ -23,6 +23,7 @@ const FLAT_ENOUGH = 0.7
 const RUG = 0.05
 const TABLETOP = { across: 0.6, tall: 0.7 }
 const FARTHEST = 40
+const SKY = 50
 
 function normalOf(hit: THREE.Intersection) {
   return (hit.face?.normal ?? UP).clone().transformDirection(hit.object.matrixWorld)
@@ -39,10 +40,20 @@ export function createLanding({ canvas, camera, pieces }: Options) {
     return ray
   }
 
+  const floorUnder = (piece: THREE.Object3D) => floorOf(pieces.root(), levelOf(piece) ?? 0) ?? 0
+
   function hangs(piece: THREE.Object3D) {
     const box = measuredBox(piece)
-    const floor = floorOf(pieces.root(), levelOf(piece) ?? 0) ?? 0
-    return box.max.z - box.min.z < THIN && placementOf(piece).at[1] + box.min.y - floor > HANGS_ABOVE
+    const { x: across, z: deep } = box.getSize(new THREE.Vector3())
+    return deep < THIN && deep * 2 <= across && placementOf(piece).at[1] + box.min.y - floorUnder(piece) > HANGS_ABOVE
+  }
+
+  function ledgesUnder(piece: THREE.Object3D) {
+    const { x, z } = boxAround([piece]).getCenter(new THREE.Vector3())
+    return new THREE.Raycaster(new THREE.Vector3(x, SKY, z), DOWN)
+      .intersectObjects(pieces.surfaces(mesh => pieces.pieceOf(mesh) !== piece), false)
+      .filter(hit => normalOf(hit).y > FLAT_ENOUGH)
+      .map(({ point }) => point.y)
   }
 
   function onWall(ray: THREE.Raycaster, surfaces: THREE.Object3D[]) {
@@ -126,7 +137,7 @@ export function createLanding({ canvas, camera, pieces }: Options) {
     }
   }
 
-  return { hangs, slide, dropping, rayAt }
+  return { hangs, floorUnder, ledgesUnder, slide, dropping, rayAt }
 }
 
 export type Landing = ReturnType<typeof createLanding>

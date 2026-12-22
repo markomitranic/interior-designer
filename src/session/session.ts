@@ -474,9 +474,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   let travel = 0
+  let pressed = false
 
   function press() {
     travel = 0
+    pressed = !viewer.isHolding()
   }
 
   function track(event: PointerEvent) {
@@ -484,7 +486,9 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   function release(event: PointerEvent) {
-    if (event.button !== 0 || travel > CLICK_SLOP) return
+    const clicked = pressed && event.button === 0 && travel <= CLICK_SLOP
+    pressed = false
+    if (!clicked) return
     click(event.clientX, event.clientY, event.shiftKey)
   }
 

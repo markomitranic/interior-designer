@@ -1,0 +1,12 @@
+.frame-rate {
+  position: fixed;
+  right: 1px;
+  bottom: 1px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(20, 22, 21, 0.55);
+  color: #fff;
+  font: 600 9px/12px var(--font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

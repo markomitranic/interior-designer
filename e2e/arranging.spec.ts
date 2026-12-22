@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openProject, scene } from './folder'
 
 const room = scene(`
@@ -130,30 +130,124 @@ test('right-dragging the selected piece turns it where it stands', async ({ page
   expect(at[2]).toBeCloseTo(0, 2)
 })
 
-test('holding shift while turning snaps a crooked piece to 15° directions, and letting go frees it again', async ({ page }) => {
+test('turning snaps a crooked piece to 15° directions, and holding Ctrl frees it', async ({ page }) => {
   const project = await openProject(page, 'Snapping', { 'scene.js': room, 'layout.json': layoutOf().replace('"turn": 0', '"turn": 7') })
   await project.rendered()
   const middle = await centre(page)
-  const label = page.locator('.guide-label.turn')
+  const label = page.locator('.guide-label.reading')
 
   await page.mouse.click(middle.x, middle.y)
   await page.mouse.move(middle.x + 60, middle.y)
   await page.mouse.down({ button: 'right' })
   await page.mouse.move(middle.x + 60, middle.y - 50, { steps: 6 })
-  await expect(label).toHaveText('+40°')
-
-  await page.keyboard.down('Shift')
   await expect(label).toHaveText('45°')
-  await page.keyboard.up('Shift')
-  await expect(label).toHaveText('+40°')
 
-  await page.keyboard.down('Shift')
+  await page.keyboard.down('Control')
+  await expect(label).toHaveText('+40°')
+  await page.keyboard.up('Control')
+  await expect(label).toHaveText('45°')
+
   await page.mouse.move(middle.x + 5, middle.y - 60, { steps: 6 })
   await expect(label).toHaveText('90°')
   await page.mouse.up({ button: 'right' })
-  await page.keyboard.up('Shift')
 
   await expect.poll(async () => (await project.layout()).objects['Table 120×80']).toEqual({ at: [0, 0, 0], turn: 90 })
+})
+
+async function middleOf(handle: Locator) {
+  const { x, y, width, height } = (await handle.boundingBox())!
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+test('the two handles on the selected piece move it and turn it', async ({ page }) => {
+  const project = await open(page, 'Handles')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+
+  const move = page.getByRole('button', { name: 'Move', exact: true })
+  await move.hover()
+  await drag(page, await middleOf(move), { x: 120, y: 0 })
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  expect((await project.layout()).objects['Table 120×80'].turn).toBe(0)
+  const { at } = (await project.layout()).objects['Table 120×80']
+
+  const turn = page.getByRole('button', { name: 'Turn', exact: true })
+  await turn.hover()
+  await drag(page, await middleOf(turn), { x: -20, y: -90 })
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].turn).toBe(90)
+  expect((await project.layout()).objects['Table 120×80'].at).toEqual(at)
+})
+
+test('clicking a handle picks the piece up until the next click, and Esc puts it back', async ({ page }) => {
+  const project = await open(page, 'Picking up')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  const move = page.getByRole('button', { name: 'Move', exact: true })
+
+  await move.click()
+  await page.mouse.move(middle.x - 120, middle.y, { steps: 6 })
+  await page.keyboard.press('Escape')
+  await expect(move).toBeVisible()
+  expect(await project.read('layout.json')).toBe(layoutOf())
+
+  await move.click()
+  await page.mouse.move(middle.x + 120, middle.y, { steps: 6 })
+  await page.mouse.click(middle.x + 120, middle.y)
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+
+  const { at } = (await project.layout()).objects['Table 120×80']
+  await page.mouse.move(middle.x - 120, middle.y, { steps: 6 })
+  await page.waitForTimeout(500)
+  expect((await project.layout()).objects['Table 120×80'].at).toEqual(at)
+})
+
+test('in 3D a piece moves sideways and up or down with separate handles, and lands on what is under it', async ({ page }) => {
+  const project = await openProject(page, 'Planes', {
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Vase Ø10', [0.1, 0.3, 0.1]),\n  piece('Table"),
+    'layout.json': JSON.stringify({ objects: {
+      'Table 120×80': { at: [0, 0, 0], turn: 0 },
+      'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
+      'Print 100×70': { at: [0, 1.2, -1.98], turn: 0 },
+      'Vase Ø10': { at: [0, 1.1, 0], turn: 0 },
+    }, groups: {} }),
+  })
+  await project.rendered()
+  await page.getByRole('button', { name: '3D' }).click()
+  const at = async (name: string) => (await project.layout()).objects[name].at
+  const pick = async (name: string) => {
+    await page.getByTestId('storage').getByRole('button', { name }).click()
+    await expect(page.getByTestId('details')).toContainText(name)
+    await page.waitForTimeout(300)
+  }
+  const dragHandle = async (name: string, by: { x: number, y: number }) => {
+    const handle = page.getByRole('button', { name, exact: true })
+    await handle.hover()
+    await drag(page, await middleOf(handle), by)
+  }
+
+  await pick('Print 100×70')
+  await dragHandle('Raise or lower', { x: 40, y: -40 })
+  await expect.poll(async () => (await at('Print 100×70'))[1]).toBeGreaterThan(1.3)
+  const raised = await at('Print 100×70')
+  expect([raised[0], raised[2]]).toEqual([0, -1.98])
+
+  await dragHandle('Move sideways along the wall', { x: 40, y: -40 })
+  await expect.poll(async () => (await at('Print 100×70'))[0]).toBeGreaterThan(0.1)
+  expect((await at('Print 100×70'))[1]).toBe(raised[1])
+
+  await pick('Table 120×80')
+  await dragHandle('Move across the floor', { x: 0, y: -5 })
+  await expect.poll(async () => at('Table 120×80')).not.toEqual([0, 0, 0])
+  expect((await at('Table 120×80'))[1]).toBe(0)
+
+  await dragHandle('Raise or lower', { x: 0, y: 200 })
+  await page.waitForTimeout(500)
+  expect((await at('Table 120×80'))[1]).toBe(0)
+
+  await pick('Vase Ø10')
+  await dragHandle('Raise or lower', { x: 0, y: 28 })
+  await expect.poll(async () => (await at('Vase Ø10'))[1]).toBeCloseTo(0.74, 3)
 })
 
 test('⌘Z puts a move back, and ⇧⌘Z does it again', async ({ page }) => {

@@ -120,11 +120,53 @@
   box-shadow: 0 1px 2px rgba(14, 18, 16, 0.18);
 }
 
-.guide-label.turn {
+.guide-label.reading {
   background: var(--ink);
   color: var(--on-ink);
   font-size: 12.5px;
   padding: 3px 8px;
+}
+
+.handles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.handles button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--card-solid);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 3px 12px rgba(14, 18, 16, 0.28);
+  color: var(--ink);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: background 0.15s, color 0.15s;
+  animation: handle 0.2s var(--ease) 0.3s both;
+}
+
+.handles button:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.handles .floor {
+  transform: perspective(40px) rotateX(48deg) scale(1.3);
+}
+
+@keyframes handle {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.6;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

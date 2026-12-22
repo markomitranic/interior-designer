@@ -4,6 +4,7 @@ import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { Crosshair, Guides } from './Arranging'
 import { ErrorSheet } from './ErrorSheet'
+import { FrameRate } from './FrameRate'
 import { Height } from './Height'
 import { HistoryPanel, PreviewBanner } from './History'
 import { Pins } from './Pins'
@@ -36,6 +37,7 @@ export function Workspace({ project, onLeave }: Props) {
     <div className="workspace">
       <canvas ref={canvas} className="stage" tabIndex={-1} />
       {session && <Overlays session={session} project={project} onLeave={onLeave} />}
+      <FrameRate />
     </div>
   )
 }
