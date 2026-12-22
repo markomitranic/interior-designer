@@ -10,8 +10,8 @@ const themes = {
 }
 
 const lights = {
-  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3 },
-  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14 },
+  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff' },
+  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a' },
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')
@@ -50,6 +50,18 @@ function createGrid(major: string, minor: string, fade: { value: THREE.Vector3 }
   return grid
 }
 
+function unlitIn(objects: THREE.Object3D[]) {
+  const materials = new Set<THREE.MeshBasicMaterial>()
+
+  for (const object of objects) object.traverse(node => {
+    for (const material of [(node as THREE.Mesh).material].flat()) {
+      if ((material as THREE.MeshBasicMaterial)?.isMeshBasicMaterial) materials.add(material as THREE.MeshBasicMaterial)
+    }
+  })
+
+  return [...materials].map(material => ({ material, byDay: material.color.clone() }))
+}
+
 export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -86,6 +98,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   let grid = new THREE.GridHelper()
   let daylight: Daylight = 'auto'
   let backdrop = false
+  let unlit: ReturnType<typeof unlitIn> = []
   const centre = new THREE.Vector3()
   let reach = 10
 
@@ -116,11 +129,12 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     setDaylight(daylight)
   }
 
-  function setBackdrop(on: boolean) {
-    backdrop = on
-    scene.fog = on ? null : fog
-    grid.visible = !on
-    onChange()
+  function setBackdrop(backdrops: THREE.Object3D[]) {
+    backdrop = backdrops.length > 0
+    unlit = unlitIn(backdrops)
+    scene.fog = backdrop ? null : fog
+    grid.visible = !backdrop
+    setDaylight(daylight)
   }
 
   function setDaylight(next: Daylight) {
@@ -133,6 +147,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     sky.groundColor.set(look.ground)
     sky.intensity = look.fill
     scene.environmentIntensity = look.environment
+    for (const { material, byDay } of unlit) material.color.set(look.backdrop).multiply(byDay)
     placeSun()
     onChange()
   }

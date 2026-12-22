@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { clickCentre, openProject, scene } from './folder'
+import { expect, test, type Page } from '@playwright/test'
+import { clickCentre, folder, openProject, scene } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -203,4 +203,58 @@ export default wardrobe
   expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
   expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
   expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
+})
+
+const outside = scene(`
+const plot = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#00ff00' }))
+plot.name = 'Plot'
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(200), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide }))
+const tree = new THREE.Mesh(new THREE.SphereGeometry(3), new THREE.MeshStandardMaterial({ color: '#ff0000' }))
+tree.position.set(0, 4, 9)
+tree.userData.aside = true
+
+const backdrop = new THREE.Group().add(sky, tree)
+backdrop.userData.backdrop = true
+export default new THREE.Group().add(plot, backdrop)
+`)
+
+async function middleOf(page: Page, project: ReturnType<typeof folder>, look: { from: number[], at: number[] }) {
+  await project.write('.studio/look.json', JSON.stringify([look]))
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+
+  return page.evaluate(async name => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+    const picture = await (await (await root.getDirectoryHandle('.studio')).getFileHandle('look-1.png')).getFile()
+    const image = await createImageBitmap(picture)
+    const pen = new OffscreenCanvas(1, 1).getContext('2d')!
+    pen.drawImage(image, -image.width / 2, -image.height / 2)
+    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
+    return { red, green, blue }
+  }, project.name)
+}
+
+test('the sky outside gets dark in the evening', async ({ page }) => {
+  const project = await openProject(page, 'Dusk', { 'scene.js': outside })
+  await project.rendered()
+  const up = { from: [0, 2, 0], at: [0, 50, -50] }
+
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  const day = await middleOf(page, project, up)
+  await page.getByRole('button', { name: 'Evening' }).click()
+  const evening = await middleOf(page, project, up)
+
+  expect(day.red).toBeGreaterThan(220)
+  expect(evening.red).toBeLessThan(170)
+})
+
+test('a tree outside the plot steps aside when you look down past it, and stays at eye level', async ({ page }) => {
+  const project = await openProject(page, 'Aside', { 'scene.js': outside })
+  await project.rendered()
+
+  const fromAbove = await middleOf(page, project, { from: [0, 8, 18], at: [0, 0, 0] })
+  const fromTheStreet = await middleOf(page, project, { from: [0, 1.7, 18], at: [0, 4, 9] })
+
+  expect(fromAbove.green).toBeGreaterThan(fromAbove.red)
+  expect(fromTheStreet.red).toBeGreaterThan(fromTheStreet.green)
 })

@@ -34,6 +34,7 @@ const MIDDLE_GREY = 0.18
 const BRIGHTEST = 64
 const METER_AFTER = 4
 const MAX_BOUNCES = 8
+const MAX_LAYERS = 48
 const FRAME_BUDGET = 3_050_400
 
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
@@ -71,7 +72,7 @@ function unlitAsLight(scene: THREE.Scene) {
     if (!mesh.isMesh || !material?.isMeshBasicMaterial) return
 
     swapped.push({ mesh, material })
-    mesh.material = new THREE.MeshStandardMaterial({ color: '#000000', emissive: material.color, emissiveMap: material.map, side: material.side, transparent: material.transparent, opacity: material.opacity })
+    mesh.material = new THREE.MeshStandardMaterial({ color: '#000000', emissive: material.color, emissiveMap: material.map, alphaMap: material.alphaMap, side: material.side, transparent: material.transparent, opacity: material.opacity })
     mesh.visibleToShadowRays = false
   })
 
@@ -98,6 +99,7 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
   const tracer = new WebGPUPathTracer(renderer)
   tracer.maxSamples = samples
   tracer.maxBounces = MAX_BOUNCES
+  tracer.maxTransparentBounces = MAX_LAYERS
   tracer.renderDelay = 0
   tracer.fadeDuration = 0
   tracer.minSamples = 0

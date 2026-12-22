@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import type { Layout, Placement } from '../studio/layout'
 import { createArrange } from './arrange'
+import { createAside } from './aside'
 import { inBackdrop, isShown, ownBox } from './bounds'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createFilm } from './film'
@@ -137,6 +138,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   let model: THREE.Object3D | null = null
   let walls: ReturnType<typeof createWalls> | null = null
+  let aside: ReturnType<typeof createAside> | null = null
   let levels: number[] = []
   let level: number | null = null
   let decisions: Decision[] = []
@@ -146,8 +148,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let tracing = false
   const frameListeners = new Set<() => void>()
 
-  function cutWalls(camera: THREE.Camera) {
+  function clearView(camera: THREE.Camera) {
     walls?.update(camera, wallMode, level, levels[0] ?? null)
+    aside?.update(camera)
   }
 
   function reveal() {
@@ -157,12 +160,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     model.traverse(object => {
       if (followsLevel(object) || isOption(object)) object.visible = levelShows(object, level) && optionShows(object, chosen)
     })
-    cutWalls(navigation.camera())
+    clearView(navigation.camera())
     arrange.refresh()
   }
 
   function render(camera: THREE.Camera) {
-    cutWalls(camera)
+    clearView(camera)
     film.render(camera)
   }
 
@@ -238,13 +241,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     level = !first && (level === null || levels.includes(level)) ? level : 0
     decisions = findDecisions(next)
 
-    let backdrop = false
-    next.traverse(node => { backdrop ||= node.userData.backdrop === true })
-    stage.setBackdrop(backdrop)
+    const backdrops: THREE.Object3D[] = []
+    next.traverse(node => { if (node.userData.backdrop === true) backdrops.push(node) })
+    stage.setBackdrop(backdrops)
 
+    const whole = modelBounds(next, false)
     walls = createWalls(next)
+    aside = createAside(next, whole)
     reveal()
-    fit(modelBounds(next, false))
+    fit(whole)
     if (first) navigation.reset(modelBounds(next), false)
 
     return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0, unplaced }
@@ -404,7 +409,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     } finally {
       show()
       wallMode = mode
-      cutWalls(navigation.camera())
+      clearView(navigation.camera())
       invalidate()
     }
   }
@@ -419,7 +424,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, watch: Watch = {}) {
     tracing = true
-    cutWalls(camera)
+    clearView(camera)
     showOutlines(false)
     const restoreStage = stage.forTracing()
     const restoreWalls = walls?.forTracing() ?? (() => {})
@@ -473,7 +478,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     },
     setWalls(mode: WallMode) {
       wallMode = mode
-      cutWalls(navigation.camera())
+      clearView(navigation.camera())
       invalidate()
     },
     setPlan(on: boolean) {
