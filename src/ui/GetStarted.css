@@ -60,23 +60,9 @@
   color: var(--ink);
 }
 
-.steps code,
-.prompt p {
+.steps code {
   font-family: var(--mono);
   font-size: 12.5px;
-}
-
-.prompt {
-  margin-top: 14px;
-  padding: 12px;
-  border-radius: 11px;
-  background: var(--well);
-}
-
-.prompt p {
-  margin: 0 0 10px;
-  color: var(--ink-soft);
-  line-height: 1.55;
 }
 
 .keys {

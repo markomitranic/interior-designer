@@ -24,6 +24,25 @@ test('a new project in an empty folder starts as a copy of the demo room, with t
   expect(await project.read('CLAUDE.md')).toBe('@AGENTS.md\n')
 })
 
+test('starting a new project explains the setup before asking for a folder', async ({ page }) => {
+  await page.goto('/')
+  const project = folder(page, 'Attic')
+  await project.offerToPicker()
+  const intro = page.getByRole('dialog')
+
+  await page.getByRole('button', { name: 'New project' }).click()
+  await expect(intro).toContainText('Pick a folder')
+  await intro.getByRole('button', { name: 'Next' }).click()
+  await expect(intro).toContainText('Open that folder in your AI app')
+  await intro.getByRole('button', { name: 'Next' }).click()
+  await expect(intro).toContainText('Tell it what you want')
+  expect(await project.list()).toEqual([])
+
+  await intro.getByRole('button', { name: 'Choose a folder' }).click()
+  await expect(page.getByRole('banner')).toContainText('Attic')
+  expect((await project.rendered()).ok).toBe(true)
+})
+
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
   const project = await openProject(page, 'Studio')
   await project.rendered()
@@ -62,6 +81,7 @@ test('a folder with other files keeps them when it becomes a project, but gets o
   await project.offerToPicker()
 
   await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
   await expect(page.getByRole('dialog')).toContainText('replace any that are there')
   await page.getByRole('button', { name: 'Start project' }).click()
 
@@ -104,6 +124,7 @@ test('a folder that only holds settings for AI tools is not treated as empty', a
   await project.offerToPicker()
 
   await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
   const files = page.getByRole('dialog').locator('.agent-files li')
   await expect(files).toHaveText(['.claude', '.mcp.json'])
 })

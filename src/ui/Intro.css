@@ -1,0 +1,49 @@
+.intro {
+  position: relative;
+  width: min(540px, 100%);
+  max-height: 100%;
+  padding: 0;
+  overflow: auto;
+}
+
+.intro .step-picture {
+  animation: fade 0.3s ease-out;
+}
+
+.intro .intro-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  background: var(--card-solid);
+}
+
+.intro .intro-close:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.intro-text {
+  min-height: 130px;
+  padding: 24px 28px 0;
+}
+
+.intro-text p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.intro .dialog-actions {
+  align-items: center;
+  margin: 0;
+  padding: 16px 28px 24px;
+}
+
+.intro-count {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.intro .ai-app-chat {
+  padding-top: 46px;
+}

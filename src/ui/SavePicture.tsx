@@ -1,9 +1,10 @@
 import { Camera, Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '../session/session'
 import type { TraceProgress } from '../viewer/trace'
 import { toast } from './toast'
+import { useEscape } from './useEscape'
 import './SavePicture.css'
 
 type Stage = TraceProgress['stage'] | 'saved'
@@ -92,11 +93,7 @@ export function SavePicture({ session, name, disabled }: Props) {
 function Curtain({ job, onClose }: { job: Job, onClose: () => void }) {
   const saved = job.stage === 'saved'
 
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [onClose])
+  useEscape(onClose)
 
   return (
     <div className="curtain">

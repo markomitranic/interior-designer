@@ -1,0 +1,152 @@
+.storyline {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 72px 40px 120px;
+}
+
+.storyline > h2 {
+  margin: 0 0 56px;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+
+.storyline ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storyline li {
+  display: grid;
+  grid-template-columns: 58% 1fr;
+  align-items: center;
+  column-gap: 56px;
+}
+
+.storyline li:nth-child(even) {
+  grid-template-columns: 1fr 58%;
+}
+
+.storyline li:nth-child(even) .step-picture {
+  order: 1;
+}
+
+.storyline .step-picture {
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.story-text h3 {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.story-text h3 span {
+  color: var(--faint);
+}
+
+.story-text > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.stones {
+  grid-column: 1 / -1;
+  order: 2;
+  justify-self: center;
+  width: 44%;
+  margin: 14px 0;
+  fill: var(--stone-face);
+  filter: drop-shadow(0 2px 0 var(--stone-edge));
+  overflow: visible;
+  view-timeline: --stones;
+}
+
+.storyline li:nth-child(even) .stones {
+  transform: scaleX(-1);
+}
+
+.storyline-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.storyline-end .button {
+  height: 46px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.storyline-end .demo-link {
+  align-self: center;
+  margin: 0;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .stones path {
+      animation: lay-stone linear both;
+      animation-timeline: --stones;
+      animation-range: cover calc(12% + var(--stone) * 3.5%) cover calc(20% + var(--stone) * 3.5%);
+    }
+
+    .storyline .before-after {
+      view-timeline: --before-after;
+    }
+
+    .storyline .before-after img + img {
+      animation: wipe linear both;
+      animation-timeline: --before-after;
+      animation-range: entry calc(100% + 40px) entry calc(100% + 300px);
+    }
+  }
+}
+
+@keyframes lay-stone {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.6);
+  }
+}
+
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .storyline {
+    padding: 48px 24px 72px;
+  }
+
+  .storyline li,
+  .storyline li:nth-child(even) {
+    grid-template-columns: 1fr;
+    row-gap: 20px;
+  }
+
+  .storyline li:nth-child(even) .step-picture {
+    order: 0;
+  }
+
+  .stones {
+    width: 70%;
+  }
+}
