@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, openProject, scene } from './folder'
+import { clickCentre, openProject, pickWalls, scene, togglePlan } from './folder'
 
 test('a to-do pinned on the model lands in notes.json, and disappears when the agent removes it', async ({ page }) => {
   const project = await openProject(page, 'To-dos', {
@@ -84,7 +84,7 @@ for (const view of ['2D', '3D'] as const) {
   test(`clicking a to-do in the list flies to its object in ${view}, on the floor it stands on`, async ({ page }) => {
     const project = await openProject(page, `Flying in ${view}`, twoFloors)
     await project.rendered()
-    await page.getByRole('button', { name: view }).click()
+    if (view === '3D') await togglePlan(page)
     await page.getByRole('button', { name: 'To-dos' }).click()
     await page.waitForTimeout(800)
 
@@ -155,13 +155,13 @@ test('with the roof on, only the to-dos outside keep their pins', async ({ page 
   await project.rendered()
   const pins = page.getByRole('button', { name: /^To-do \d+$/ })
 
-  await page.getByRole('button', { name: '3D' }).click()
+  await togglePlan(page)
   await expect(pins).toHaveText(['1', '2'])
 
-  await page.getByRole('button', { name: 'Outside, with the roof on' }).click()
+  await pickWalls(page, 'Outside, with the roof on')
   await expect(pins).toHaveText(['2'])
 
-  await page.getByRole('button', { name: 'Walls up' }).click()
+  await pickWalls(page, 'Walls up')
   await expect(pins).toHaveText(['1', '2'])
 })
 
@@ -189,7 +189,7 @@ test('an open to-do closes when you go to another tab', async ({ page }) => {
   await row.click()
   await expect(row).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
   await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(row).toHaveAttribute('aria-pressed', 'false')
 })

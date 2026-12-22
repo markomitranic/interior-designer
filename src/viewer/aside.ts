@@ -3,7 +3,7 @@ import * as THREE from 'three'
 const LOOKING_DOWN_FROM = 4
 const COVERS = 0.75
 
-export function createAside(model: THREE.Object3D, plot: THREE.Box3) {
+export function createAside(model: THREE.Object3D, plot: THREE.Box3, recast: () => void) {
   const screens: { object: THREE.Object3D, sphere: THREE.Sphere }[] = []
   model.traverse(object => {
     if (object.userData.aside !== true) return
@@ -34,7 +34,11 @@ export function createAside(model: THREE.Object3D, plot: THREE.Box3) {
     update(camera: THREE.Camera) {
       camera.getWorldPosition(eye)
       const lookingDown = eye.y > min.y + LOOKING_DOWN_FROM
-      for (const { object, sphere } of screens) object.visible = !(lookingDown && inTheWay(sphere))
+      for (const { object, sphere } of screens) {
+        const visible = !(lookingDown && inTheWay(sphere))
+        if (object.visible !== visible) recast()
+        object.visible = visible
+      }
     },
   }
 }

@@ -1,7 +1,7 @@
-import { ArrowDown, Folder as FolderIcon, FolderOpen, FolderPlus, ShieldAlert, X } from 'lucide-react'
+import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
-import { canUseBrowserStorage, inspect, listProjects, openDemo, pickFolder, resumeProject, startProject, type Opened } from '../folder/projects'
+import { agentFilesIn, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
 import { Dialog } from './Dialog'
 import oldBirch from './garden/birch-old.webp'
@@ -14,7 +14,7 @@ import { Storyline } from './Storyline'
 import { ago } from './time'
 import './Welcome.css'
 
-type Asking = { kind: 'trust' | 'other', folder: Folder, agentFiles: string[] } | null
+type Asking = { folder: Folder, agentFiles: string[] } | null
 
 const canPick = typeof window.showDirectoryPicker === 'function'
 
@@ -72,13 +72,16 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     const folder = await pickFolder()
     if (!folder) return null
 
-    const { found, known, agentFiles } = await inspect(folder)
+    const found = await recognise(folder)
+    if (found === 'other') throw new Error(`“${folder.name}” has other files in it and isn’t an Interior Designer project. Choose an empty folder to start a new one.`)
     if (found === 'empty') return startProject(folder)
-    if (found === 'project' && known) return resumeProject(folder)
+    if (await isKnown(folder)) return resumeProject(folder)
 
-    setAsking({ kind: found === 'project' ? 'trust' : 'other', folder, agentFiles })
+    setAsking({ folder, agentFiles: await agentFilesIn(folder) })
     return null
   })
+
+  const add = () => recents.length ? choose() : setIntroducing(true)
 
   function chooseFromIntro() {
     setIntroducing(false)
@@ -87,9 +90,8 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
   const confirm = () => attempt(async () => {
     if (!asking) return null
-    const { kind, folder } = asking
     setAsking(null)
-    return kind === 'trust' ? resumeProject(folder) : startProject(folder)
+    return resumeProject(asking.folder)
   })
 
   const reopen = (recent: Recent) => attempt(async () => {
@@ -107,8 +109,9 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
     setRecents(await listProjects())
   }
 
-  const demoLink = canUseBrowserStorage() && (
-    <button className="demo-link" onClick={() => attempt(openDemo)} disabled={busy}>
+  const demo = canUseBrowserStorage() && (
+    <button className="button primary" onClick={() => attempt(openDemo)} disabled={busy}>
+      <DoorOpen size={20} />
       Try the demo room
     </button>
   )
@@ -136,49 +139,41 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
               No subscriptions and no sign-ups. Just talk to your own Claude Code, Codex, Cursor or Cowork.
             </p>
 
+            {demo}
+
             {canPick ? (
-              <div className="welcome-actions">
-                <button className="button primary" onClick={() => setIntroducing(true)} disabled={busy}>
-                  <FolderPlus size={18} />
-                  New project
-                </button>
-                <button className="button secondary" onClick={choose} disabled={busy}>
-                  <FolderOpen size={18} />
-                  Open project
-                </button>
-                {demoLink}
-              </div>
-            ) : (
-              <>
-                <p className="unsupported">
-                  Projects live in folders on your computer, which this browser can't open yet. Use Chrome, Edge or Arc.
-                  In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
-                </p>
-                {demoLink}
-              </>
-            )}
-
-            {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
-
-            {recents.length > 0 && (
-              <section className="recents" aria-label="Recent projects">
-                <h2>Recent projects</h2>
+              <section className="projects" aria-label="Your projects">
+                <h2>Your projects</h2>
                 <ul>
                   {recents.slice(0, 6).map(recent => (
                     <li key={recent.id}>
-                      <button className="recent" onClick={() => reopen(recent)} disabled={busy}>
+                      <button className="project" onClick={() => reopen(recent)} disabled={busy}>
                         <FolderIcon size={17} />
-                        <span className="recent-name">{recent.name}</span>
-                        <span className="recent-time">{ago(recent.openedAt)}</span>
+                        <span className="project-name">{recent.name}</span>
+                        <span className="project-note">{ago(recent.openedAt)}</span>
                       </button>
                       <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
                         <X size={14} />
                       </button>
                     </li>
                   ))}
+                  <li>
+                    <button className="project" onClick={add} disabled={busy}>
+                      <FolderPlus size={17} />
+                      <span className="project-name">Add a project</span>
+                      <span className="project-note">New or existing folder</span>
+                    </button>
+                  </li>
                 </ul>
               </section>
+            ) : (
+              <p className="unsupported">
+                Projects live in folders on your computer, which this browser can't open yet. Use Chrome, Edge or Arc.
+                In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
+              </p>
             )}
+
+            {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
           </div>
 
           <a className="button secondary scroll-cue" href="#how-it-works">
@@ -187,14 +182,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
           </a>
         </section>
 
-        <Storyline>
-          {canPick ? (
-            <button className="button primary" onClick={choose} disabled={busy}>
-              <FolderPlus size={18} />
-              Choose a folder
-            </button>
-          ) : demoLink}
-        </Storyline>
+        <Storyline>{demo}</Storyline>
 
         <footer className="street">
           <img src={street} alt="" />
@@ -207,28 +195,19 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
       {asking && (
         <Dialog
           icon={<ShieldAlert size={22} />}
-          title={asking.kind === 'trust' ? `Is “${asking.folder.name}” yours?` : `Start a project in “${asking.folder.name}”?`}
-          confirm={asking.kind === 'trust' ? 'It’s mine, open it' : 'Start project'}
+          title={`Is “${asking.folder.name}” yours?`}
+          confirm="It’s mine, open it"
           onConfirm={confirm}
           onCancel={() => setAsking(null)}
         >
-          {asking.kind === 'trust' ? (
-            <>
-              <p><strong>Only open projects you made yourself.</strong> Never open one from someone else, not even a friend.</p>
-              <p>A project is code, and your AI works freely inside it. A project made by someone else could:</p>
-              <ul className="risks">
-                <li><strong>Give your AI hidden instructions.</strong> Your AI can use your whole computer, so this is the worst one.</li>
-                <li><strong>Change or delete your other projects.</strong></li>
-                <li><strong>Run code in this tab</strong> that you never see.</li>
-              </ul>
-              <p>To help, we replace <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> with our own every time a project opens. Other files can still carry instructions.</p>
-            </>
-          ) : (
-            <>
-              <p>This folder already has other files in it. We'll add <strong>scene.js</strong> and keep them.</p>
-              <p><strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> belong to Interior Designer. We write ours every time the project opens and replace any that are there.</p>
-            </>
-          )}
+          <p><strong>Only open projects you made yourself.</strong> Never open one from someone else, not even a friend.</p>
+          <p>A project is code, and your AI works freely inside it. A project made by someone else could:</p>
+          <ul className="risks">
+            <li><strong>Give your AI hidden instructions.</strong> Your AI can use your whole computer, so this is the worst one.</li>
+            <li><strong>Change or delete your other projects.</strong></li>
+            <li><strong>Run code in this tab</strong> that you never see.</li>
+          </ul>
+          <p>To help, we replace <strong>AGENTS.md</strong> and <strong>CLAUDE.md</strong> with our own every time a project opens. Other files can still carry instructions.</p>
           {asking.agentFiles.length > 0 && (
             <div className="agent-files">
               <p>This folder also has instructions or settings for AI tools, which we leave alone. They can make your AI run commands. Look inside before you start your AI here.</p>

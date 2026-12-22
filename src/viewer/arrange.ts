@@ -90,7 +90,6 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   let selected: THREE.Object3D[] = []
   let gesture: Gesture | null = null
   let editable = true
-  let planning = true
   let version = 0
   let cached: { version: number, guides: Guides | null } = { version: -1, guides: null }
 
@@ -107,7 +106,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function grip(clientX: number, clientY: number) {
-    if (!editable || !planning || !selected.length) return null
+    if (!editable || !selected.length) return null
 
     const found = landing.rayAt(clientX, clientY).intersectObjects(selected.filter(isShown), true).find(({ object }) => isShown(object))
     if (!found || isFlat()) return found?.point ?? null
@@ -136,7 +135,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       const plane = new THREE.Plane(UP, -grabbed.y)
       return (clientX, clientY) => {
         const point = landing.rayAt(clientX, clientY).ray.intersectPlane(plane, new THREE.Vector3())
-        return point && (isFlat() || point.distanceTo(eye) < FARTHEST) ? point : null
+        return point && (isFlat() || Math.hypot(point.x - eye.x, point.z - eye.z) < FARTHEST) ? point : null
       }
     }
 
@@ -165,7 +164,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function takeHandle(mode: Action, event: PointerEvent) {
-    if (!editable || !planning || !selected.length || event.pointerType === 'touch' || event.button !== 0) return
+    if (!editable || !selected.length || event.pointerType === 'touch' || event.button !== 0) return
     const centre = boxAround(selected).getCenter(new THREE.Vector3())
     begin(mode, event, trackFrom(centre, event.clientX, event.clientY)(event.clientX, event.clientY) ?? centre, true)
     changed()
@@ -353,7 +352,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function measure(): Guides | null {
-    if (!planning || !selected.length) return null
+    if (!selected.length) return null
 
     const shown = selected.filter(isShown)
     if (!shown.length) return null
@@ -407,13 +406,10 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     grabs: (clientX: number, clientY: number) => grip(clientX, clientY) !== null,
     guides,
     beside,
+    putBack,
     refresh() {
       selected = selected.filter(pieces.isStanding)
       changed()
-    },
-    setPlanning(next: boolean) {
-      planning = next
-      putBack()
     },
     setEditable(next: boolean) {
       editable = next

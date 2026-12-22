@@ -16,6 +16,11 @@ export function isShown(object: THREE.Object3D) {
   return true
 }
 
+export function onThePlot(object: THREE.Object3D): THREE.Object3D[] {
+  if (!object.visible || object.userData.backdrop === true) return []
+  return [object, ...object.children.flatMap(onThePlot)]
+}
+
 export function ownBox(object: THREE.Object3D) {
   object.updateWorldMatrix(true, true)
   const inverse = object.matrixWorld.clone().invert()

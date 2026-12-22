@@ -54,7 +54,7 @@ export function folder(page: Page, name: string) {
   async function remove(path: string) {
     await page.evaluate(async ({ name, path }) => {
       const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
-      await directory.removeEntry(path)
+      await directory.removeEntry(path, { recursive: true })
     }, { name, path })
   }
 
@@ -123,12 +123,31 @@ export async function clickCentre(page: Page) {
   await page.mouse.click(width / 2, height / 2)
 }
 
+export async function togglePlan(page: Page) {
+  await page.keyboard.press('v')
+  await page.waitForTimeout(800)
+}
+
+export async function pickWalls(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Edit' }).hover()
+  await page.getByRole('group', { name: 'Walls' }).getByRole('button', { name }).click()
+}
+
+export const pickedWalls = (page: Page) => page.locator('.wall-menu [aria-pressed="true"]')
+
+export const manifest = { 'interior-designer.json': '{ "version": 1 }' }
+
+export async function addFirstProject(page: Page) {
+  await page.getByRole('button', { name: 'Add a project' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
+}
+
 export async function openProject(page: Page, name: string, files: Files = {}) {
   await page.goto('/')
   const project = folder(page, name)
-  await project.fill(files)
+  if (files['scene.js']) await project.fill({ ...manifest, ...files })
   await project.offerToPicker()
-  await page.getByRole('button', { name: 'Open project' }).click()
+  await addFirstProject(page)
 
   if (files['scene.js']) await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   await expect(page.getByTestId('status')).toBeVisible()

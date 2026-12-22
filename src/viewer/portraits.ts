@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { copyPiece } from './pieces'
+import { print } from './print'
 
 const SIZE = 480
 const LENS = 26
@@ -85,22 +86,10 @@ export function createPortraits({ renderer, environment, find, busy }: Options) 
       renderer.render(studio, camera)
       output.render(renderer, printed, exposed, 0, false)
       renderer.setRenderTarget(null)
-      return await print()
+      return URL.createObjectURL(await print(renderer, printed, { type: 'image/webp', quality: 0.9 }))
     } finally {
       studio.remove(sitter)
     }
-  }
-
-  async function print() {
-    const pixels = new Uint8Array(SIZE * SIZE * 4)
-    await renderer.readRenderTargetPixelsAsync(printed, 0, 0, SIZE, SIZE, pixels)
-
-    const image = new ImageData(SIZE, SIZE)
-    for (let row = 0; row < SIZE; row++) image.data.set(pixels.subarray((SIZE - 1 - row) * SIZE * 4, (SIZE - row) * SIZE * 4), row * SIZE * 4)
-
-    const paper = new OffscreenCanvas(SIZE, SIZE)
-    paper.getContext('2d')!.putImageData(image, 0, 0)
-    return URL.createObjectURL(await paper.convertToBlob({ type: 'image/webp', quality: 0.9 }))
   }
 
   function portrait(name: string) {

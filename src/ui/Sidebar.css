@@ -12,8 +12,8 @@
   transform: none;
 }
 
-.sidebar.explore {
-  width: 252px;
+.sidebar.camera {
+  width: 284px;
 }
 
 .sidebar.help {
@@ -30,7 +30,7 @@
   pointer-events: auto;
 }
 
-.sidebar:is(.storage, .help) .sidebar-inside {
+.sidebar:is(.library, .help) .sidebar-inside {
   height: 100%;
   max-height: none;
 }
@@ -50,7 +50,7 @@
   bottom: 12px;
 }
 
-.sidebar.open:is(.explore, .todo, .decide) .tabs.last {
+.sidebar.open:is(.camera, .todo, .decide) .tabs.last {
   right: -14px;
 }
 
@@ -88,10 +88,4 @@
   margin: 1px -2px -2px;
   font-size: 13px;
   writing-mode: horizontal-tb;
-}
-
-@media (max-width: 1360px) {
-  .sidebar {
-    bottom: 74px;
-  }
 }

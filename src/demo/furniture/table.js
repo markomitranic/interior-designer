@@ -15,7 +15,7 @@ export function lisabo() {
 export function lisaboChair() {
   return about(named('Lisabo chair 46×51', [chair.clone()]), {
     kind: 'Seating',
-    note: 'The table’s own chair, kept in storage to try instead of the Cescas.',
+    note: 'The table’s own chair, kept in the library to try instead of the Cescas.',
     facts: { Maker: 'IKEA', Designer: 'K Hagberg/M Hagberg', Article: '004.572.35', 'Seat height': '45 cm' },
     links: { IKEA: 'https://www.ikea.com/gb/en/p/lisabo-chair-ash-00457235/' },
   })

@@ -66,7 +66,7 @@ function isOuter(box: THREE.Box3, around: THREE.Box3) {
   return size.x >= size.z ? northOrSouth : eastOrWest
 }
 
-export function createWalls(model: THREE.Object3D) {
+export function createWalls(model: THREE.Object3D, recast: () => void) {
   const walls: Wall[] = []
   const floors = new Map<number | null, Floor>()
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
@@ -127,6 +127,7 @@ export function createWalls(model: THREE.Object3D) {
   function setCut(wall: Wall, cut: boolean) {
     if (wall.cut === cut) return
     wall.cut = cut
+    recast()
 
     for (const mesh of wall.meshes) {
       const original = originals.get(mesh)!
@@ -148,8 +149,10 @@ export function createWalls(model: THREE.Object3D) {
     camera.getWorldDirection(ahead).setY(0).normalize()
 
     for (const floor of floors.values()) {
-      floor.plane.constant = floor.bottom + (plan ? PLAN_CUT : STUB)
-      floor.height.value = floor.plane.constant
+      const height = floor.bottom + (plan ? PLAN_CUT : STUB)
+      if (floor.height.value !== height) recast()
+      floor.plane.constant = height
+      floor.height.value = height
     }
 
     for (const wall of walls) {

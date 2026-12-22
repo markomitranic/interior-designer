@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openProject, scene } from './folder'
+import { openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
 globalThis.builds = (globalThis.builds ?? 0) + 1
@@ -213,10 +213,10 @@ test('in 3D a piece moves sideways and up or down with separate handles, and lan
     }, groups: {} }),
   })
   await project.rendered()
-  await page.getByRole('button', { name: '3D' }).click()
+  await togglePlan(page)
   const at = async (name: string) => (await project.layout()).objects[name].at
   const pick = async (name: string) => {
-    await page.getByTestId('storage').getByRole('button', { name }).click()
+    await page.getByTestId('library').getByRole('button', { name }).click()
     await expect(page.getByTestId('details')).toContainText(name)
     await page.waitForTimeout(300)
   }
@@ -387,3 +387,21 @@ async function stoolOnScreen(page: Page) {
   const perMetre = height / 2 / 2.1 / 1.22
   return { x: middle.x + 1.2 * perMetre, y: middle.y + 1.2 * perMetre }
 }
+
+test('the page draws the whole crosshair, and the system takes over before a build can freeze it', async ({ page }) => {
+  const project = await open(page, 'Crosshair')
+  const stage = page.locator('.stage')
+  const lines = page.locator('.crosshair-line.west')
+  const { x, y } = await centre(page)
+
+  await page.mouse.move(x, y)
+  await expect(stage).toHaveCSS('cursor', 'none')
+  await expect(lines).toBeVisible()
+
+  await project.write('scene.js', `await new Promise(done => setTimeout(done, 1500))\n${room.replace(/^(import .*\n)/, '')}`.replace(/^/, "import * as THREE from 'three'\n"))
+  await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 16, crosshair$/)
+  await expect(lines).toBeHidden()
+
+  await expect(stage).toHaveCSS('cursor', 'none')
+  await expect(lines).toBeVisible()
+})

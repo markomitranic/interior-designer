@@ -1,41 +1,40 @@
-import { CircleHelp, Footprints, ListTodo, Split, Warehouse } from 'lucide-react'
+import { Camera, CircleHelp, LibraryBig, ListTodo, Split } from 'lucide-react'
 import { useEffect } from 'react'
-import type { Mode, Session, SessionState } from '../session/session'
+import type { Panel, Session, SessionState } from '../session/session'
+import { CameraPanel } from './CameraPanel'
 import { Decisions } from './Decisions'
-import { Details } from './Details'
-import { Explore } from './Explore'
 import { Help } from './Help'
-import { Storage } from './Storage'
+import { Library } from './Library'
 import { Todos } from './Todos'
 import './Sidebar.css'
 
 type Props = { session: Session, state: SessionState, name: string, showingHistory: boolean, toggleHistory: () => void }
 
 export function Sidebar({ session, state, name, showingHistory, toggleHistory }: Props) {
-  const { mode, sidebarOpen: open, decisions, todos } = state
+  const { panel, sidebarOpen: open, decisions, todos } = state
   const undecided = decisions.length
 
   useEffect(() => {
-    if (mode === 'decide' && !undecided) session.setMode('storage')
-  }, [session, mode, undecided])
+    if (panel === 'decide' && !undecided) session.setPanel('library')
+  }, [session, panel, undecided])
 
-  const tab = (to: Mode, tip: string) => ({
-    'aria-pressed': mode === to,
-    'aria-expanded': mode === to && open,
+  const tab = (to: Panel, tip: string) => ({
+    'aria-pressed': panel === to,
+    'aria-expanded': panel === to && open,
     onClick: () => session.pickTab(to),
-    title: mode === to ? `${open ? 'Hide' : 'Show'}  B` : tip,
+    title: panel === to ? `${open ? 'Hide' : 'Show'}  B` : tip,
   })
 
   return (
-    <aside className={`sidebar ${mode} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
-      <nav className="tabs" aria-label="Mode">
-        <button {...tab('explore', 'Look around and take pictures')}>
-          <Footprints size={15} />
-          Explore
+    <aside className={`sidebar ${panel} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
+      <nav className="tabs" aria-label="Panels">
+        <button {...tab('library', 'Every piece of furniture, in the model or not')}>
+          <LibraryBig size={15} />
+          Library
         </button>
-        <button {...tab('storage', 'Move, turn, copy and stow the furniture')}>
-          <Warehouse size={15} />
-          Storage
+        <button {...tab('camera', 'Save a picture, and set the lens and the light')}>
+          <Camera size={15} />
+          Camera
         </button>
         <button {...tab('todo', 'What your AI should do next')}>
           <ListTodo size={15} />
@@ -59,12 +58,11 @@ export function Sidebar({ session, state, name, showingHistory, toggleHistory }:
       </div>
 
       <div className="sidebar-inside glass" inert={!open}>
-        {mode === 'storage' && <Storage session={session} state={state} />}
-        {mode === 'explore' && <Explore session={session} state={state} name={name} />}
-        {mode === 'todo' && <Todos session={session} state={state} />}
-        {mode === 'decide' && <Decisions session={session} state={state} />}
-        {mode === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
-        {mode !== 'explore' && <Details session={session} state={state} />}
+        {panel === 'library' && <Library session={session} state={state} />}
+        {panel === 'camera' && <CameraPanel session={session} state={state} name={name} />}
+        {panel === 'todo' && <Todos session={session} state={state} />}
+        {panel === 'decide' && <Decisions session={session} state={state} />}
+        {panel === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
       </div>
     </aside>
   )

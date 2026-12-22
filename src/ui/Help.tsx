@@ -10,12 +10,12 @@ const FIRST_PROMPT = 'Read AGENTS.md in this folder. Then replace the sample roo
 const anywhere = [
   ['F', 'Show everything'],
   ['R', 'Reset camera'],
-  ['V', '2D or 3D'],
+  ['V', 'Floor plan, and back'],
   ['L', 'Auto, day or evening light'],
   ['C', 'Walls down, cut, up, or with the roof'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],
-  ['P', 'Storage or Explore'],
+  ['P', 'Edit or View'],
   ['B', 'Hide the sidebar'],
   ['H', 'History'],
   ['?', 'Help'],
@@ -76,7 +76,7 @@ export function Help({ state, name, showingHistory, toggleHistory }: Props) {
         <Keys rows={anywhere} />
         <h3>Looking around</h3>
         <Keys rows={lookingAround} />
-        <h3>Moving furniture, in every tab but Explore</h3>
+        <h3>Moving furniture, in Edit</h3>
         <Keys rows={arranging} />
       </section>
     </div>

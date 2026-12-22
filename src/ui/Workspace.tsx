@@ -3,10 +3,12 @@ import type { Opened } from '../folder/projects'
 import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { Crosshair, Guides } from './Arranging'
+import { Details } from './Details'
 import { ErrorSheet } from './ErrorSheet'
 import { FrameRate } from './FrameRate'
 import { Height } from './Height'
 import { HistoryPanel, PreviewBanner } from './History'
+import { ModeSwitch } from './ModeSwitch'
 import { Pins } from './Pins'
 import { ProjectBar } from './ProjectBar'
 import { Sidebar } from './Sidebar'
@@ -23,7 +25,7 @@ export function Workspace({ project, onLeave }: Props) {
 
   useEffect(() => {
     const created = createSession(project.folder, canvas.current!)
-    if (project.fresh) created.setMode('help')
+    if (project.fresh) created.setPanel('help')
     setSession(created)
     document.title = `${project.name} – Interior Designer`
 
@@ -48,21 +50,22 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   const state = useStore(session.store)
   const [showingHistory, showHistory] = useState(false)
 
-  const planning = state.mode !== 'explore' && !state.preview
-
-  const exploring = state.mode === 'explore' && state.view === '3d' && !state.preview
+  const planning = state.mode === 'edit' && !state.preview
+  const viewing = state.mode === 'view'
 
   useShortcuts(session, showingHistory, showHistory)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${state.walking ? 'walking' : ''}`}>
+    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''}`}>
       {planning && <Guides session={session} />}
       {planning && <Crosshair session={session} />}
       <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
-      {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
-      {exploring && <Height session={session} />}
-      {exploring && state.updatedAt && <Walking session={session} state={state} />}
+      {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ModeSwitch session={session} state={state} />}
+      {!state.preview && <ViewBar session={session} state={state} />}
+      {(viewing || state.inside) && <Height session={session} />}
+      {viewing && <Walking />}
+      {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}

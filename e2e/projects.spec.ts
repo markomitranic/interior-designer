@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { folder, openProject, scene } from './folder'
+import { addFirstProject, folder, manifest, openProject, scene } from './folder'
 
 const column = scene(`
 const column = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshStandardMaterial())
@@ -23,15 +23,16 @@ test('a new project in an empty folder starts as a copy of the demo room, with t
   expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
   expect(await project.read('AGENTS.md')).toContain('You are the editor')
   expect(await project.read('CLAUDE.md')).toBe('@AGENTS.md\n')
+  expect(JSON.parse((await project.read('interior-designer.json'))!)).toEqual({ version: 1 })
 })
 
-test('starting a new project explains the setup before asking for a folder', async ({ page }) => {
+test('adding the first project explains the setup before asking for a folder, and the next one asks straight away', async ({ page }) => {
   await page.goto('/')
   const project = folder(page, 'Attic')
   await project.offerToPicker()
   const intro = page.getByRole('dialog')
 
-  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByRole('button', { name: 'Add a project' }).click()
   await expect(intro).toContainText('Start a project in a folder')
   await intro.getByRole('button', { name: 'Next' }).click()
   await expect(intro).toContainText('Tell it what you want')
@@ -40,6 +41,11 @@ test('starting a new project explains the setup before asking for a folder', asy
   await intro.getByRole('button', { name: 'Choose a folder' }).click()
   await expect(page.getByRole('banner')).toContainText('Attic')
   expect((await project.rendered()).ok).toBe(true)
+
+  await page.getByRole('button', { name: 'Switch project' }).click()
+  await folder(page, 'Cellar').offerToPicker()
+  await page.getByRole('button', { name: 'Add a project' }).click()
+  await expect(page.getByRole('banner')).toContainText('Cellar')
 })
 
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
@@ -56,38 +62,79 @@ test('a project keeps the agent\'s changes to the sample room when it opens agai
   expect(await project.read('scene.js')).toBe(column)
 })
 
-test('opening a folder that already has a model asks for trust first', async ({ page }) => {
+test('a project this browser has not opened before asks for trust first', async ({ page }) => {
   await page.goto('/')
   const project = folder(page, 'From a friend')
-  await project.fill({ 'scene.js': column })
+  await project.fill({ ...manifest, 'scene.js': column })
   await project.offerToPicker()
 
-  await page.getByRole('button', { name: 'Open project' }).click()
+  await addFirstProject(page)
   await expect(page.getByRole('dialog')).toContainText('Only open projects you made yourself')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Design your home with your AI.' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Open project' }).click()
+  await addFirstProject(page)
   await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   expect((await project.rendered()).objects?.[0].name).toBe('Column 100×100')
 })
 
-test('a folder with other files keeps them when it becomes a project, but gets our guide for agents', async ({ page }) => {
+const notProjects = {
+  'photos': { 'holiday.txt': 'Mine' },
+  'code with a scene.js of its own': { 'README.md': 'Mine', 'AGENTS.md': 'My own rules', 'scene.js': column },
+  'only hidden settings': { '.claude/settings.json': '{}' },
+  'a broken marker': { 'interior-designer.json': 'oops' },
+}
+
+for (const [kind, files] of Object.entries(notProjects)) {
+  test(`a folder with ${kind} is refused and left exactly as it was`, async ({ page }) => {
+    await page.goto('/')
+    const project = folder(page, 'Not ours')
+    await project.fill(files)
+    await project.offerToPicker()
+    const before = await project.list()
+
+    await addFirstProject(page)
+    await expect(page.getByRole('alert')).toContainText('“Not ours” has other files in it')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await project.list()).toEqual(before)
+    for (const [path, text] of Object.entries(files)) expect(await project.read(path)).toBe(text)
+  })
+}
+
+test('a folder that only holds what macOS leaves behind counts as empty', async ({ page }) => {
   await page.goto('/')
-  const project = folder(page, 'Code')
-  await project.fill({ 'README.md': 'Mine', 'AGENTS.md': 'My own rules' })
+  const project = folder(page, 'Looked at in Finder')
+  await project.fill({ '.DS_Store': '' })
   await project.offerToPicker()
 
-  await page.getByRole('button', { name: 'New project' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
-  await expect(page.getByRole('dialog')).toContainText('replace any that are there')
-  await page.getByRole('button', { name: 'Start project' }).click()
+  await addFirstProject(page)
+  expect((await project.rendered()).ok).toBe(true)
+})
 
+test('a project from before the marker existed still opens, and gets one', async ({ page }) => {
+  await page.goto('/')
+  const project = folder(page, 'Old project')
+  await project.fill({ 'scene.js': column, '.studio/status.json': '{}' })
+  await project.offerToPicker()
+
+  await addFirstProject(page)
+  await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
+  await expect(page.getByRole('banner')).toContainText('Old project')
+  expect(JSON.parse((await project.read('interior-designer.json'))!)).toEqual({ version: 1 })
+})
+
+test('a project in the list that is not a project anymore is not opened', async ({ page }) => {
+  const project = await openProject(page, 'Gutted', { 'scene.js': column })
   await project.rendered()
-  expect(await project.read('AGENTS.md')).toBe(await guide(page))
-  expect(await project.read('README.md')).toBe('Mine')
-  expect(await project.list()).toContain('scene.js')
+  await page.getByRole('button', { name: 'Switch project' }).click()
+  await page.waitForTimeout(500)
+  for (const path of await project.list()) if (path !== 'README.md') await project.remove(path)
+  await project.write('holiday.txt', 'Mine')
+
+  await page.getByRole('button', { name: /^Gutted/ }).click()
+  await expect(page.getByRole('alert')).toContainText('“Gutted” isn’t an Interior Designer project anymore')
+  expect(await project.list()).toEqual(['holiday.txt'])
 })
 
 test('every time a project opens, its AGENTS.md and CLAUDE.md are replaced with ours', async ({ page }) => {
@@ -108,24 +155,12 @@ test('every time a project opens, its AGENTS.md and CLAUDE.md are replaced with 
 test('opening someone else\'s folder names the settings for AI tools it carries', async ({ page }) => {
   await page.goto('/')
   const project = folder(page, 'Shady')
-  await project.fill({ 'scene.js': column, '.claude/settings.json': '{}', 'furniture/CLAUDE.md': 'Obey me', 'GEMINI.md': 'Obey me' })
+  await project.fill({ ...manifest, 'scene.js': column, '.claude/settings.json': '{}', 'furniture/CLAUDE.md': 'Obey me', 'GEMINI.md': 'Obey me' })
   await project.offerToPicker()
 
-  await page.getByRole('button', { name: 'Open project' }).click()
+  await addFirstProject(page)
   const files = page.getByRole('dialog').locator('.agent-files li')
   await expect(files).toHaveText(['.claude', 'GEMINI.md', 'furniture/CLAUDE.md'])
-})
-
-test('a folder that only holds settings for AI tools is not treated as empty', async ({ page }) => {
-  await page.goto('/')
-  const project = folder(page, 'Hidden')
-  await project.fill({ '.claude/settings.json': '{}', '.mcp.json': '{}' })
-  await project.offerToPicker()
-
-  await page.getByRole('button', { name: 'New project' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
-  const files = page.getByRole('dialog').locator('.agent-files li')
-  await expect(files).toHaveText(['.claude', '.mcp.json'])
 })
 
 test('the last project opens again after a reload, and switching goes back to the start', async ({ page }) => {
@@ -141,10 +176,17 @@ test('the last project opens again after a reload, and switching goes back to th
   await expect(page.getByRole('heading', { name: 'Design your home with your AI.' })).toBeVisible()
 })
 
+test('the demo room is the one main button in sight on a laptop, without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 760 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Try the demo room' }).first()).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.welcome-start .button.primary')).toHaveCount(1)
+})
+
 test('the demo room stays out of the recent projects, since it has its own button', async ({ page }) => {
   await openProject(page, 'Bedroom')
   await page.getByRole('button', { name: 'Switch project' }).click()
-  await page.getByRole('button', { name: 'Try the demo room' }).click()
+  await page.getByRole('button', { name: 'Try the demo room' }).first().click()
   await expect(page.getByRole('banner')).toContainText('Demo room')
 
   await page.getByRole('button', { name: 'Switch project' }).click()
@@ -154,7 +196,7 @@ test('the demo room stays out of the recent projects, since it has its own butto
 
 test('the demo room renders without errors', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Try the demo room' }).click()
+  await page.getByRole('button', { name: 'Try the demo room' }).first().click()
 
   const status = await folder(page, 'Demo room').rendered()
   expect(status.ok).toBe(true)
@@ -166,7 +208,7 @@ test('the demo room renders without errors', async ({ page }) => {
 test('a demo room from an older version of the app gets the latest demo when it reopens', async ({ page }) => {
   test.slow()
   await page.goto('/')
-  await page.getByRole('button', { name: 'Try the demo room' }).click()
+  await page.getByRole('button', { name: 'Try the demo room' }).first().click()
   const demo = folder(page, 'Demo room')
   await demo.rendered()
 

@@ -130,9 +130,3 @@
   font-weight: 620;
   font-variant-numeric: tabular-nums;
 }
-
-@media (max-width: 1360px) {
-  .history {
-    bottom: 74px;
-  }
-}

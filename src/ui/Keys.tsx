@@ -1,15 +1,13 @@
 import './Keys.css'
 
 export const lookingAround = [
-  ['Click', 'Start walking, in Explore'],
-  ['Esc', 'Get the cursor back'],
-  ['Drag', 'Look around'],
+  ['Drag', 'Look around. From straight above it becomes a floor plan'],
   ['Right-drag', 'Pan'],
   ['Scroll', 'Zoom out to see the house from above'],
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],
-  ['Space Shift', 'Up and down'],
-  ['Double-click', 'Fly to an object'],
+  ['↑ ↓', 'Higher and lower, outside the floor plan'],
+  ['Click Esc', 'Leave View'],
 ]
 
 export function Keys({ rows }: { rows: string[][] }) {

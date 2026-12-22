@@ -8,22 +8,27 @@ Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, 
 
 ```
 my-living-room/
+  interior-designer.json   marks the folder as a project
   AGENTS.md      the guide for agents, rewritten every time the project opens
   CLAUDE.md      points Claude Code at AGENTS.md
   scene.js       export default a THREE.Object3D
-  layout.json    where every piece of furniture stands and how it is turned, which pieces are grouped, copied or in storage, and how far lamps are dimmed
+  layout.json    where every piece of furniture stands and how it is turned, which pieces are grouped, copied or stowed, and how far lamps are dimmed
   room.js …      the sample room's other files; a new project starts as a copy of the demo
   notes.json     the person's to-dos for the agent, pinned in the model
   .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, history/
 ```
 
 - The page reads the folder with the File System Access API, so it needs a Chromium browser. In Brave, turn on `brave://flags/#file-system-access-api`.
+- A folder is a project when it holds `interior-designer.json`. Add a project opens such a folder, fills an empty one with a copy of the demo, and refuses anything else. A project made before that file existed is recognised by its `scene.js` and `.studio/status.json`, and gets the file when it opens.
 - A service worker serves the folder to the page, so `scene.js` can import other files and load textures by relative path. An import map gives projects the page's own copy of three.js and its add-ons.
 - Projects also import the building kit from `interior-designer` ([`src/kit/`](src/kit)). `house` turns a plan of walls, doors, windows and floors into geometry, so agents describe a wall instead of modelling its surfaces. `decide` builds open decisions. Materials stay in the project.
 - A worker polls the folder, and every change reloads the model. After each render the page writes the pictures and `status.json`, which carries errors with their file and line.
-- `scene.js` builds each piece of furniture at the origin, and `layout.json` places it by name. Moving something while planning rewrites `layout.json`, so the person and the agent edit the same file. A change to `layout.json` alone moves the pieces without rebuilding the model, and a run of such changes shares one History entry.
-- The tabs beside the model hold two modes. Explore puts the person inside the house at eye height, for walking around and saving renders: a click hands the mouse to the view, and `Esc` gives the cursor back. Every other tab is for planning, with the same cursor: select, move, turn, copy, stow and dim. Storage lists the furniture. To-dos lists what the person pinned for the agent, and clicking one flies there. Decisions compares the options that are still open. Help, at the bottom, has the homepage's steps, the shortcuts and the history.
-- Storage lists every piece in `layout.json`. A stowed piece is an ordinary piece with `"stowed": true`, and a copy is an entry with `"copyOf"`, so agents fill the library the same way they furnish the room. Pieces describe themselves with `userData.about`.
+- `scene.js` builds each piece of furniture at the origin, and `layout.json` places it by name. Moving something in Edit rewrites `layout.json`, so the person and the agent edit the same file. A change to `layout.json` alone moves the pieces without rebuilding the model, and a run of such changes shares one History entry.
+- The switch under the project's name picks the controls. In Edit the cursor selects, moves, turns, copies, stows and dims. View is first person: the mouse looks around, `W A S D` walk and the up and down arrows change the height, with everything but the key hints and the height scale out of sight. A click or `Esc` leaves it, always back to Edit. Outside the floor plan the switch never moves the camera. From the plan, View lands at eye height at the middle of the plan. View always shows the house whole, roof included. Hovering Edit lists the four wall settings, and picking one from the floor plan or from inside a room also moves the camera to where it shows.
+- In Edit the page draws the whole crosshair, so the lines and the middle move as one. While a model builds the page is stuck, so the same middle becomes a system cursor and the lines go away.
+- There is no 2D or 3D button. Tilting the camera to within 10° of straight down snaps it into a flat floor plan, and tilting away leaves the plan without a snap: the lens narrows and backs away towards the top, so the perspective already looks like the plan when the two swap. The floor keeps its size on screen all the way. `V` does the same from the keyboard.
+- The tabs beside the model are panels. The floors sit under the Edit and View switch. Library lists the furniture. Camera saves renders and sets the lens and the light. To-dos lists what the person pinned for the agent, and clicking one flies there. Decisions compares the options that are still open. Help, at the bottom, has the homepage's steps, the shortcuts and the history.
+- Library lists every piece in `layout.json` by category, with search and filters. Pieces in the model are greyed and never change place in the list, so dragging one out keeps your position. What you select opens a card at the lower left. A stowed piece is an ordinary piece with `"stowed": true`, and a copy is an entry with `"copyOf"`, so agents fill the library the same way they furnish the room. Pieces describe themselves with `userData.about`.
 
 [`public/llms.txt`](public/llms.txt) is the contract with the agent. The app writes it into every project as `AGENTS.md` each time the project opens, replacing whatever was there, so a downloaded project can't swap in its own AGENTS.md or CLAUDE.md.
 

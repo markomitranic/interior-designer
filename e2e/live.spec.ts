@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { folder, openProject, scene } from './folder'
+import { folder, manifest, openProject, scene, togglePlan } from './folder'
 
 const boxAt = (x: number) => scene(`
 const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), new THREE.MeshStandardMaterial())
@@ -25,9 +25,9 @@ test('two projects can be open side by side in two tabs', async ({ page, context
   await tab.goto('/')
   await tab.getByRole('button', { name: 'Switch project' }).click()
   const second = folder(tab, 'Second')
-  await second.fill({ 'scene.js': boxAt(5) })
+  await second.fill({ ...manifest, 'scene.js': boxAt(5) })
   await second.offerToPicker()
-  await tab.getByRole('button', { name: 'Open project' }).click()
+  await tab.getByRole('button', { name: 'Add a project' }).click()
   await tab.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   expect((await second.rendered()).objects?.[0].centre).toEqual([5, 0.5, 0])
 
@@ -132,4 +132,34 @@ export default box
   })
 
   expect((await project.rendered()).objects?.[0].name).toBe('Internet blocked')
+})
+
+test('a shadow follows its piece when the piece moves', async ({ page }) => {
+  const project = await openProject(page, 'Shadow', {
+    'scene.js': scene(`
+const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), new THREE.MeshStandardMaterial())
+const tower = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 0.5), new THREE.MeshStandardMaterial())
+tower.name = 'Tower'
+export default new THREE.Group().add(floor, tower)`),
+    'layout.json': JSON.stringify({ objects: { Tower: { at: [-2, 2, 0], turn: 0 } }, groups: {} }),
+  })
+  await project.rendered()
+  await togglePlan(page)
+
+  const picture = () => page.locator('canvas').evaluate(async (canvas: HTMLCanvasElement) => {
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    const paper = new OffscreenCanvas(320, 200).getContext('2d')!
+    paper.drawImage(canvas, 0, 0, 320, 200)
+    return [...paper.getImageData(0, 0, 320, 200).data]
+  })
+
+  await picture()
+  await project.edit('layout.json', JSON.stringify({ objects: { Tower: { at: [2, 2, 0], turn: 0 } }, groups: {} }))
+  const moved = await picture()
+
+  await page.reload()
+  await page.getByText('Live ·').waitFor()
+  await togglePlan(page)
+  const fresh = await picture()
+  expect(moved.filter((value, index) => Math.abs(value - fresh[index]) > 20)).toHaveLength(0)
 })

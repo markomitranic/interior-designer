@@ -3,19 +3,28 @@
   cursor: none;
 }
 
+.workspace:has(.overlays.building) .stage,
+.workspace:has(.overlays.building) .stage:active {
+  cursor: url('./crosshair.svg') 16 16, crosshair;
+}
+
+.overlays.building .crosshair {
+  display: none;
+}
+
 .crosshair {
-  --x: -100px;
-  --y: -100px;
-  --gap: 7px;
+  --gap: 15px;
   --hair: rgba(21, 23, 22, 0.5);
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  visibility: hidden;
   pointer-events: none;
-  opacity: 0;
+  will-change: transform;
 }
 
 .crosshair.shown {
-  opacity: 1;
+  visibility: visible;
 }
 
 .crosshair-line {
@@ -25,55 +34,47 @@
 
 .crosshair-line.west,
 .crosshair-line.east {
-  top: var(--y);
+  width: 100vw;
   height: 1px;
 }
 
 .crosshair-line.west {
-  left: 0;
-  width: max(0px, calc(var(--x) - var(--gap)));
+  right: var(--gap);
 }
 
 .crosshair-line.east {
-  left: calc(var(--x) + var(--gap) + 1px);
-  right: 0;
+  left: calc(var(--gap) + 1px);
 }
 
 .crosshair-line.north,
 .crosshair-line.south {
-  left: var(--x);
   width: 1px;
+  height: 100vh;
 }
 
 .crosshair-line.north {
-  top: 0;
-  height: max(0px, calc(var(--y) - var(--gap)));
+  bottom: var(--gap);
 }
 
 .crosshair-line.south {
-  top: calc(var(--y) + var(--gap) + 1px);
-  bottom: 0;
+  top: calc(var(--gap) + 1px);
 }
 
-.crosshair-box {
+.crosshair-centre {
   position: absolute;
-  left: calc(var(--x) - 4px);
-  top: calc(var(--y) - 4px);
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--hair);
-  border-radius: 1px;
-  transition: transform 0.15s var(--ease), background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+  top: -16px;
+  left: -16px;
+  width: 33px;
+  height: 33px;
+  background: url('./crosshair.svg');
 }
 
 .crosshair.grab {
   --hair: color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
-.crosshair.grab .crosshair-box {
-  background: var(--accent);
-  border-color: var(--accent);
-  transform: scale(1.25);
+.crosshair.grab .crosshair-centre {
+  background-image: url('./crosshair-grab.svg');
 }
 
 .guides {

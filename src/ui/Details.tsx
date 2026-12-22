@@ -10,8 +10,8 @@ const LISTED = 6
 
 const centimetres = (metres: number) => Math.round(metres * 100)
 
-function whereabouts({ about, stowed, standing }: Item) {
-  const place = stowed && !standing ? 'In storage' : standing === 1 ? 'In the model' : `${standing} in the model`
+function whereabouts({ about, standing }: Item) {
+  const place = !standing ? 'Not in the model' : standing === 1 ? 'In the model' : `${standing} in the model`
   return about.kind ? `${about.kind} · ${place}` : place
 }
 
@@ -28,7 +28,7 @@ export function Details({ session, state }: { session: Session, state: SessionSt
   if (!name) return null
 
   return (
-    <section className="details" aria-label="Details" data-testid="details">
+    <section className="details glass" aria-label="Details" data-testid="details">
       {item && !several && <Portrait session={session} name={item.name} version={state.updatedAt} />}
 
       <header>
@@ -43,11 +43,9 @@ export function Details({ session, state }: { session: Session, state: SessionSt
             </button>
           </>
         )}
-        {selection && (
-          <button className="icon-button small" onClick={session.clearSelection} aria-label="Clear selection">
-            <X size={15} />
-          </button>
-        )}
+        <button className="icon-button small" onClick={session.clearSelection} aria-label="Clear selection">
+          <X size={15} />
+        </button>
       </header>
 
       {several

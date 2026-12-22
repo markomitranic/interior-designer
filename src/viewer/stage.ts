@@ -203,11 +203,16 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach * 0.5, far: reach * 5 })
     sun.shadow.camera.updateProjectionMatrix()
 
-    fog.near = Math.max(reach * 5, 25)
-    fog.far = fog.near * 3.5
+    clearHaze(0)
 
     ground.position.y = Math.min(0, box.min.y) - 0.002
     grid.position.y = ground.position.y + 0.001
+  }
+
+  function clearHaze(pulledBack: number) {
+    const near = Math.max(reach * 5, 25)
+    fog.near = near + pulledBack
+    fog.far = near * 3.5 + pulledBack
   }
 
   function forTracing(camera: THREE.Camera, width: number, height: number) {
@@ -261,6 +266,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   return {
     scene,
     fit,
+    clearHaze,
     setBackdrop,
     setDaylight,
     forTracing,

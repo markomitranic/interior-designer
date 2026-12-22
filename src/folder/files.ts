@@ -1,5 +1,7 @@
 export type Folder = FileSystemDirectoryHandle
 
+export const MANIFEST = 'interior-designer.json'
+
 export type ProjectFile = { path: string, file: File }
 
 async function locate(folder: Folder, path: string, create = false) {

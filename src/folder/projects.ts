@@ -1,4 +1,4 @@
-import { hasPermission, listFiles, type Folder } from './files'
+import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
 import { copyDemo, resetGuide } from './templates'
 
@@ -13,34 +13,52 @@ const agentSettings = [
   '.roo', '.vscode', '.windsurf', '.windsurfrules', 'AGENT.md', 'CLAUDE.local.md', 'GEMINI.md', 'opencode.json',
 ]
 
-export async function inspect(folder: Folder) {
-  const files = await listFiles(folder)
+const clutter = ['.DS_Store', '.localized', 'Thumbs.db', 'desktop.ini']
 
+const has = (folder: Folder, path: string) => readFile(folder, path).then(() => true, () => false)
+
+async function isMarked(folder: Folder) {
+  const manifest = await readText(folder, MANIFEST).then(JSON.parse).catch(() => null)
+  return typeof manifest?.version === 'number'
+}
+
+const isFromBeforeManifests = async (folder: Folder) => await has(folder, 'scene.js') && await has(folder, '.studio/status.json')
+
+export async function recognise(folder: Folder): Promise<Found> {
+  const names: string[] = []
+  for await (const name of folder.keys()) if (!clutter.includes(name)) names.push(name)
+
+  if (!names.length) return 'empty'
+  return await isMarked(folder) || await isFromBeforeManifests(folder) ? 'project' : 'other'
+}
+
+export const isKnown = async (folder: Folder) => Boolean(await findRecent(folder))
+
+export async function agentFilesIn(folder: Folder) {
   const settings: string[] = []
   for await (const name of folder.keys()) if (agentSettings.includes(name)) settings.push(name)
 
-  const guides = files.map(file => file.path).filter(path => /\/(AGENTS?|CLAUDE|GEMINI)\.md$/.test(path))
-
-  const hasScene = files.some(file => file.path === 'scene.js')
-  const found: Found = hasScene ? 'project' : files.length || settings.length ? 'other' : 'empty'
-
-  return { found, known: Boolean(await findRecent(folder)), agentFiles: [...settings.sort(), ...guides] }
+  const guides = (await listFiles(folder)).map(file => file.path).filter(path => /\/(AGENTS?|CLAUDE|GEMINI)\.md$/.test(path))
+  return [...settings.sort(), ...guides]
 }
 
 async function prepare(folder: Folder) {
   await resetGuide(folder)
+  await writeFile(folder, MANIFEST, `${JSON.stringify({ version: 1 }, null, 2)}\n`)
   await rememberRecent(folder)
 }
 
 export async function startProject(folder: Folder): Promise<Opened> {
-  await copyDemo(folder, { replace: false })
+  await copyDemo(folder)
   await prepare(folder)
   return { folder, name: folder.name, fresh: true }
 }
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
   if (!await hasPermission(folder, true)) throw new Error(`Interior Designer needs permission to edit “${folder.name}”.`)
-  if (await isDemo(folder)) await copyDemo(folder, { replace: true })
+  if (await isDemo(folder)) await copyDemo(folder)
+  else if (await recognise(folder) !== 'project') throw new Error(`“${folder.name}” isn’t an Interior Designer project anymore.`)
+
   await prepare(folder)
   return { folder, name: folder.name, fresh: false }
 }
@@ -66,7 +84,7 @@ export async function listProjects() {
 export async function openDemo(): Promise<Opened> {
   const storage = await navigator.storage.getDirectory()
   const folder = await storage.getDirectoryHandle(DEMO, { create: true })
-  await copyDemo(folder, { replace: true })
+  await copyDemo(folder)
   await prepare(folder)
   return { folder, name: DEMO, fresh: false }
 }

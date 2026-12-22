@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, middleOfPicture, openProject, scene, type Project } from './folder'
+import { clickCentre, middleOfPicture, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -91,43 +92,25 @@ export default new THREE.Group().add(box('Left box', -1), box('Right box', 1))
   await expect(details).toContainText('Right box')
 })
 
-test('objects can be selected while planning, not while exploring, and only exploring offers Save render', async ({ page }) => {
-  const project = await openProject(page, 'Two modes', { 'scene.js': house })
-  await project.rendered()
-  const save = page.getByRole('button', { name: 'Save render' })
-
-  await clickCentre(page)
-  await expect(page.getByTestId('details')).toContainText('Ground block')
-  await expect(save).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Explore' }).click()
-  await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(save).toBeVisible()
-  await clickCentre(page)
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
-  await expect(page.getByTestId('storage')).toBeVisible()
-  await expect(page.getByTestId('details')).toHaveCount(0)
-})
-
 test('walls can be put up, cut away on the camera side, or taken down', async ({ page }) => {
   const project = await openProject(page, 'Walls', { 'scene.js': room })
   await project.rendered()
 
-  await page.getByRole('button', { name: '3D' }).click()
-  await page.getByRole('button', { name: 'Walls up' }).click()
+  await togglePlan(page)
+  await pickWalls(page, 'Walls up')
   await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height * 0.7)
   await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
 
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Cut the walls facing you' }).click()
+  await pickWalls(page, 'Cut the walls facing you')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Walls up' }).click()
+  await pickWalls(page, 'Walls up')
   await page.keyboard.press('c')
   await page.keyboard.press('c')
-  await expect(page.getByRole('button', { name: 'Walls down' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(pickedWalls(page)).toHaveText('Walls down')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 })
@@ -154,9 +137,9 @@ house.add(roof)
 export default house`),
   })
   await project.rendered()
-  await page.getByRole('button', { name: '3D' }).click()
+  await togglePlan(page)
 
-  await page.getByRole('button', { name: 'Outside, with the roof on' }).click()
+  await pickWalls(page, 'Outside, with the roof on')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Roof')
   await page.keyboard.press('Escape')
@@ -170,7 +153,7 @@ test('a house with one floor has no floor switcher', async ({ page }) => {
   const project = await openProject(page, 'Flat', { 'scene.js': house.replace(/mesh.userData.level = level\n/, '') })
   await project.rendered()
 
-  await expect(page.getByRole('group', { name: 'Camera' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Floor' })).toHaveCount(0)
 })
 
@@ -184,15 +167,16 @@ test('floors use the names the model gives them', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
 })
 
-test('a project always opens on the ground floor, planning in 2D, with the light following the system', async ({ page }) => {
+test('a project always opens on the ground floor, editing in 2D, with the light following the system', async ({ page }) => {
   const project = await openProject(page, 'Opening', { 'scene.js': house })
   await project.rendered()
 
   const opensAsNew = async () => {
     await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Storage', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: '2D' })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'Explore' }).click()
+    await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Library', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(pickedWalls(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
   }
 
@@ -210,7 +194,7 @@ test('the light cycles from auto to day to evening', async ({ page }) => {
   const project = await openProject(page, 'Light', { 'scene.js': house })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Explore' }).click()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
   await page.keyboard.press('l')
   await expect(page.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('l')
@@ -228,7 +212,7 @@ test('the plan view looks straight down and keeps working with clicks', async ({
   await expect(page.getByTestId('details')).toContainText('Upper block')
 
   await page.keyboard.press('v')
-  await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(pickedWalls(page)).toHaveCount(1)
 })
 
 test('an agent can ask for close-ups of named objects and gets a picture of each', async ({ page }) => {
@@ -276,7 +260,7 @@ async function middleOf(page: Page, project: Project, look: { from: number[], at
   return middleOfPicture(page, project, 'look-1.png')
 }
 
-for (const start of ['switching to 3D', 'resetting the camera'] as const) {
+for (const [start, [x, z]] of Object.entries({ 'leaving the floor plan': [0, -1.58], 'resetting the camera': [-0.59, -1.46] })) {
   test(`zooming all the way in after ${start} puts you 175 cm above the floor, however deep the foundations go`, async ({ page }) => {
     const project = await openProject(page, 'Eye height', {
       'scene.js': scene(`
@@ -289,13 +273,13 @@ const block = (name, size, at, color) => {
 
 export default new THREE.Group().add(
   block('Foundations', [12, 3, 12], [0, -1.5, 0], '#00ff00'),
-  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [-0.59, 0.005, -1.46], '#ff0000'),
+  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [${x}, 0.005, ${z}], '#ff0000'),
 )
 `),
     })
     await project.rendered()
 
-    await page.getByRole('button', { name: '3D' }).click()
+    await togglePlan(page)
     if (start === 'resetting the camera') await page.keyboard.press('r')
     await page.waitForTimeout(800)
 
@@ -309,57 +293,11 @@ export default new THREE.Group().add(
   })
 }
 
-test('the height slider starts at 175 cm, and lowering it puts you under what you were looking over', async ({ page }) => {
-  const project = await openProject(page, 'Height', {
-    'scene.js': scene(`
-const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
-shelf.name = 'Shelf at 100 cm'
-shelf.position.y = 1
-
-const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#ff0000' }))
-floor.name = 'Floor'
-export default new THREE.Group().add(floor, shelf)
-`),
-  })
-  await project.rendered()
-
-  await page.getByRole('button', { name: 'Explore' }).click()
-  const height = page.getByRole('slider', { name: 'Your height' })
-  await expect(height).toHaveValue('175')
-
-  await expect(async () => {
-    const { red, green } = await middleOfPicture(page, project, 'view.png')
-    expect(green).toBeGreaterThan(red + 60)
-  }).toPass({ timeout: 8_000 })
-
-  await height.fill('50')
-  await expect(page.getByText('50 cm', { exact: true })).toBeVisible()
-  await expect(async () => {
-    const { red, green } = await middleOfPicture(page, project, 'view.png')
-    expect(red).toBeGreaterThan(green + 60)
-  }).toPass({ timeout: 8_000 })
-})
-
-test('nobody goes lower than 15 cm above the floor, with the slider or with the keys', async ({ page }) => {
-  const project = await openProject(page, 'Low', { 'scene.js': house })
-  await project.rendered()
-  await page.getByRole('button', { name: 'Explore' }).click()
-  const height = page.getByRole('slider', { name: 'Your height' })
-  await expect(page.getByText('Click to walk around')).toBeVisible()
-
-  await height.fill('0')
-  await expect(height).toHaveValue('15')
-
-  await height.fill('50')
-  await expect(height).toHaveValue('50')
-  await page.locator('body').press('Shift', { delay: 1000 })
-  await expect(height).toHaveValue('15')
-})
-
 test('the field of view names its best known settings', async ({ page }) => {
   const project = await openProject(page, 'Lenses', { 'scene.js': house })
   await project.rendered()
-  await page.getByRole('button', { name: 'Explore' }).click()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+  await togglePlan(page)
   const slider = page.getByRole('slider', { name: 'Field of view' })
 
   await expect(page.getByText('Best', { exact: true })).toBeVisible()
@@ -373,7 +311,7 @@ test('the sky outside gets dark in the evening', async ({ page }) => {
   const project = await openProject(page, 'Dusk', { 'scene.js': outside })
   await project.rendered()
   const up = { from: [0, 2, 0], at: [0, 50, -50] }
-  await page.getByRole('button', { name: 'Explore' }).click()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
   await page.getByRole('button', { name: 'Day', exact: true }).click()
   const day = await middleOf(page, project, up)
@@ -445,7 +383,7 @@ export default new THREE.Group().add(plot, backdrop)
   const project = await openProject(page, 'Lamplight', { 'scene.js': street })
   await project.rendered()
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
-  await page.getByRole('button', { name: 'Explore' }).click()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
   await page.getByRole('button', { name: 'Evening' }).click()
   const evening = await middleOf(page, project, across)
@@ -466,4 +404,126 @@ test('a tree outside the plot steps aside when you look down past it, and stays 
 
   expect(fromAbove.green).toBeGreaterThan(fromAbove.red)
   expect(fromTheStreet.red).toBeGreaterThan(fromTheStreet.green)
+})
+
+test('Snapshot downloads the view as it is, without rendering', async ({ page }) => {
+  const project = await openProject(page, 'Snap', { 'scene.js': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Snapshot' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toMatch(/^Snap .*\.jpg$/)
+  await expect(page.getByRole('status')).toContainText('Snapshot saved')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const picture = (await readFile(await download.path())).toString('base64')
+  const size = await page.evaluate(async source => {
+    const image = await createImageBitmap(await (await fetch(source)).blob())
+    return [image.width, image.height]
+  }, `data:image/jpeg;base64,${picture}`)
+  expect(size).toEqual([1280, 800])
+})
+
+test('tilting to the top snaps into the floor plan, and tilting away leaves it without a jump', async ({ page }) => {
+  const project = await openProject(page, 'Tilting', {
+    'scene.js': room,
+    'notes.json': JSON.stringify([{ id: 'a', text: 'Corner', at: [2, 0, 1.5], object: null, createdAt: '2026-01-01T10:00:00Z' }]),
+  })
+  await project.rendered()
+  const walls = pickedWalls(page)
+  const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
+  const plan = await pin()
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(300, 500)
+    await page.mouse.down()
+    await page.mouse.move(300 + x, 500 + y, { steps: 40 })
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+  }
+
+  await drag(0, -12)
+  await expect(walls).toHaveCount(1)
+  const lifted = await pin()
+  expect(Math.hypot(lifted.x - plan.x, lifted.y - plan.y)).toBeLessThan(8)
+
+  await drag(0, -100)
+  await drag(0, 50)
+  await expect(walls).toHaveCount(1)
+  await drag(0, 30)
+  await expect(walls).toHaveCount(0)
+  const back = await pin()
+  expect(Math.hypot(back.x - plan.x, back.y - plan.y)).toBeLessThan(8)
+
+  await drag(200, -20)
+  await expect(walls).toHaveCount(0)
+  expect(await pin()).not.toEqual(back)
+})
+
+test('the floor keeps its size on screen between the plan and a tilted view, also when zoomed in', async ({ page }) => {
+  const project = await openProject(page, 'Same size', {
+    'scene.js': scene(`
+const slab = (name, size, y, color) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, 0.02, size), new THREE.MeshBasicMaterial({ color }))
+  mesh.name = name
+  mesh.position.y = y
+  return mesh
+}
+
+export default new THREE.Group().add(slab('Floor', 8, -0.01, '#808080'), slab('Rug', 1, 0.02, '#ff0000'))
+`),
+  })
+  await project.rendered()
+
+  const rugArea = async () => {
+    const shot = await page.screenshot()
+    return page.evaluate(async base64 => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const paper = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
+      paper.drawImage(picture, 0, 0)
+      const { data } = paper.getImageData(0, 0, picture.width, picture.height)
+      return data.filter((red, index) => index % 4 === 0 && red > 150 && data[index + 1] < 90 && data[index + 2] < 90).length
+    }, shot.toString('base64'))
+  }
+
+  await page.mouse.move(640, 400)
+  await page.mouse.wheel(0, -600)
+  await page.waitForTimeout(300)
+  const plan = await rugArea()
+
+  await page.mouse.move(300, 600)
+  await page.mouse.down()
+  await page.mouse.move(300, 540, { steps: 12 })
+  await page.waitForTimeout(300)
+  await expect(pickedWalls(page)).toHaveCount(1)
+  expect(Math.sqrt(await rugArea() / plan)).toBeCloseTo(1, 1)
+  await page.mouse.up()
+})
+
+test('the wall settings open under Edit, and picking one shows it from the floor plan and from inside a room', async ({ page }) => {
+  const project = await openProject(page, 'Wall menu', { 'scene.js': room })
+  await project.rendered()
+  const menu = page.getByRole('group', { name: 'Walls' })
+  const edit = page.getByRole('button', { name: 'Edit' })
+
+  await expect(menu).toBeHidden()
+  await edit.hover()
+  await expect(menu.getByRole('button')).toHaveCount(4)
+  await expect(pickedWalls(page)).toHaveCount(0)
+  await menu.getByRole('button', { name: 'Walls up' }).click()
+  await expect(pickedWalls(page)).toHaveText('Walls up')
+  await expect(menu).toBeVisible()
+  await edit.click()
+  await page.mouse.move(640, 700)
+  await expect(menu).toBeHidden()
+  await expect(edit).not.toBeFocused()
+
+  await togglePlan(page)
+  await page.keyboard.press('p')
+  await page.waitForTimeout(900)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('slider', { name: 'Your height' })).toBeVisible()
+  await pickWalls(page, 'Walls down')
+  await expect(pickedWalls(page)).toHaveText('Walls down')
 })

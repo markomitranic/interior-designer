@@ -117,7 +117,7 @@ export function createLanding({ canvas, camera, pieces }: Options) {
 
     function bareFloor(ray: THREE.Raycaster): Spot | null {
       const point = ray.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3())
-      if (!point || (!flat && point.distanceTo(ray.ray.origin) > FARTHEST)) return null
+      if (!point || (!flat && Math.hypot(point.x - ray.ray.origin.x, point.z - ray.ray.origin.z) > FARTHEST)) return null
       return { at: tuple(point), turn, level: 0 }
     }
 

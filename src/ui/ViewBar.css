@@ -1,57 +1,17 @@
 .view-bar {
   position: absolute;
-  top: 14px;
-  left: 50%;
-  display: flex;
-  gap: 8px;
-  transform: translateX(-50%);
+  top: 134px;
+  left: 14px;
+  padding: 7px 6px;
   pointer-events: auto;
 }
 
-.view-bar button {
+.view-bar .segmented button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.camera-switch,
-.view-tools {
-  display: flex;
-  align-items: center;
-  height: 46px;
-}
-
-.camera-switch {
-  gap: 2px;
-  padding: 0 4px;
-}
-
-.camera-switch button {
-  height: 36px;
-  padding: 0 14px 0 11px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 640;
-  transition: background 0.15s, color 0.15s;
-}
-
-.camera-switch button:hover {
-  color: var(--ink);
-}
-
-.view-tools {
-  gap: 6px;
-  padding: 0 6px;
-}
-
-.view-tools .segmented button {
   height: 30px;
   padding: 0 10px 0 7px;
-}
-
-.view-tools .segmented button[aria-label] {
-  padding: 0 7px;
 }
 
 .view-icon {
@@ -72,14 +32,4 @@
 
 .view-icon .filled {
   fill: currentColor;
-}
-
-@media (max-width: 1360px) {
-  .view-bar {
-    top: auto;
-    right: 14px;
-    bottom: 14px;
-    left: auto;
-    transform: none;
-  }
 }

@@ -1,11 +1,26 @@
 .details {
-  flex: none;
-  max-height: 58vh;
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  width: 288px;
+  max-height: calc(100% - 206px);
   padding: 12px 14px 14px;
   overflow-y: auto;
-  border-top: 1px solid var(--line-strong);
   background: var(--card-solid);
+  pointer-events: auto;
   scrollbar-width: thin;
+}
+
+.height ~ .details {
+  left: 136px;
+}
+
+.details ~ .history {
+  left: 312px;
+}
+
+.height ~ .details ~ .history {
+  left: 434px;
 }
 
 .details .portrait {

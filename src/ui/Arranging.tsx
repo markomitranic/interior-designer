@@ -16,8 +16,7 @@ export function Crosshair({ session }: { session: Session }) {
       if (!node) return
 
       const onStage = event.target instanceof HTMLCanvasElement
-      node.style.setProperty('--x', `${Math.round(event.clientX)}px`)
-      node.style.setProperty('--y', `${Math.round(event.clientY)}px`)
+      node.style.transform = `translate(${Math.round(event.clientX)}px, ${Math.round(event.clientY)}px)`
       node.classList.toggle('shown', onStage || document.pointerLockElement !== null)
 
       cancelAnimationFrame(frame)
@@ -41,7 +40,7 @@ export function Crosshair({ session }: { session: Session }) {
       <span className="crosshair-line east" />
       <span className="crosshair-line north" />
       <span className="crosshair-line south" />
-      <span className="crosshair-box" />
+      <span className="crosshair-centre" />
     </div>
   )
 }

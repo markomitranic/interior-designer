@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openProject, scene } from './folder'
+import { openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
 const material = new THREE.MeshStandardMaterial()
@@ -49,7 +49,7 @@ async function open(page: Page, name: string) {
 
 const middle = { x: 640, y: 400 }
 
-const tile = (page: Page, name: string) => page.getByTestId('storage').getByRole('button', { name })
+const tile = (page: Page, name: string) => page.getByTestId('library').getByRole('listitem').getByRole('button', { name })
 
 const details = (page: Page) => page.getByTestId('details')
 
@@ -65,25 +65,17 @@ async function dragOut(page: Page, name: string, to: { x: number, y: number }) {
   await drag(page, { x: box.x + box.width / 2, y: box.y + 20 }, to)
 }
 
-test('while planning, the selected piece moves in 3D too, and while exploring nothing moves', async ({ page }) => {
+test('the selected piece moves in 3D too', async ({ page }) => {
   const project = await open(page, 'Planning in 3D')
   const table = { x: 640, y: 470 }
   const position = async () => (await project.placed()).Table.at
 
-  await page.getByRole('button', { name: '3D' }).click()
-  await page.waitForTimeout(800)
+  await togglePlan(page)
   await page.mouse.click(table.x, table.y)
   await expect(page.getByTestId('details')).toContainText('Table')
   await drag(page, table, { x: table.x + 100, y: table.y })
   await expect.poll(async () => Math.hypot(...await position())).toBeGreaterThan(0.3)
-  const moved = await position()
-  expect(moved[1]).toBe(0)
-
-  await page.getByRole('button', { name: 'Explore' }).click()
-  await expect(page.getByTestId('storage')).toHaveCount(0)
-  await drag(page, { x: table.x + 100, y: table.y }, table)
-  await page.waitForTimeout(800)
-  expect(await position()).toEqual(moved)
+  expect((await position())[1]).toBe(0)
 })
 
 test('a duplicate can be deleted, but the original can only be stowed and put back where it stood', async ({ page }) => {
@@ -109,8 +101,8 @@ test('a duplicate can be deleted, but the original can only be stowed and put ba
   expect((await project.placed()).Table).toEqual({ at: [0, 0, 0], turn: 0 })
 })
 
-test('dragging from storage brings out the piece itself, then copies of it, and undo takes them away again', async ({ page }) => {
-  const project = await open(page, 'Out of storage')
+test('dragging from the library brings out the piece itself, then copies of it, and undo takes them away again', async ({ page }) => {
+  const project = await open(page, 'Out of the library')
   await expect.poll(project.stored).toEqual(['Armchair'])
 
   await dragOut(page, 'Armchair', { x: middle.x - 150, y: middle.y })
@@ -130,7 +122,7 @@ test('dragging from storage brings out the piece itself, then copies of it, and 
   await expect.poll(project.stored).toEqual(['Armchair'])
 })
 
-test('clicking a piece in the model opens its details beside it', async ({ page }) => {
+test('clicking a piece in the model opens its details', async ({ page }) => {
   await open(page, 'Details')
   await page.mouse.click(middle.x, middle.y)
 
@@ -144,7 +136,7 @@ test('clicking a piece in the model opens its details beside it', async ({ page 
 
 test('the sidebar stays closed once it’s closed', async ({ page }) => {
   await open(page, 'Drawer')
-  const tab = page.getByRole('button', { name: 'Storage', exact: true })
+  const tab = page.getByRole('button', { name: 'Library', exact: true })
   await expect(tab).toHaveAttribute('aria-expanded', 'true')
 
   await tab.click()
@@ -153,8 +145,8 @@ test('the sidebar stays closed once it’s closed', async ({ page }) => {
   await expect(tab).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('an agent can look at a piece that is in storage', async ({ page }) => {
-  const project = await open(page, 'Looking into storage')
+test('an agent can look at a piece that is not in the model', async ({ page }) => {
+  const project = await open(page, 'Looking it up')
   await project.write('.studio/look.json', JSON.stringify([{ object: 'Armchair' }]))
 
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
@@ -214,4 +206,61 @@ export default new THREE.Group().add(chair)
   expect(centre('Chair')).toEqual([0, 0.4, -0.5])
   expect(centre('Chair (2)')).toEqual([2, 0.4, -0.5])
   expect(centre('Chair (3)')).toEqual([4, 0.4, 0.5])
+})
+
+test('the library keeps every piece in its category, greys what is in the model, and stays put when you drag one out', async ({ page }) => {
+  const names = Array.from({ length: 30 }, (_, index) => `Chair ${index + 1}`)
+  const project = await openProject(page, 'Browsing', {
+    'scene.js': scene(`
+const piece = (name, kind) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(0, 0.2, 0), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.userData.about = { kind }
+  return mesh
+}
+
+const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8).translate(0, -0.05, 0), new THREE.MeshStandardMaterial())
+floor.name = 'Floor'
+export default new THREE.Group().add(floor, piece('Lamp', 'Lighting'), ...${JSON.stringify(names)}.map(name => piece(name, 'Seating')))
+`),
+    'layout.json': JSON.stringify({ objects: { Lamp: { at: [2, 0, 2], turn: 0 }, ...Object.fromEntries(names.map(name => [name, { stowed: true }])) } }),
+  })
+  await project.rendered()
+  const library = page.getByTestId('library')
+  const scrolled = () => library.evaluate(list => list.scrollTop)
+  const last = tile(page, 'Chair 27')
+
+  await expect(tile(page, 'Lamp')).toHaveClass(/used/)
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).not.toHaveClass(/used/)
+  const before = await scrolled()
+  expect(before).toBeGreaterThan(100)
+
+  await dragOut(page, 'Chair 27', middle)
+  await expect(last).toHaveClass(/used/)
+  await expect(details(page)).toContainText('Seating · In the model')
+  expect(await scrolled()).toBe(before)
+
+  await page.getByRole('button', { name: 'Used', exact: true }).click()
+  await expect(library.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Unused', exact: true }).click()
+  await expect(library.getByRole('listitem')).toHaveCount(29)
+  await page.getByLabel('Category').selectOption('Lighting')
+  await library.getByRole('button', { name: 'Show everything' }).click()
+  await expect(library.getByRole('listitem')).toHaveCount(31)
+})
+
+test('a category folds away, and opens again for the piece you click in the model', async ({ page }) => {
+  await open(page, 'Folding')
+  const tables = page.getByRole('button', { name: /^Tables/ })
+  await tables.click()
+  await expect(tables).toHaveAttribute('aria-expanded', 'false')
+  await expect(tile(page, 'Table')).toBeHidden()
+
+  await page.mouse.click(middle.x, middle.y)
+  await expect(tables).toHaveAttribute('aria-expanded', 'true')
+  await expect(details(page)).toContainText('Tables · In the model')
+  const card = (await details(page).boundingBox())!
+  expect(card.x).toBeLessThan(40)
+  expect(card.y + card.height).toBeGreaterThan(760)
 })

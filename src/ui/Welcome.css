@@ -1,5 +1,5 @@
 .welcome {
-  --metre: clamp(64px, 6.25vw, 104px);
+  --metre: clamp(64px, min(6.25vw, 10vh), 104px);
   --fence: #fdfdfb;
   --cast: 12px 9px 18px rgba(14, 34, 6, 0.42), 2px 2px 3px rgba(14, 34, 6, 0.4);
   --turf: linear-gradient(rgba(34, 84, 30, 0.42), rgba(34, 84, 30, 0.42));
@@ -108,13 +108,6 @@
   text-wrap: pretty;
 }
 
-.welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
 .welcome .button {
   height: 50px;
   padding: 0 22px;
@@ -151,18 +144,6 @@
   font-size: 16px;
 }
 
-.demo-link {
-  padding: 12px 4px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
-
-.demo-link:hover:not(:disabled) {
-  text-decoration-thickness: 3px;
-}
-
 .welcome .scroll-cue {
   position: absolute;
   top: calc(min(100dvh, 100%) - 78px);
@@ -174,7 +155,7 @@
 }
 
 .unsupported {
-  margin: 0;
+  margin: 26px 0 0;
   padding: 14px 16px;
   border-radius: 8px;
   background: var(--fence);
@@ -195,29 +176,29 @@
   font-weight: 700;
 }
 
-.recents {
+.projects {
   margin-top: 26px;
 }
 
-.recents h2 {
+.projects h2 {
   margin: 0 0 4px;
   font-size: 17px;
   font-weight: 700;
 }
 
-.recents ul {
+.projects ul {
   margin: 0 -10px;
   padding: 0;
   list-style: none;
 }
 
-.recents li {
+.projects li {
   position: relative;
   display: flex;
   align-items: center;
 }
 
-.recent {
+.project {
   flex: 1;
   display: flex;
   align-items: center;
@@ -229,15 +210,15 @@
   text-align: left;
 }
 
-.recent:hover:not(:disabled) {
+.project:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.16);
 }
 
-.recent svg {
+.project svg {
   flex: none;
 }
 
-.recent-name {
+.project-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -246,29 +227,29 @@
   font-weight: 700;
 }
 
-.recent-time {
+.project-note {
   font-size: 15px;
   white-space: nowrap;
 }
 
-.recents .forget {
+.projects .forget {
   position: absolute;
   right: 8px;
   opacity: 0;
   color: #fff;
 }
 
-.recents .forget:hover:not(:disabled) {
+.projects .forget:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.2);
   color: #fff;
 }
 
-.recents li:hover .forget,
+.projects li:hover .forget,
 .forget:focus-visible {
   opacity: 1;
 }
 
-.recents li:hover .recent-time {
+.projects li:has(.forget):hover .project-note {
   opacity: 0;
 }
 

@@ -4,7 +4,7 @@ import { placement, type Layout, type Placement } from '../studio/layout'
 import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
-import { inBackdrop, isShown, ownBox, sizeOf } from './bounds'
+import { inBackdrop, isShown, onThePlot, ownBox, sizeOf } from './bounds'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createDimmer, emits, type Lights } from './dimmer'
 import { createFilm } from './film'
@@ -13,6 +13,8 @@ import { createCarry, createLanding } from './landing'
 import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
 import { createPieces, copyPiece, type Item } from './pieces'
 import { createPortraits } from './portraits'
+import { print } from './print'
+import './raycast'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { develop, type Negative } from './develop'
@@ -55,9 +57,10 @@ export type Described = {
 
 
 const SETTLE_FRAMES = 32
+const PORTRAITS_WAIT_MS = 250
 
-const PHOTO_FRAMES = 8
 const NEARBY = 4
+const HEADROOM = 2.5
 const SCREENSHOT_SAMPLES = 128
 const LOOK_SAMPLES = 72
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
@@ -77,6 +80,8 @@ const ROOM = new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2
 
 const AROUND_THE_HOUSE = new THREE.Vector3(0.9, 0, 0.9)
 
+const OFF_THE_WALLS = new THREE.Vector3(-1, 0, -1)
+
 const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
 
 const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
@@ -92,10 +97,30 @@ function modelBounds(root: THREE.Object3D, visibleOnly = true) {
   return orRoom(box)
 }
 
-function houseBounds(root: THREE.Object3D) {
+function wallBounds(root: THREE.Object3D, visibleOnly = true) {
   const box = new THREE.Box3()
-  root.traverseVisible(node => { if (node.userData.wall === true && !inBackdrop(node)) box.expandByObject(node) })
+  const add = (node: THREE.Object3D) => {
+    if (node.userData.wall === true && !inBackdrop(node)) box.expandByObject(node)
+  }
+
+  if (visibleOnly) root.traverseVisible(add)
+  else root.traverse(add)
+  return box
+}
+
+function houseBounds(root: THREE.Object3D) {
+  const box = wallBounds(root)
   return box.isEmpty() ? modelBounds(root) : box.expandByVector(AROUND_THE_HOUSE).intersect(modelBounds(root))
+}
+
+function standingRoom(root: THREE.Object3D) {
+  const house = houseBounds(root)
+  const room = wallBounds(root).expandByVector(OFF_THE_WALLS)
+  return room.isEmpty() ? new THREE.Box3().setFromPoints([house.getCenter(new THREE.Vector3())]) : room
+}
+
+function ceilingOf(root: THREE.Object3D, levels: number[]) {
+  return Math.max(wallBounds(root, false).max.y, (floorOf(root, levels.at(-1) ?? 0) ?? 0) + HEADROOM)
 }
 
 function release(root: THREE.Object3D) {
@@ -113,13 +138,17 @@ function release(root: THREE.Object3D) {
 
 export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
+  renderer.shadowMap.autoUpdate = false
   let stale = true
   const invalidate = () => { stale = true }
+  const recast = () => { renderer.shadowMap.needsUpdate = true }
 
   const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
   const spares = createSpareLights(scene)
   const film = createFilm(renderer, scene)
+  const printed = new THREE.WebGLRenderTarget(1, 1)
+  const darkroom = createFilm(renderer, scene, printed)
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event))
   const camera = () => navigation.camera()
@@ -178,7 +207,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let wallMode: WallMode = 'cutaway'
   let highlighted: THREE.Object3D[] = []
   let tracing = false
-  const portraits = createPortraits({ renderer, environment: scene.environment, find: uncut, busy: () => tracing })
+  const portraits = createPortraits({ renderer, environment: scene.environment, find: uncut, busy: () => tracing || arrange.isHolding() || performance.now() - shown.movedAt < PORTRAITS_WAIT_MS })
 
   function uncut(name: string) {
     walls?.raise()
@@ -201,10 +230,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function clearView(camera: THREE.Camera) {
     const standing = camera === navigation.camera() && navigation.isInside()
+    const touring = camera === navigation.camera() && navigation.isWalking()
     const flat = camera instanceof THREE.OrthographicCamera
-    showWhole(!flat && (standing || wallMode === 'roof'))
+    showWhole(!flat && (standing || touring || wallMode === 'roof'))
     walls?.update(camera, whole ? 'roof' : wallMode, level, levels[0] ?? 0)
     aside?.update(camera)
+    stage.clearHaze(camera === navigation.camera() ? navigation.pulledBack() : 0)
   }
 
   function showWhole(next: boolean) {
@@ -214,6 +245,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function sortVisible() {
+    recast()
     const chosen = chosenIn(decisions, choices)
     model?.traverse(object => {
       if (followsLevel(object) || isOption(object)) object.visible = (whole || levelShows(object, level)) && optionShows(object, chosen)
@@ -229,16 +261,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     arrange.refresh()
   }
 
-  function render(camera: THREE.Camera) {
-    clearView(camera)
-    spares.balance()
-    film.render(camera)
-  }
-
-  const shown = { camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0 }
+  const shown = { camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0, movedAt: 0 }
 
   function moved(camera: THREE.Camera) {
     const still = shown.camera === camera && shown.place.equals(camera.matrixWorld) && shown.lens.equals(camera.projectionMatrix)
+    if (!still) shown.movedAt = performance.now()
     shown.camera = camera
     shown.place.copy(camera.matrixWorld)
     shown.lens.copy(camera.projectionMatrix)
@@ -250,13 +277,18 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const camera = navigation.camera()
     camera.updateMatrixWorld()
 
-    if (stale) film.restart()
+    if (stale) {
+      film.restart()
+      recast()
+    }
     if (moved(camera) || stale) shown.settling = SETTLE_FRAMES
     stale = false
     if (shown.settling === 0) return
 
     shown.settling--
-    render(camera)
+    clearView(camera)
+    spares.balance()
+    film.render(camera)
   }
 
   function resize() {
@@ -324,10 +356,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     stage.setBackdrop(backdrops)
 
     const whole = modelBounds(next, false)
-    walls = createWalls(next)
-    aside = createAside(next, whole)
+    walls = createWalls(next, recast)
+    aside = createAside(next, whole, recast)
     reveal()
     fit(whole)
+    navigation.setCeiling(ceilingOf(next, levels))
     if (first) navigation.reset(house(), floor(), false)
 
     return { levels, levelNames: levelNames(next), level, decisions, unplaced }
@@ -348,8 +381,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     raycaster.setFromCamera(pointerOf(canvas, clientX, clientY), navigation.camera())
 
     return raycaster
-      .intersectObject(model, true)
-      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate) && !inBackdrop(candidate.object)) ?? null
+      .intersectObjects(onThePlot(model), false)
+      .find(candidate => !isClippedAway(candidate)) ?? null
   }
 
   function pick(clientX: number, clientY: number) {
@@ -423,10 +456,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     arrange.select(objects)
   }
 
-  function focus(object: THREE.Object3D) {
-    navigation.focus(boundsOf(object))
-  }
-
   function goTo(at: THREE.Vector3Tuple, object: THREE.Object3D | null) {
     const near = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...at), new THREE.Vector3(NEARBY, NEARBY, NEARBY))
     const part = object ? boundsOf(object).intersect(near) : near
@@ -443,35 +472,27 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return piece ? metres(piece.localToWorld(new THREE.Vector3(...offset!))) : at
   }
 
-  function setRatio(ratio: number) {
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
-  }
-
-  function capture(camera: THREE.Camera, { width = Infinity, pixelRatio = 0, type = 'image/png' } = {}) {
-    const ratio = renderer.getPixelRatio()
-    if (pixelRatio) setRatio(pixelRatio)
+  async function capture(camera: THREE.Camera, width = LOOK_MAX.width, type = 'image/png') {
+    const scale = Math.min(1, width / canvas.width)
+    printed.setSize(Math.round(canvas.width * scale), Math.round(canvas.height * scale))
 
     showOutlines(false)
-    for (let frame = 0; frame < PHOTO_FRAMES; frame++) render(camera)
+    clearView(camera)
+    spares.balance()
+    recast()
+    darkroom.render(camera)
 
-    const scale = Math.min(1, width / canvas.width)
-    const print = document.createElement('canvas')
-    print.width = Math.round(canvas.width * scale)
-    print.height = Math.round(canvas.height * scale)
-    print.getContext('2d')!.drawImage(canvas, 0, 0, print.width, print.height)
-
-    if (pixelRatio) setRatio(ratio)
+    recast()
     showOutlines(true)
-    invalidate()
+    clearView(navigation.camera())
 
-    return toPicture(print, type, 0.86)
+    return print(renderer, printed, { type, quality: 0.86 })
   }
 
   function photograph(kind: Photo, width = 1280, type = 'image/png') {
     const aspect = canvas.width / canvas.height
     const camera = kind === 'view' ? navigation.camera() : kind === 'top' ? planCamera(bounds(), aspect) : overviewCamera(bounds(), aspect)
-    return capture(camera, { width, type })
+    return capture(camera, width, type)
   }
 
   function aimLook(look: Look) {
@@ -544,7 +565,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const show = (request.alone || stowed) && subject ? hideAllBut(subject) : () => {}
 
     try {
-      return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera, { width: 1280 })
+      return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera)
     } finally {
       show()
       stowed?.removeFromParent()
@@ -617,6 +638,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (model) release(model)
     pieces.stowed().forEach(release)
     film.dispose()
+    darkroom.dispose()
+    printed.dispose()
     renderer.dispose()
   }
 
@@ -632,11 +655,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
       clearView(navigation.camera())
       invalidate()
     },
-    setFlat(on: boolean) {
-      navigation.setFlat(on, house())
-      arrange.refresh()
-    },
-    setPlanning: arrange.setPlanning,
+    setFlat: (on: boolean) => navigation.setFlat(on, house()),
+    isFlat: navigation.isFlat,
+    refresh: arrange.refresh,
     arrange: rearrange,
     piecesLeftOut: (decision: string, kept: string) =>
       pieces.namesIn(({ userData }) => userData.decision === decision && userData.option !== kept),
@@ -645,6 +666,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     items: pieces.items,
     stored,
     beside: arrange.beside,
+    putBack: arrange.putBack,
     carry,
     portrait: portraits.portrait,
     guides: arrange.guides,
@@ -663,15 +685,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setHeight: (height: number) => navigation.setHeight(floor() + height),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
-    resetCamera: (animate = true) => navigation.reset(house(), floor(), animate),
+    resetCamera: () => navigation.reset(house(), floor()),
     isInside: navigation.isInside,
-    stepInside: navigation.stepInside,
-    stepOutside: () => navigation.stepOutside(house()),
+    stepInside: () => navigation.stepInside(model ? standingRoom(model) : ROOM),
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
     isWalking: navigation.isWalking,
     pick,
-    focus,
     goTo,
     isRoof,
     isUnderRoof,

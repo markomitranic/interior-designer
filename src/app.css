@@ -332,7 +332,7 @@ kbd {
 
 .plate,
 .button.primary,
-.camera-switch button[aria-pressed='true'],
+.mode[aria-pressed='true'],
 .option[aria-pressed='true'] .swatch {
   --rim: 1.5px;
   background: var(--enamel);

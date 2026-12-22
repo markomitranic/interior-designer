@@ -1,4 +1,4 @@
-import { Camera, Check } from 'lucide-react'
+import { Camera, Check, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '../session/session'
@@ -30,7 +30,7 @@ const STAGES: Record<Stage, { label: string, from: number, to: number }> = {
 const DENOISE_SECONDS = 1
 
 function fileName(name: string) {
-  return `${name} ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.')}.jpg`
+  return `${name} ${new Date().toLocaleString('sv').replaceAll(':', '.')}.jpg`
 }
 
 function download(blob: Blob, name: string) {
@@ -79,12 +79,27 @@ export function SavePicture({ session, name, disabled }: Props) {
     }
   }
 
+  async function snap() {
+    try {
+      download(await session.viewer.photograph('view', Infinity, 'image/jpeg'), fileName(name))
+      toast('Snapshot saved to your downloads')
+    } catch (error) {
+      toast(`Couldn’t take the snapshot: ${(error as Error).message}`, { failed: true })
+    }
+  }
+
   return (
     <>
-      <button className="button primary" onClick={save} disabled={disabled || Boolean(job)} title="Path traced, takes under a minute">
-        <Camera size={18} />
-        Save render
-      </button>
+      <div className="save-picture">
+        <button className="button primary" onClick={save} disabled={disabled || Boolean(job)} title="Real light and reflections, takes under a minute">
+          <Camera size={18} />
+          Save render
+        </button>
+        <button className="button primary" onClick={snap} disabled={disabled || Boolean(job)} title="The view as it is on screen, right away">
+          <Zap size={16} />
+          Snapshot
+        </button>
+      </div>
       {job && createPortal(<Curtain job={job} onClose={() => job.stage === 'saved' ? setJob(null) : job.controller.abort()} />, document.body)}
     </>
   )

@@ -1,10 +1,9 @@
 import { Maximize, Moon, RotateCcw, Sun, SunMoon } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { Daylight } from '../viewer/viewer'
-import { Keys } from './Keys'
 import { SavePicture } from './SavePicture'
 import { Slider, type Mark } from './Slider'
-import './Explore.css'
+import './CameraPanel.css'
 
 const daylights: { daylight: Daylight, label: string, tip: string, Icon: typeof Sun }[] = [
   { daylight: 'auto', label: 'Auto', tip: 'Follows your system  L', Icon: SunMoon },
@@ -19,25 +18,17 @@ const lenses: Mark[] = [
   { at: 120, name: 'Spaced out' },
 ]
 
-const moving = [
-  ['Click', 'Walk around'],
-  ['Esc', 'Cursor back'],
-  ['Drag', 'Look around'],
-  ['Scroll', 'Zoom out'],
-  ['Space Shift', 'Up and down'],
-]
-
-export function Explore({ session, state, name }: { session: Session, state: SessionState, name: string }) {
+export function CameraPanel({ session, state, name }: { session: Session, state: SessionState, name: string }) {
   return (
-    <div className="explore-panel">
+    <div className="camera-panel">
       <SavePicture session={session} name={name} disabled={!state.updatedAt} />
-      <small>A photo of this view, in a minute</small>
+      <small>A render in a minute, a snapshot now</small>
 
-      {state.view === '3d' && (
+      {!state.flat && (
         <Slider label="Field of view" value={state.fieldOfView} shown={`${state.fieldOfView}°`} min={40} max={120} step={1} marks={lenses} onInput={session.setFieldOfView} />
       )}
 
-      <div className="explore-light">
+      <div className="camera-light">
         <span>Light</span>
         <div className="segmented" role="group" aria-label="Light">
           {daylights.map(({ daylight, label, tip, Icon }) => (
@@ -59,8 +50,6 @@ export function Explore({ session, state, name }: { session: Session, state: Ses
           Reset
         </button>
       </footer>
-
-      <Keys rows={moving} />
     </div>
   )
 }

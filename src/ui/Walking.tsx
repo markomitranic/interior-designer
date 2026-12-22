@@ -1,18 +1,8 @@
-import { Footprints, Mouse, MousePointerClick } from 'lucide-react'
+import { Mouse, MousePointerClick } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Session, SessionState } from '../session/session'
 import './Walking.css'
 
-export function Walking({ session, state }: { session: Session, state: SessionState }) {
-  if (state.walking) return <Controls />
-  if (state.placing || state.draft) return null
-
-  if (state.inside) return <p className="walk-start glass inside"><MousePointerClick size={17} />Click to walk around</p>
-
-  return <button className="walk-start glass" onClick={session.viewer.walk}><Footprints size={17} />Walk around</button>
-}
-
-function Controls() {
+export function Walking() {
   const [held, setHeld] = useState<string[]>([])
 
   useEffect(() => {
@@ -35,16 +25,16 @@ function Controls() {
 }
 
 export function WalkingKeys({ held }: { held: string[] }) {
-  const cap = (label: string, ...codes: string[]) => <kbd className={codes.some(code => held.includes(code)) ? 'held' : undefined}>{label}</kbd>
+  const cap = (label: string, code: string) => <kbd className={held.includes(code) ? 'held' : undefined}>{label}</kbd>
 
   return (
     <dl>
       <div>
         <dt className="walk-keys">
-          {cap('W', 'KeyW', 'ArrowUp')}
-          {cap('A', 'KeyA', 'ArrowLeft')}
-          {cap('S', 'KeyS', 'ArrowDown')}
-          {cap('D', 'KeyD', 'ArrowRight')}
+          {cap('W', 'KeyW')}
+          {cap('A', 'KeyA')}
+          {cap('S', 'KeyS')}
+          {cap('D', 'KeyD')}
         </dt>
         <dd>Walk</dd>
       </div>
@@ -53,11 +43,11 @@ export function WalkingKeys({ held }: { held: string[] }) {
         <dd>Look around</dd>
       </div>
       <div>
-        <dt>{cap('Space', 'Space')}</dt>
+        <dt>{cap('↑', 'ArrowUp')}</dt>
         <dd>Go up</dd>
       </div>
       <div>
-        <dt>{cap('Shift', 'ShiftLeft', 'ShiftRight')}</dt>
+        <dt>{cap('↓', 'ArrowDown')}</dt>
         <dd>Go down</dd>
       </div>
       <div>
@@ -65,8 +55,8 @@ export function WalkingKeys({ held }: { held: string[] }) {
         <dd>Add a to-do</dd>
       </div>
       <div>
-        <dt>{cap('Esc', 'Escape')}</dt>
-        <dd>Get the cursor back</dd>
+        <dt className="walk-stop"><MousePointerClick strokeWidth={1.5} />{cap('Esc', 'Escape')}</dt>
+        <dd>Click to exit</dd>
       </div>
     </dl>
   )

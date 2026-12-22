@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, openProject, scene, type Project } from './folder'
+import { middleOfPicture, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 test.use({ channel: 'chromium' })
 
@@ -34,17 +34,27 @@ export default`)
 const TO_THE_EAST = 1012
 const UP = 650
 
-async function explore(page: Page, name: string, model = room) {
-  const project = await openProject(page, name, { 'scene.js': model })
-  await project.rendered()
-  await page.getByRole('button', { name: 'Explore' }).click()
-  await expect(page.getByText('Click to walk around')).toBeVisible()
-  return project
+const mode = (page: Page, name: 'Edit' | 'View') => page.getByRole('group', { name: 'Mode' }).getByRole('button', { name })
+
+async function enter(page: Page) {
+  await page.mouse.move(120, 700)
+  await page.keyboard.press('p')
+  await expect(page.getByTestId('walking')).toBeVisible()
+  await page.waitForTimeout(800)
 }
 
-async function walk(page: Page) {
-  await page.mouse.click(120, 700)
-  await expect(page.getByTestId('walking')).toBeVisible()
+async function leave(page: Page) {
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByTestId('walking')).toBeHidden()
+  await page.waitForTimeout(500)
+}
+
+async function openInView(page: Page, name: string, model = room) {
+  const project = await openProject(page, name, { 'scene.js': model })
+  await project.rendered()
+  await enter(page)
+  return project
 }
 
 const sees = (page: Page, project: Project, colour: 'red' | 'green' | 'blue') => expect(async () => {
@@ -52,64 +62,210 @@ const sees = (page: Page, project: Project, colour: 'red' | 'green' | 'blue') =>
   expect(seen).toBeGreaterThan(Math.max(...Object.values<number>(others)) + 60)
 }).toPass({ timeout: 8_000 })
 
-test('Explore puts you inside the room with every wall up, and Storage takes you back out', async ({ page }) => {
-  const project = await explore(page, 'Stepping in')
-  const walls = page.getByRole('group', { name: 'Walls' })
+const pinned = {
+  'scene.js': room,
+  'notes.json': JSON.stringify([{ id: 'a', text: 'Look here', at: [2, 0, 1], object: 'Floor', createdAt: '2026-01-01T10:00:00Z' }]),
+}
 
-  await sees(page, project, 'red')
-  await expect(walls).toBeHidden()
-
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
-  await expect(walls).toBeVisible()
-})
-
-test('clicking Explore while the model still loads puts you inside once it is there', async ({ page }) => {
-  const project = await openProject(page, 'Impatient', { 'scene.js': `${room}\nawait new Promise(resolve => setTimeout(resolve, 2500))\n` })
-  await page.getByRole('button', { name: 'Explore' }).click()
+test('View from 2D goes straight into first person in the room, and a click goes straight back to Edit', async ({ page }) => {
+  const project = await openProject(page, 'Stepping in', { 'scene.js': room })
   await project.rendered()
 
-  await expect(page.getByText('Click to walk around')).toBeVisible()
-  await walk(page)
+  await mode(page, 'View').click()
+  await expect(page.getByTestId('walking')).toContainText('Click to exit')
+  await expect(mode(page, 'View')).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(800)
+
+  await page.mouse.down()
+  await expect(mode(page, 'Edit')).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('walking')).toBeHidden()
+  await expect(page.getByTestId('details')).toHaveCount(0)
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
+
+  await expect(pickedWalls(page)).toHaveCount(0)
+  await sees(page, project, 'red')
+})
+
+test('View shows only the key hints and the height, and the side arrows do nothing', async ({ page }) => {
+  const project = await openProject(page, 'Clear view', pinned)
+  await project.rendered()
+  await mode(page, 'View').click()
+  await page.waitForTimeout(1200)
+
+  const shown = await page.locator('.overlays > *').evaluateAll(parts => parts.filter(part => getComputedStyle(part).opacity !== '0').map(part => part.classList[0]))
+  expect(shown.toSorted()).toEqual(['height', 'walk-controls'])
+
+  const before = await page.locator('canvas').screenshot()
+  await page.keyboard.press('ArrowLeft', { delay: 500 })
+  await page.waitForTimeout(600)
+  expect((await page.locator('canvas').screenshot()).equals(before)).toBe(true)
+  await page.keyboard.press('a', { delay: 500 })
+  await page.waitForTimeout(600)
+  expect((await page.locator('canvas').screenshot()).equals(before)).toBe(false)
+})
+
+test('a double click on View does not fall straight back out', async ({ page }) => {
+  const project = await openProject(page, 'Double clicking', { 'scene.js': room })
+  await project.rendered()
+
+  await mode(page, 'View').dblclick()
+  await page.waitForTimeout(800)
+  await expect(page.getByTestId('walking')).toBeVisible()
+})
+
+test('in 3D, going into View and out again never moves the camera', async ({ page }) => {
+  const project = await openProject(page, 'Holding still', pinned)
+  await project.rendered()
+  const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
+  await togglePlan(page)
+  await page.waitForTimeout(300)
+  const before = (await pin.boundingBox())!
+  const stays = async () => {
+    const after = (await pin.boundingBox())!
+    expect(after.x).toBeCloseTo(before.x, 0)
+    expect(after.y).toBeCloseTo(before.y, 0)
+  }
+
+  await enter(page)
+  await stays()
+  await leave(page)
+  await stays()
+})
+
+test('from above you look around from where you are, and View from the plan steps into the nearest part of the room after flying past the house', async ({ page }) => {
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  const project = await openProject(page, 'From above', pinned)
+  await project.rendered()
+  const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
+
+  await togglePlan(page)
+  await enter(page)
+  const before = (await pin.boundingBox())!
+  await page.mouse.move(140, 700, { steps: 4 })
+  await page.waitForTimeout(300)
+  const after = (await pin.boundingBox())!
+  expect(after.x).toBeLessThan(before.x)
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(80)
+
+  await page.locator('body').press('w', { delay: 3500 })
+  await leave(page)
+  await expect(pickedWalls(page)).toHaveCount(1)
+
+  await togglePlan(page)
+  await enter(page)
+  await leave(page)
+  await expect(pickedWalls(page)).toHaveCount(0)
+  await sees(page, project, 'blue')
+  expect(errors).toEqual([])
+})
+
+test('from above, View shows the roof whatever the walls are set to, and Edit takes it off again', async ({ page }) => {
+  const project = await openProject(page, 'Whole', { 'scene.js': roofed })
+  await project.rendered()
+  await togglePlan(page)
+  await pickWalls(page, 'Walls down')
+  const green = async () => {
+    const shot = await page.screenshot({ clip: { x: 600, y: 370, width: 1, height: 1 } })
+    const [red, green, blue] = await page.evaluate(async base64 => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const paper = new OffscreenCanvas(1, 1).getContext('2d')!
+      paper.drawImage(picture, 0, 0)
+      return [...paper.getImageData(0, 0, 1, 1).data]
+    }, shot.toString('base64'))
+    return green > red + 60 && green > blue + 60
+  }
+
+  expect(await green()).toBe(false)
+  await enter(page)
+  await expect(page.locator('.height output')).not.toHaveText('175 cm')
+  expect(await green()).toBe(true)
+
+  await leave(page)
+  await expect.poll(green).toBe(false)
+  await expect(pickedWalls(page)).toHaveText('Walls down')
 })
 
 test('looking up inside shows the ceiling', async ({ page }) => {
-  const project = await explore(page, 'Looking up', roofed)
-  await sees(page, project, 'red')
-
-  await walk(page)
+  const project = await openInView(page, 'Looking up', roofed)
   await page.mouse.move(120, 700 - UP, { steps: 20 })
   await page.keyboard.press('Escape')
   await sees(page, project, 'green')
 })
 
-test('going back to Storage while still stepping inside leaves you outside', async ({ page }) => {
-  const project = await openProject(page, 'Changing your mind', { 'scene.js': room })
-  await project.rendered()
-
-  await page.getByRole('button', { name: 'Explore' }).click()
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
-  await page.waitForTimeout(1500)
-  await expect(page.getByRole('group', { name: 'Walls' })).toBeVisible()
-})
-
-test('after a click the mouse alone looks around, and Esc gives the cursor back without losing the view', async ({ page }) => {
-  const project = await explore(page, 'Looking about')
-  await sees(page, project, 'red')
-
-  await page.mouse.move(120 + TO_THE_EAST, 700, { steps: 20 })
-  await page.waitForTimeout(1000)
-  await sees(page, project, 'red')
-
-  await walk(page)
+test('in View the mouse alone looks around, and Esc goes back to Edit without losing the view', async ({ page }) => {
+  const project = await openInView(page, 'Looking about')
   await page.mouse.move(120 + TO_THE_EAST, 700, { steps: 20 })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('walking')).toBeHidden()
+  await expect(mode(page, 'Edit')).toHaveAttribute('aria-pressed', 'true')
   await sees(page, project, 'green')
 })
 
+test('going into View lets go of what was selected', async ({ page }) => {
+  const project = await openProject(page, 'Letting go', { 'scene.js': room })
+  await project.rendered()
+  await page.mouse.click(500, 400)
+  await expect(page.getByTestId('details')).toContainText('Floor')
+
+  await enter(page)
+  await leave(page)
+  await expect(page.getByTestId('details')).toHaveCount(0)
+})
+
+test('the height slider starts at 175 cm, and lowering it puts you under what you were looking over', async ({ page }) => {
+  const project = await openProject(page, 'Height', {
+    'scene.js': scene(`
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
+shelf.name = 'Shelf at 100 cm'
+shelf.position.y = 1
+
+const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#ff0000' }))
+floor.name = 'Floor'
+export default new THREE.Group().add(floor, shelf)
+`),
+  })
+  await project.rendered()
+  await enter(page)
+  await leave(page)
+  const height = page.getByRole('slider', { name: 'Your height' })
+  await expect(height).toHaveValue('175')
+
+  await expect(async () => {
+    const { red, green } = await middleOfPicture(page, project, 'view.png')
+    expect(green).toBeGreaterThan(red + 60)
+  }).toPass({ timeout: 8_000 })
+
+  await height.fill('50')
+  await expect(page.getByText('50 cm', { exact: true })).toBeVisible()
+  await expect(async () => {
+    const { red, green } = await middleOfPicture(page, project, 'view.png')
+    expect(red).toBeGreaterThan(green + 60)
+  }).toPass({ timeout: 8_000 })
+})
+
+test('nobody goes lower than 15 cm above the floor, with the slider or with the keys', async ({ page }) => {
+  const project = await openProject(page, 'Low', { 'scene.js': room })
+  await project.rendered()
+  await enter(page)
+  await leave(page)
+  const height = page.getByRole('slider', { name: 'Your height' })
+
+  await height.fill('0')
+  await expect(height).toHaveValue('15')
+
+  await height.fill('50')
+  await expect(height).toHaveValue('50')
+  await page.locator('body').press('ArrowDown', { delay: 1000 })
+  await expect(height).toHaveValue('15')
+  await page.locator('body').press('ArrowUp', { delay: 500 })
+  await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThan(50)
+})
+
 test('N while walking pins a to-do on what you are looking at', async ({ page }) => {
-  const project = await explore(page, 'Pointing')
-  await walk(page)
+  const project = await openInView(page, 'Pointing')
 
   await page.keyboard.press('n')
   await expect(page.getByTestId('walking')).toBeHidden()
@@ -117,17 +273,4 @@ test('N while walking pins a to-do on what you are looking at', async ({ page })
   await page.getByRole('button', { name: 'Add to-do', exact: true }).click()
 
   await expect.poll(async () => JSON.parse(await project.read('notes.json') || '[]')).toEqual([expect.objectContaining({ text: 'Paint this white', object: 'Inner wall' })])
-})
-
-test('zooming out shows the house from above, and Walk around goes straight back in', async ({ page }) => {
-  await explore(page, 'In and out')
-  const walls = page.getByRole('group', { name: 'Walls' })
-
-  await page.getByText('Click to walk around').hover({ force: true })
-  for (let notch = 0; notch < 6; notch++) await page.mouse.wheel(0, 400)
-  await expect(walls).toBeVisible()
-
-  await page.getByRole('button', { name: 'Walk around', exact: true }).click()
-  await expect(page.getByTestId('walking')).toBeVisible()
-  await expect(walls).toBeHidden()
 })
