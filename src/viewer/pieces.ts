@@ -45,6 +45,7 @@ function nodesOf(object: THREE.Object3D) {
 
 export function copyPiece(source: THREE.Object3D) {
   const copy = source.clone(true)
+  copy.rotation.copy(source.rotation)
   const from = nodesOf(source)
   const to = nodesOf(copy)
 

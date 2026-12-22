@@ -191,3 +191,27 @@ export default new THREE.Group().add(slab('Ground floor', 0, 0), slab('First flo
   const { at } = (await project.layout()).objects['Chair (2)']
   expect(at[1]).toBeCloseTo(2.6, 2)
 })
+
+test('a copy faces the way layout.json says, also when its original is turned around', async ({ page }) => {
+  const project = await openProject(page, 'Turned around', {
+    'scene.js': scene(`
+const chair = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.5).translate(0, 0.4, 0.5), new THREE.MeshStandardMaterial())
+chair.name = 'Chair'
+
+export default new THREE.Group().add(chair)
+`),
+    'layout.json': JSON.stringify({
+      objects: {
+        'Chair': { at: [0, 0, 0], turn: 180 },
+        'Chair (2)': { at: [2, 0, 0], turn: 180, copyOf: 'Chair' },
+        'Chair (3)': { at: [4, 0, 0], turn: 0, copyOf: 'Chair' },
+      },
+    }),
+  })
+  const { objects } = await project.rendered()
+  const centre = (name: string) => objects?.find(object => object.name === name)?.centre
+
+  expect(centre('Chair')).toEqual([0, 0.4, -0.5])
+  expect(centre('Chair (2)')).toEqual([2, 0.4, -0.5])
+  expect(centre('Chair (3)')).toEqual([4, 0.4, 0.5])
+})
