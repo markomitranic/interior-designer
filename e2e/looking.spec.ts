@@ -219,19 +219,56 @@ backdrop.userData.backdrop = true
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOf(page: Page, project: ReturnType<typeof folder>, look: { from: number[], at: number[] }) {
-  await project.write('.studio/look.json', JSON.stringify([look]))
-  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
-
-  return page.evaluate(async name => {
+async function middleOfPicture(page: Page, project: ReturnType<typeof folder>, file: string) {
+  return page.evaluate(async ({ name, file }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
-    const picture = await (await (await root.getDirectoryHandle('.studio')).getFileHandle('look-1.png')).getFile()
+    const picture = await (await (await root.getDirectoryHandle('.studio')).getFileHandle(file)).getFile()
     const image = await createImageBitmap(picture)
     const pen = new OffscreenCanvas(1, 1).getContext('2d')!
     pen.drawImage(image, -image.width / 2, -image.height / 2)
     const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
     return { red, green, blue }
-  }, project.name)
+  }, { name: project.name, file })
+}
+
+async function middleOf(page: Page, project: ReturnType<typeof folder>, look: { from: number[], at: number[] }) {
+  await project.write('.studio/look.json', JSON.stringify([look]))
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+
+  return middleOfPicture(page, project, 'look-1.png')
+}
+
+for (const start of ['switching to 3D', 'resetting the camera'] as const) {
+  test(`zooming all the way in after ${start} puts you 175 cm above the floor, however deep the foundations go`, async ({ page }) => {
+    const project = await openProject(page, 'Eye height', {
+      'scene.js': scene(`
+const block = (name, size, at, color) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
+  mesh.name = name
+  mesh.position.set(...at)
+  return mesh
+}
+
+export default new THREE.Group().add(
+  block('Foundations', [12, 3, 12], [0, -1.5, 0], '#00ff00'),
+  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [-1.94, 0.005, -2.53], '#ff0000'),
+)
+`),
+    })
+    await project.rendered()
+
+    await page.getByRole('button', { name: '3D' }).click()
+    if (start === 'resetting the camera') await page.getByRole('button', { name: 'Reset camera' }).click()
+    await page.waitForTimeout(800)
+
+    await page.locator('canvas').first().hover()
+    for (let notch = 0; notch < 12; notch++) await page.mouse.wheel(0, -400)
+
+    await expect(async () => {
+      const { red, green } = await middleOfPicture(page, project, 'view.png')
+      expect(red).toBeGreaterThan(green + 60)
+    }).toPass({ timeout: 8_000 })
+  })
 }
 
 test('the sky outside gets dark in the evening', async ({ page }) => {

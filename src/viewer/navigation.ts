@@ -5,7 +5,7 @@ const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
 const FLIGHT_MS = 650
 const NOTCH = 0.8
-const EYE = 1.7
+const EYE = 1.75
 const CLOSEST = 0.05
 const SNAP = 0.2
 const MOVE_SPEED = 2
@@ -317,13 +317,13 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     farthest = Math.max(30, frameFrom(box, target.clone(), viewing(), animate) * 3)
   }
 
-  function reset(box: THREE.Box3, animate = true) {
+  function reset(box: THREE.Box3, floor: number, animate = true) {
     heading = 0
-    if (planView) return frame(box, animate)
 
     const centre = box.getCenter(new THREE.Vector3())
-    const pivot = new THREE.Vector3(centre.x, box.min.y + EYE, centre.z)
-    farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate) * 3)
+    const pivot = new THREE.Vector3(centre.x, floor + EYE, centre.z)
+    farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate && !planView) * 3)
+    if (planView) frame(box)
   }
 
   function toFloor(floor: number) {

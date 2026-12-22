@@ -217,6 +217,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return model ? modelBounds(model) : ROOM.clone()
   }
 
+  function floor() {
+    return model && level ? floorOf(model, level) ?? 0 : 0
+  }
+
   function show(next: THREE.Object3D, layout: Layout) {
     const first = !model
 
@@ -250,7 +254,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     aside = createAside(next, whole)
     reveal()
     fit(whole)
-    if (first) navigation.reset(modelBounds(next), false)
+    if (first) navigation.reset(modelBounds(next), floor(), false)
 
     return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0, unplaced }
   }
@@ -260,8 +264,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (!model) return
 
     reveal()
-    const floor = level === null ? null : floorOf(model, level)
-    if (floor !== null) navigation.toFloor(floor)
+    if (level !== null) navigation.toFloor(floor())
   }
 
   function pick(clientX: number, clientY: number) {
@@ -506,7 +509,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     },
     setDaylight: stage.setDaylight,
     frame: () => navigation.frame(bounds()),
-    resetCamera: () => navigation.reset(bounds()),
+    resetCamera: () => navigation.reset(bounds(), floor()),
     pick,
     focus,
     describe,
