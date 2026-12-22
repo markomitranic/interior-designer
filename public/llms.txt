@@ -69,7 +69,7 @@ When the person names something specific, such as a product, a model, an artwork
 - Cloth is never regular. Curtains hang in folds of uneven width and depth that wander as they fall, flare towards the hem and break on the floor; a throw drapes over an arm and bunches where it lands; cushions dent and turn. Displace a finely subdivided plane or box, as the demo's `fixtures.js` and `sofa.js` do. A row of cylinders is not a curtain.
 - A flat single colour looks like plastic. Give every surface the person can see up close a texture at its real scale, roughness that varies across it, and some relief with a `bumpMap` or `normalMap`. Use `THREE.MeshPhysicalMaterial` where it shows: `sheen` on fabric, `clearcoat` on lacquer and varnish. Metals have `metalness` 1, and their colour is their own: chrome, steel and silver are not brass.
 - Photographed textures beat drawn ones. Free CC0 libraries such as Poly Haven and ambientCG have wood, fabric, brick, tiles, stone, plaster and metal with colour, roughness and normal maps, and they list each texture's real size. Download the ones you use into the folder, as the demo's `assets/` does. Show them at their real size: set the texture's `repeat` to 1 ÷ its size in metres, and give the geometry UVs in metres. `house` walls and floors already have them, and the demo's `metric()` in `shapes.js` gives them to boxes. Drawing a texture on a `<canvas>`, as `textures.js` does, is the fallback.
-- A named product is that exact product, never a lookalike. Get the maker's own 3D model first, and keep the product's name on the object. IKEA serves a `.glb` for most items: `https://web-api.ikea.com/{country}/{language}/rotera/data/model/{item number}/` with the header `X-Client-Id: 4863e7d2-1428-4324-890b-ae5dede24fc6` answers with its `modelUrl`. Herman Miller, Vitra, Fritz Hansen and many others publish planning models as `.dwg`, `.skp` or `.3ds`; convert those to `.glb` with Blender when the person has it. Download the file into the folder and load it the way the sample room's `models.js` does, with `GLTFLoader` and `DRACOLoader` from `three/addons/`, since makers often compress their models with Draco. Only when no model exists do you build the product yourself, from its measured drawings and photos, and then hold it to the same standard: it has to be recognisable as that product.
+- A named product is that exact product, never a lookalike. Get the maker's own 3D model first, and keep the product's name on the object. IKEA has a `.glb` for about half of its products (see IKEA products). Herman Miller, Vitra, Fritz Hansen and many others publish planning models as `.dwg`, `.skp` or `.3ds`; convert those to `.glb` with Blender when the person has it. Download the file into the folder and load it the way the sample room's `models.js` does, with `GLTFLoader` and `DRACOLoader` from `three/addons/`, since makers often compress their models with Draco. Only when no model exists do you build the product yourself, from its measured drawings and photos, and then hold it to the same standard: it has to be recognisable as that product.
 - Real colours are muted. Avoid pure white, pure black and saturated colours.
 - Model real sizes. A sofa seat is about 42 cm high, a dining table 74 cm, a kitchen counter 90 cm, a door 90 × 210 cm, and walls are usually 10 to 30 cm thick.
 - If your helpers can't make the exact shape, write better helpers. Every file in this folder is yours, including `shapes.js`. "The tools only allow a rough likeness" is never a reason to ship a rough likeness.
@@ -189,6 +189,25 @@ sofa.userData.about = {
 - Everything in it is optional. `kind` is the category the person browses and filters by, so give every piece one and use the same few words throughout: Seating, Tables, Lighting, Rugs, Pictures. `facts` are short labels and values, `links` are full web addresses. The app measures the size itself.
 - Only write facts you looked up, and only link to pages you opened. The person may buy from this.
 
+## IKEA products
+
+When the person names something from IKEA, links to it or only describes it, like "that orange donut lamp", bring in IKEA's own model instead of building the piece. It takes minutes, and it is the exact product. The models are IKEA's, for the person's own use: keep them in this project and don't publish them.
+
+1. **Find it.** Work out which product they mean, then look it up at `https://sik.search.blue.cdtapps.com/{country}/{language}/search-result-page?types=PRODUCT&size=12&q={words or item number}`, with the country the home is in, like `dk/da` or `gb/en`. The products are in `searchResultPage.products.main.items[].product`: `itemNo`, `name`, `typeName`, the size in `itemMeasureReferenceText`, the page in `pipUrl`, the photo in `mainImageUrl`, and some of the other colours and sizes in `gprDescription.variants`. A link to a product ends in its item number; leave out an `s` in front of it. Look at the photo before you go on, and ask when two products fit what they said equally well.
+2. **Choose the size.** Compare the listed size with the free space in the room, doors and drawers opened. When the person gave a size, use it, and tell them if it doesn't fit. When they didn't, pick the one that fits best. When two or three really fit, make them an open decision (see Open decisions).
+3. **Download it** into `assets/models/` from `https://web-api.ikea.com/gb/en/rotera/static/models/{itemNo}-mini.glb`, which is the same file for every country. On a 404, ask `https://web-api.ikea.com/{country}/{language}/rotera/data/model/{itemNo}/` with the header `X-Client-Id: 4863e7d2-1428-4324-890b-ae5dede24fc6`: it answers with a `modelUrl`, or with an empty 204 when it knows of none. Fetch one file at a time. A 429 means you asked too often, not that the model is missing: wait a minute and try again.
+4. **When there is no model**, try these in order, and tell the person which one it became:
+   - Its parts. PAX, BESTÅ, sofas and other combinations are often missing whole while every part is there. The HTML of the combination's page lists them as JSON in `subProducts`, each with its `itemNo` and `quantity`. Download each part and put them together as in the photo.
+   - The same product and size in another colour, with the material recoloured to match the photo.
+   - Build it yourself from its measurements and photos, to the same standard as everything else.
+5. **Load it** with `model()` from the sample room's `models.js`, inside a named group like any other piece. The files are in metres, centred on the origin and standing on y = 0, so they need no scaling. Clear the names inside the file with `traverse(part => { part.name = '' })`, or they fill up `status.json`. Then check:
+   - The size in `status.json` is the listed one, within 2 or 3 cm.
+   - The front looks towards +z. Most do, but some face backwards, and mirrors and other things that hang often lie on their back. Turn the model inside its group, never with `turn` in `layout.json`. The back of something that hangs belongs towards −z, so it sits flat on the wall.
+   - Nothing flickers. In some files two surfaces are in nearly the same place, like a mirror's glass and its backing: move one a millimetre.
+6. **Finish it.** A lamp's model has no light: put one inside it and make its shade glow (see Lamps). `clone()` shares materials, so clone a material before you change it on one piece. Improve what looks poor up close, but keep the shape.
+7. **Describe it** in `userData.about` with the maker, the article number and the link to its page, and write the item numbers you used in `README.md`.
+8. **Compare** a close-up with the product photo before you report back.
+
 ## Units and axes
 
 - 1 unit is 1 metre. Y is up and the floor is at y = 0.
@@ -256,7 +275,7 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
 
 ## Open decisions
 
-When the person wants to compare options, such as the sofa on the left or on the right, a pendant or spotlights, a wall here or not, build every option into the same model with `decide`. Only do this when they ask for options.
+When the person wants to compare options, such as the sofa on the left or on the right, a pendant or spotlights, a wall here or not, build every option into the same model with `decide`. Do this when they ask for options, or when a product they want comes in two or three sizes that all fit and would change the room. Otherwise choose yourself, and say what you chose.
 
 ```js
 import { decide } from 'interior-designer'
