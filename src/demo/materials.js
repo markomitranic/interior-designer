@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { artwork, barkMulch, birch, blades, cane, ceramicPrint, clay, earth, embers, endGrain, fiddleLeaf, flames, foliage, grass, jute, pageEdges, pottingMix, recordFace, spines, surface, vermiculite, yellowBricks } from './textures.js'
+import { artwork, barkMulch, blades, cane, ceramicPrint, clay, earth, embers, endGrain, fiddleLeaf, flames, foliage, grass, jute, pageEdges, pottingMix, recordFace, spines, surface, vermiculite, yellowBricks } from './textures.js'
 
 const [oakVeneer, whiteOakVeneer, walnutVeneer, oakPlanks, plasterWall, renderWall, linenWeave, leatherHide, deckBoards] = await Promise.all([
   surface('oak-veneer', 1.83),
@@ -116,10 +116,8 @@ export const stem = matte('#5a4632', 0.9)
 export const lawn = new THREE.MeshStandardMaterial({ map: grass(17, [17, 14]), alphaMap: blades(18, [22, 18]), alphaTest: 0.5, vertexColors: true, depthWrite: false, roughness: 0.85 })
 export const sod = new THREE.MeshStandardMaterial({ map: earth(21, [30, 1]), roughness: 1 })
 export const hedgeTones = ['#4f6b38', '#5b7a40', '#46602f', '#6a8746']
-export const birchTones = ['#8fa64f', '#a0b65c', '#7d9843', '#b2bf68']
 export const lavenderLeafTones = ['#8d9a7e', '#7f8d70', '#98a48a']
 export const hedge = new THREE.MeshStandardMaterial({ map: foliage(19, '#4b6636'), roughness: 0.9 })
-export const bark = new THREE.MeshStandardMaterial({ map: birch(23), roughness: 0.8 })
 export const lavenderTones = ['#8a78b8', '#9d8cc8', '#7b69a8']
 export const deckBoard = finished(deckBoards)
 export const flagstone = matte('#b9b3a8', 0.9)
@@ -144,9 +142,7 @@ export const hydrangeaTones = ['#5b7a3e', '#668845', '#527236']
 export const annabelleTones = ['#f1f2e4', '#e6ebd2', '#f6f4ea', '#dfe6c8']
 export const grassTones = ['#7d8a5a', '#8b9662', '#6f7d50', '#98a06a']
 export const plumeTones = ['#cdbfa6', '#d8c9ae', '#bfae94']
-export const appleLeafTones = ['#5e7d3a', '#6a8742', '#55743a', '#4d6a33']
-export const ingridMarie = ['#b5372b', '#c4442d', '#a8332a', '#c9692f']
-export const appleBark = matte('#5d5249', 0.95)
+export const ingridMarie = ['#8f2424', '#9c2c28', '#7d2020', '#a03a2c']
 export const mulch = new THREE.MeshStandardMaterial({ map: barkMulch(37, [2, 2]), roughness: 1 })
 
 export const bikeGreen = matte('#2c4638', 0.32, { metalness: 0.35, side: THREE.DoubleSide })

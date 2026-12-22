@@ -41,3 +41,7 @@ The tests can't click the browser's folder picker, so they hand the app a folder
 ## Deploying
 
 It is a static site. On Vercel, import the repository and keep the defaults: `vercel.json` sets the build. It also keeps the service worker uncached, caches the hashed bundles for a year, and forbids embedding the app in other sites, since it can edit folders on the person's disk.
+
+## Credits
+
+The demo's trees are grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, and their leaves are made from its textures (MIT; the licence travels inside each `tree-*.glb`). Their bark comes from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0).

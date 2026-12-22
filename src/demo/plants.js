@@ -1,78 +1,27 @@
 import * as THREE from 'three'
 import * as look from './materials.js'
-import { insideBall, named, random, scatter, swept, tumble } from './shapes.js'
+import { named, random, scatter } from './shapes.js'
+import { trees } from './trees.js'
 
 const FACING = new THREE.Vector3(0, 0, 1)
 
-function broadleaf(name, { height, spread, seed, bark, tones, leaf, density, limbs, forkAt, climb, rise, leader, girth, fruit }) {
-  const next = random(seed)
-  const top = new THREE.Vector3(0, height, 0)
-
-  const branches = Array.from({ length: limbs }, (_, index) => {
-    const angle = index * 2.3 + next() * 0.5
-    const start = height * (forkAt + index * climb)
-    const reach = spread * (0.35 + next() * 0.25)
-    const tip = new THREE.Vector3(Math.cos(angle) * reach, start + rise + next() * 0.5, Math.sin(angle) * reach)
-    return { tip, points: [[0, start, 0], [tip.x * 0.4, start + rise / 2, tip.z * 0.4], [tip.x, tip.y, tip.z]] }
-  })
-
-  const clusters = [...(leader ? [top] : []), ...branches.map(branch => branch.tip)]
-  const inCrown = next => ({ position: insideBall(next, clusters[Math.floor(next() * clusters.length)], [spread * 0.4, 0.6, spread * 0.4]), turn: tumble(next) })
-  const tall = leader ? height : height * forkAt + 0.15
-
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(leader ? 0.04 : girth * 0.7, girth, tall, 20), bark)
-  trunk.position.y = tall / 2
-
-  const parts = [
-    trunk,
-    ...branches.map(branch => swept(branch.points, leader ? 0.022 : girth * 0.45, bark, 24)),
-    scatter(leaf, tones, Math.round(spread * spread * density), inCrown, seed + 1),
-  ]
-
-  if (fruit) {
-    const outside = next => {
-      const position = insideBall(next, clusters[Math.floor(next() * clusters.length)], [spread * 0.42, 0.5, spread * 0.42])
-      return position.y < tall + 0.2 ? null : { position }
-    }
-    parts.push(scatter(new THREE.SphereGeometry(0.036, 10, 8), fruit, 90, outside, seed + 2))
-  }
-
-  return named(name, parts)
-}
-
-export function birch(name, height, spread, seed) {
-  return broadleaf(name, {
-    height, spread, seed,
-    bark: look.bark,
-    tones: look.birchTones,
-    leaf: new THREE.CircleGeometry(0.032, 5).scale(0.65, 1, 1),
-    density: 8000,
-    limbs: 7,
-    forkAt: 0.45,
-    climb: 0.06,
-    rise: 0.5,
-    leader: true,
-    girth: height * 0.025,
-  })
+export function birch(name, tall, variant) {
+  return named(name, trees([{ kind: 'birch', tall, variant }]))
 }
 
 export function appleTree(name, seed) {
-  return broadleaf(name, {
-    height: 3.4,
-    spread: 2.1,
-    seed,
-    bark: look.appleBark,
-    tones: look.appleLeafTones,
-    leaf: new THREE.CircleGeometry(0.036, 6).scale(0.62, 1, 1),
-    density: 6500,
-    limbs: 6,
-    forkAt: 0.3,
-    climb: 0.035,
-    rise: 0.9,
-    leader: false,
-    girth: 0.1,
-    fruit: look.ingridMarie,
-  })
+  const tall = 3.4
+  const [wood, leaves] = trees([{ kind: 'apple', tall }])
+  const { index, attributes: { position } } = leaves.geometry
+
+  const onTwig = next => {
+    const corner = Math.floor(next() * index.count / 3) * 3
+    const spot = new THREE.Vector3()
+    for (let side = 0; side < 3; side++) spot.add(new THREE.Vector3().fromBufferAttribute(position, index.getX(corner + side)))
+    return spot.y / 3 < 0.35 ? null : { position: spot.multiplyScalar(tall / 3).setY(spot.y - 0.05) }
+  }
+
+  return named(name, [wood, leaves, scatter(new THREE.SphereGeometry(0.036, 12, 10), look.ingridMarie, 110, onTwig, seed)])
 }
 
 function lumps(seed) {

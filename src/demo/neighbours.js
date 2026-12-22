@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { roofTiles } from './textures.js'
+import { random } from './shapes.js'
+import { lamplit, roofTiles } from './textures.js'
 import { tinted } from './woods.js'
 
 const TRIM = '#e9e6de'
 const PANE = '#3a4246'
+const LAMPLIGHT = ['#ffc67d', '#f2a65a', '#ffd9a0']
+const AT_HOME = 0.55
 
 export const NEIGHBOURS = [
   { at: [-22, -4], turn: 1.57, width: 8, depth: 13, eaves: 2.9, wall: '#e4dfd3', roof: '#55504c' },
@@ -37,40 +40,57 @@ function opening([x, y, z], [wide, tall], along) {
   const pane = along === 'z' ? [0.16, tall, wide / 2 - 0.05] : [wide / 2 - 0.05, tall, 0.16]
   const shift = side => along === 'z' ? [x, y, z + side * wide / 4] : [x + side * wide / 4, y, z]
 
-  return [
-    tinted(new THREE.BoxGeometry(...frame).translate(x, y, z), TRIM),
-    ...[-1, 1].map(side => tinted(new THREE.BoxGeometry(...pane).translate(...shift(side)), PANE)),
-  ]
+  return {
+    frame: tinted(new THREE.BoxGeometry(...frame).translate(x, y, z), TRIM),
+    panes: [-1, 1].map(side => tinted(new THREE.BoxGeometry(...pane).translate(...shift(side)), PANE)),
+  }
 }
 
-function house({ at: [x, z], turn, width, depth, eaves, wall, roof, pitch = 0.78 }, ground) {
+function house({ at: [x, z], turn, width, depth, eaves, wall, roof, pitch = 0.78 }, ground, next) {
   const pose = new THREE.Matrix4().makeRotationY(turn).setPosition(x, ground, z)
   const rise = width / 2 * Math.tan(pitch)
   const placed = geometry => geometry.applyMatrix4(pose)
+
+  const windows = [
+    ...[-0.34, -0.08, 0.3].flatMap(share => [1, -1].map(side => opening([side * width / 2, 1.55, share * depth], [1.5, 1.25], 'z'))),
+    ...[1, -1].flatMap(side => [
+      opening([-width * 0.22, 1.55, side * depth / 2], [1.4, 1.25], 'x'),
+      opening([width * 0.22, 1.55, side * depth / 2], [1.4, 1.25], 'x'),
+      opening([0, eaves + rise * 0.32, side * depth / 2], [1.2, 1.1], 'x'),
+    ]),
+  ]
+  const lit = LAMPLIGHT.map(() => [])
+  const dark = []
+  for (const { panes } of windows) (next() < AT_HOME ? lit[Math.floor(next() * lit.length)] : dark).push(...panes)
 
   const walls = [
     tinted(new THREE.BoxGeometry(width, eaves, depth).translate(0, eaves / 2, 0), wall),
     tinted(new THREE.BoxGeometry(width + 0.1, 0.35, depth + 0.1).translate(0, 0.17, 0), '#8d8a84'),
     tinted(gable(width, depth, pitch, 0).translate(0, eaves, 0), wall),
     tinted(new THREE.BoxGeometry(0.6, 1.5, 0.6).translate(width * 0.12, eaves + rise * 0.95, depth * 0.22), '#94604c'),
-    ...[-0.34, -0.08, 0.3].flatMap(share => [1, -1].flatMap(side => opening([side * width / 2, 1.55, share * depth], [1.5, 1.25], 'z'))),
-    ...[1, -1].flatMap(side => [
-      ...opening([-width * 0.22, 1.55, side * depth / 2], [1.4, 1.25], 'x'),
-      ...opening([width * 0.22, 1.55, side * depth / 2], [1.4, 1.25], 'x'),
-      ...opening([0, eaves + rise * 0.32, side * depth / 2], [1.2, 1.1], 'x'),
-    ]),
+    ...windows.map(({ frame }) => frame),
+    ...dark,
     tinted(new THREE.BoxGeometry(0.14, 2.1, 0.95).translate(width / 2, 1.1, depth * 0.12), '#4c5a52'),
   ]
 
   const cover = tinted(gable(width, depth + 0.5, pitch, 0.4).translate(0, eaves + 0.14, 0), roof)
-  return { walls: placed(mergeGeometries(walls)), cover: placed(cover) }
+  return { walls: placed(mergeGeometries(walls)), cover: placed(cover), lit: lit.map(panes => panes.map(placed)) }
 }
 
 export function neighbours(ground) {
-  const houses = NEIGHBOURS.map(spec => house(spec, ground))
+  const next = random(54)
+  const houses = NEIGHBOURS.map(spec => house(spec, ground, next))
   const town = new THREE.Mesh(mergeGeometries(houses.map(({ walls }) => walls)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
   const roofs = new THREE.Mesh(mergeGeometries(houses.map(({ cover }) => cover)), new THREE.MeshStandardMaterial({ map: roofTiles(), vertexColors: true, roughness: 0.9 }))
   town.name = 'Neighbours'
   roofs.name = 'Neighbours – roofs'
-  return [town, roofs]
+
+  const map = lamplit()
+  const windows = LAMPLIGHT.map((evening, tone) => {
+    const panes = new THREE.Mesh(mergeGeometries(houses.flatMap(({ lit }) => lit[tone])), new THREE.MeshBasicMaterial({ map, color: PANE, userData: { evening } }))
+    panes.name = `Neighbours – lamplit windows ${tone + 1}`
+    return panes
+  })
+
+  return [town, roofs, ...windows]
 }

@@ -5,6 +5,7 @@ import { NEIGHBOURS, neighbours } from './neighbours.js'
 import { random } from './shapes.js'
 import { STREET } from './street.js'
 import { grass, softSpot } from './textures.js'
+import { trees } from './trees.js'
 import { planting, ridges } from './woods.js'
 
 const GARDENS = { west: -62, east: 66, north: -26, south: 58 }
@@ -145,10 +146,8 @@ function avenue(next, plants) {
     const tall = 8.5 + next() * 2.2
     if (Math.abs(spot[0]) > 45) return plants.linden(spot, tall)
 
-    const tree = planting(next, plants.ground)
-    tree.linden(spot, tall)
-    plants.shades.push(...tree.shades)
-    beside.push(aside(tree.meshes(), beside.length + 1))
+    plants.linden(spot, tall)
+    beside.push(aside(trees([plants.planted.pop()]), beside.length + 1))
   }
 
   for (let x = -108; x <= 108; x += 9) {

@@ -248,6 +248,30 @@ test('the sky outside gets dark in the evening', async ({ page }) => {
   expect(evening.red).toBeLessThan(170)
 })
 
+test('a neighbour’s lamplit window is dark by day and glows in the evening', async ({ page }) => {
+  const street = scene(`
+const plot = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial())
+const pane = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 0.2), new THREE.MeshBasicMaterial({ color: '#202428', userData: { evening: '#ffc070' } }))
+pane.position.set(0, 4, -20)
+
+const backdrop = new THREE.Group().add(pane)
+backdrop.userData.backdrop = true
+export default new THREE.Group().add(plot, backdrop)
+`)
+  const project = await openProject(page, 'Lamplight', { 'scene.js': street })
+  await project.rendered()
+  const across = { from: [0, 4, 0], at: [0, 4, -20] }
+
+  await page.getByRole('button', { name: 'Evening' }).click()
+  const evening = await middleOf(page, project, across)
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  const day = await middleOf(page, project, across)
+
+  expect(evening.red).toBeGreaterThan(200)
+  expect(evening.red).toBeGreaterThan(evening.blue + 60)
+  expect(day.red).toBeLessThan(70)
+})
+
 test('a tree outside the plot steps aside when you look down past it, and stays at eye level', async ({ page }) => {
   const project = await openProject(page, 'Aside', { 'scene.js': outside })
   await project.rendered()

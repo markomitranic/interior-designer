@@ -59,7 +59,7 @@ function unlitIn(objects: THREE.Object3D[]) {
     }
   })
 
-  return [...materials].map(material => ({ material, byDay: material.color.clone() }))
+  return [...materials].map(material => ({ material, byDay: material.color.clone(), byNight: material.userData.evening as string | undefined }))
 }
 
 export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
@@ -147,7 +147,10 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     sky.groundColor.set(look.ground)
     sky.intensity = look.fill
     scene.environmentIntensity = look.environment
-    for (const { material, byDay } of unlit) material.color.set(look.backdrop).multiply(byDay)
+    for (const { material, byDay, byNight } of unlit) {
+      if (byNight && look === lights.evening) material.color.set(byNight)
+      else material.color.set(look.backdrop).multiply(byDay)
+    }
     placeSun()
     onChange()
   }

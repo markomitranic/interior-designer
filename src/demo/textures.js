@@ -454,93 +454,9 @@ const mask = texture => {
   return texture
 }
 
-function sprays(seed, pen, size, colour) {
-  const next = random(seed)
-  const middle = size / 2
-
-  for (let twig = 0; twig < 40; twig++) {
-    const turn = (twig / 40) * Math.PI * 2 + next() * 0.4
-    const reach = middle * (0.5 + next() * 0.46)
-
-    for (let leaf = 0; leaf < 40; leaf++) {
-      const along = Math.sqrt(next()) * reach
-      const aside = (next() - 0.5) * size * 0.15
-      const x = middle + Math.cos(turn) * along - Math.sin(turn) * aside
-      const y = middle + Math.sin(turn) * along + Math.cos(turn) * aside
-      pen.fillStyle = colour(next())
-      pen.beginPath()
-      pen.ellipse(x, y, size * (0.013 + next() * 0.009), size * (0.007 + next() * 0.005), turn + (next() - 0.5) * 2, 0, Math.PI * 2)
-      pen.fill()
-    }
-  }
-}
-
 const leafLight = light => {
   const shade = Math.round(120 + light * 115)
   return `rgb(${Math.round(shade * 0.97)}, ${shade}, ${Math.round(shade * 0.86)})`
-}
-
-export function leafCluster(seed) {
-  return painted(512, 512, (pen, size) => {
-    pen.fillStyle = 'rgb(150, 160, 135)'
-    pen.fillRect(0, 0, size, size)
-    sprays(seed, pen, size, leafLight)
-  })
-}
-
-export function leafShape(seed) {
-  return mask(painted(512, 512, (pen, size) => {
-    pen.fillStyle = '#000'
-    pen.fillRect(0, 0, size, size)
-    sprays(seed, pen, size, () => '#fff')
-  }))
-}
-
-function needles(seed, pen, width, height, colour, wood) {
-  const next = random(seed)
-  const middle = height / 2
-  pen.lineCap = 'round'
-
-  for (let twig = 0; twig < 60; twig++) {
-    const along = 4 + next() * (width - 50)
-    const spread = (1 - along / width) * middle * 0.95 + 8
-    const side = next() < 0.5 ? -1 : 1
-    const tip = [along + 20 + next() * 44, middle + side * spread * (0.4 + next() * 0.6)]
-
-    for (let needle = 0; needle < 40; needle++) {
-      const share = next()
-      const at = [along + (tip[0] - along) * share, middle + (tip[1] - middle) * share]
-      pen.strokeStyle = colour(next())
-      pen.lineWidth = 3
-      pen.beginPath()
-      pen.moveTo(...at)
-      pen.lineTo(at[0] + 5 + next() * 9, at[1] + (next() - 0.5) * 16)
-      pen.stroke()
-    }
-  }
-
-  pen.strokeStyle = wood
-  pen.lineWidth = 5
-  pen.beginPath()
-  pen.moveTo(0, middle)
-  pen.lineTo(width - 12, middle)
-  pen.stroke()
-}
-
-export function bough(seed) {
-  return painted(512, 256, (pen, width, height) => {
-    pen.fillStyle = 'rgb(130, 142, 122)'
-    pen.fillRect(0, 0, width, height)
-    needles(seed, pen, width, height, leafLight, '#6b6054')
-  })
-}
-
-export function boughShape(seed) {
-  return mask(painted(512, 256, (pen, width, height) => {
-    pen.fillStyle = '#000'
-    pen.fillRect(0, 0, width, height)
-    needles(seed, pen, width, height, () => '#fff', '#fff')
-  }))
 }
 
 function skyline(seed, pen, width, height, colour) {
@@ -606,6 +522,27 @@ export function veil(clearing) {
   return texture
 }
 
+export function lamplit() {
+  return painted(128, 128, (pen, size) => {
+    const glow = pen.createRadialGradient(size * 0.55, size * 0.5, 4, size * 0.55, size * 0.5, size * 0.75)
+    glow.addColorStop(0, '#ffffff')
+    glow.addColorStop(0.35, '#e2ded8')
+    glow.addColorStop(1, '#8d857c')
+    pen.fillStyle = glow
+    pen.fillRect(0, 0, size, size)
+
+    for (let fold = 0; fold < 5; fold++) {
+      pen.fillStyle = fold % 2 ? 'rgba(120, 96, 74, 0.55)' : 'rgba(168, 140, 112, 0.5)'
+      pen.fillRect(fold * 5, 0, 5, size)
+      pen.fillRect(size - 5 - fold * 5, 0, 5, size)
+    }
+
+    pen.fillStyle = 'rgba(52, 40, 32, 0.75)'
+    pen.fillRect(size * 0.3, size * 0.84, size * 0.42, size * 0.16)
+    pen.fillRect(size * 0.36, size * 0.68, size * 0.05, size * 0.18)
+  })
+}
+
 export function softSpot() {
   return mask(painted(128, 128, (pen, size) => {
     const fade = pen.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
@@ -651,20 +588,6 @@ export function foliage(seed, tone, repeat = [2, 2]) {
       pen.fill()
     }
   }, repeat)
-}
-
-export function birch(seed) {
-  const next = random(seed)
-
-  return painted(128, 512, (pen, width, height) => {
-    pen.fillStyle = '#ece8df'
-    pen.fillRect(0, 0, width, height)
-
-    for (let mark = 0; mark < 70; mark++) {
-      pen.fillStyle = `rgba(30, 28, 25, ${0.4 + next() * 0.5})`
-      pen.fillRect(next() * width, next() * height, 6 + next() * 30, 1 + next() * 4)
-    }
-  })
 }
 
 export function recordFace() {

@@ -182,9 +182,3 @@ export function scatter(geometry, tones, count, where, seed) {
 }
 
 export const tumble = next => new THREE.Euler(next() * Math.PI * 2, next() * Math.PI * 2, next() * Math.PI * 2)
-
-export function insideBall(next, centre, [width, height, depth]) {
-  const direction = new THREE.Vector3(next() - 0.5, next() - 0.5, next() - 0.5).normalize()
-  const depthInside = Math.cbrt(next())
-  return direction.multiply(new THREE.Vector3(width, height, depth)).multiplyScalar(depthInside).add(centre)
-}

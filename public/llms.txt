@@ -78,7 +78,7 @@ When the person names something specific, such as a product, a model, an artwork
 
 ## The sample room
 
-A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, and `roof.js` puts a roof on it. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
+A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `trees.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, and `roof.js` puts a roof on it. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
 
 ## The contract
 
@@ -93,14 +93,16 @@ A new project starts as a copy of the demo: a living and dining room with a gard
 
 ### Far scenery
 
-Scenery past the property line convinces through tricks, not polygons. The demo uses all of these, so start from its files: `atmosphere.js` (sky and haze), `woods.js` (trees, hedges and the wooded horizon), `neighbours.js`, `street.js`, and `surroundings.js`, which puts them together.
+Scenery past the property line convinces through tricks, not polygons. The demo uses all of these, so start from its files: `atmosphere.js` (sky and haze), `trees.js` (the tree models), `woods.js` (planting, hedges and the wooded horizon), `neighbours.js`, `street.js`, and `surroundings.js`, which puts them together.
 
 - Haze ties it together. Nested see-through cylinders in one pale colour, drawn on their inside, wash out whatever is behind them, so things fade with distance and the ground meets the sky without a line. Use meshes, not `scene.fog`: the path tracer ignores fog, and saved pictures would lose it.
 - Never leave a bare horizon. Rings of painted treeline, two or three deep, close the view for a few hundred triangles.
 - Fill the middle distance. Hedges between gardens, hedgerows between fields and bushes against house walls make a place look lived in, and they hide where simple shapes meet the ground. Plant trees in groves, never evenly spread.
-- Light a crown as one round thing. Give every leaf card the normal that points out of the crown, not the card's own, and darken cards low down and deep inside. Put a dark textured core in each crown, so fewer cards look full. Don't use `THREE.DoubleSide` on them: it flips the normals. Draw each card twice, once from each side.
+- Use grown tree models, never balls on sticks. `trees([{ kind, variant, detail, at, tall, turn, tone }])` in `trees.js` plants `birch`, `linden`, `oak`, `spruce` and `apple`, in the garden and beyond it. `detail: 'far'` is a light version without twigs, for anything more than about 45 m away; there is no far apple, and the spruce only comes as far. For another species, grow one with EZ-Tree (npm `@dgreenheck/ez-tree`, MIT), export it as `.glb` and load it the same way. Make each of its leaves a small spray on a transparent texture, with its own bark.
+- Light a crown as one round thing. Give every leaf card the normal that points out of the crown, not the card's own, and darken cards low down and deep inside. Put a dark textured core in bushes and hedges, so fewer cards look full. Don't use `THREE.DoubleSide` on them: it flips the normals. Draw each card twice, once from each side.
 - Backdrops get no sun shadows in the live view, so lay a soft dark spot under every tree, hedge and house. Without one, they float.
-- Use unlit materials (`THREE.MeshBasicMaterial`) for the sky and haze only. The viewer dims a backdrop's unlit materials in the evening.
+- Use unlit materials (`THREE.MeshBasicMaterial`) for the sky, the haze and lamplit windows only. The viewer dims a backdrop's unlit materials in the evening.
+- Let some neighbours be home. Give an unlit window material its dark daytime `color` and `userData.evening = '#ffc67d'`, and the viewer switches it to that colour in the evening, in saved pictures too. Light about half of the windows, in two or three warm tones.
 - Set `userData.aside = true` on a tree in the backdrop that can block the view, such as a street tree by the fence. It hides while the person looks down at the plot past it, and stays when they look from eye level. Give each such tree its own group.
 
 ## Where things stand
