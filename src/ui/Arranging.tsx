@@ -184,7 +184,7 @@ export function Guides({ session }: { session: Session }) {
           </span>
         ))}
         {drawn.reading && (
-          <span className="guide-label reading" style={{ transform: `translate3d(${drawn.reading.x + 18}px, ${drawn.reading.y + 18}px, 0)` }}>
+          <span className="plate reading" style={{ transform: `translate3d(${drawn.reading.x + 18}px, ${drawn.reading.y + 18}px, 0)` }}>
             {drawn.reading.label}
           </span>
         )}
@@ -213,7 +213,7 @@ export function Guides({ session }: { session: Session }) {
 
 function Handle({ label, onTake, children }: { label: string, onTake: (event: PointerEvent) => void, children: ReactNode }) {
   return (
-    <button tabIndex={-1} aria-label={label} data-tip={label} onPointerDown={event => onTake(event.nativeEvent)} onContextMenu={event => event.preventDefault()}>
+    <button className="plate" tabIndex={-1} aria-label={label} data-tip={label} onPointerDown={event => onTake(event.nativeEvent)} onContextMenu={event => event.preventDefault()}>
       {children}
     </button>
   )

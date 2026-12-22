@@ -120,11 +120,15 @@
   box-shadow: 0 1px 2px rgba(14, 18, 16, 0.18);
 }
 
-.guide-label.reading {
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: 12.5px;
-  padding: 3px 8px;
+.guides .reading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font: 700 14px/1 var(--sign);
 }
 
 .handles {
@@ -137,24 +141,18 @@
 }
 
 .handles button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--card-solid);
-  box-shadow: 0 0 0 1px var(--line-strong), 0 3px 12px rgba(14, 18, 16, 0.28);
-  color: var(--ink);
+  --rim: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
-  transition: background 0.15s, color 0.15s;
   animation: handle 0.2s var(--ease) 0.3s both;
 }
 
 .handles button:hover {
-  background: var(--accent);
-  color: #fff;
+  --enamel: var(--enamel-deep);
 }
 
 .handles .floor {

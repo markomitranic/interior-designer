@@ -134,7 +134,7 @@ test('turning snaps a crooked piece to 15° directions, and holding Ctrl frees i
   const project = await openProject(page, 'Snapping', { 'scene.js': room, 'layout.json': layoutOf().replace('"turn": 0', '"turn": 7') })
   await project.rendered()
   const middle = await centre(page)
-  const label = page.locator('.guide-label.reading')
+  const label = page.locator('.reading')
 
   await page.mouse.click(middle.x, middle.y)
   await page.mouse.move(middle.x + 60, middle.y)
@@ -246,7 +246,11 @@ test('in 3D a piece moves sideways and up or down with separate handles, and lan
   expect((await at('Table 120×80'))[1]).toBe(0)
 
   await pick('Vase Ø10')
-  await dragHandle('Raise or lower', { x: 0, y: 28 })
+  await dragHandle('Raise or lower', { x: 0, y: 10 })
+  await expect.poll(async () => (await at('Vase Ø10'))[1]).toBeLessThan(1.1)
+  const lowered = (await at('Vase Ø10'))[1]
+  const justAboveTheTable = Math.round((lowered - 0.76) / (1.1 - lowered) * 10)
+  await dragHandle('Raise or lower', { x: 0, y: justAboveTheTable })
   await expect.poll(async () => (await at('Vase Ø10'))[1]).toBeCloseTo(0.74, 3)
 })
 
