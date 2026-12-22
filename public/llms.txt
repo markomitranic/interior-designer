@@ -239,9 +239,9 @@ export const ground = house({
 
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
 
-- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. The person switches between Ground, each floor and Full, like in The Sims: a floor shows itself and the floors below it, and Full shows the whole house. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
-- `userData.roof = true` on the roof. It only shows in Full, so the person can look into the top floor.
-- `userData.wall = true` on anything that should hide with the walls, like skirting, pictures on the wall, and lamps and downpipes on the facade. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera. `house` marks its walls, doors and windows for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true`, and the cut shows a solid top instead of a hollow shell. Leave `solid` off thin things like pictures.
+- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. With more than one floor the person gets a switcher, like in The Sims: a floor shows itself and the floors below it. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
+- `userData.roof = true` on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Outside, which shows the whole house with every floor and the roof. Standing inside always shows the whole house, so build the undersides people look up at too.
+- `userData.wall = true` on anything that should hide with the walls, like skirting, pictures on the wall, and lamps and downpipes on the facade. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera, or leave them up. `house` marks its walls, doors and windows for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true`, and the cut shows a solid top instead of a hollow shell. Leave `solid` off thin things like pictures.
 
 ## Open decisions
 

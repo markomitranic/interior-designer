@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { levelOf } from './levels'
 
-export type WallMode = 'up' | 'cutaway' | 'down'
+export type WallMode = 'down' | 'cutaway' | 'up' | 'roof'
 
 type Wall = {
   meshes: THREE.Mesh[]
@@ -143,7 +143,7 @@ export function createWalls(model: THREE.Object3D) {
     return offset.dot(ahead) < 0
   }
 
-  function update(camera: THREE.Camera, mode: WallMode, level: number | null, lowest: number | null) {
+  function update(camera: THREE.Camera, mode: WallMode, level: number, lowest: number) {
     const plan = (camera as THREE.OrthographicCamera).isOrthographicCamera
     camera.getWorldDirection(ahead).setY(0).normalize()
 
@@ -153,12 +153,12 @@ export function createWalls(model: THREE.Object3D) {
     }
 
     for (const wall of walls) {
-      const onLevel = level !== null && (wall.level ?? lowest) === level
+      const onLevel = (wall.level ?? lowest) === level
       const floor = floors.get(wall.level)!
 
       if (!onLevel) setCut(wall, false)
       else if (plan || mode === 'down') setCut(wall, true)
-      else if (mode === 'up') setCut(wall, false)
+      else if (mode === 'up' || mode === 'roof') setCut(wall, false)
       else setCut(wall, !wall.outer || facesCamera(wall, floor))
     }
   }

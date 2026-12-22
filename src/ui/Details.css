@@ -1,0 +1,141 @@
+.details {
+  flex: none;
+  max-height: 58vh;
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  scrollbar-width: thin;
+}
+
+.details .portrait {
+  aspect-ratio: auto;
+  height: 140px;
+}
+
+.details .portrait img {
+  object-fit: contain;
+}
+
+.details header {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.details .portrait + header {
+  margin-top: 11px;
+}
+
+.details h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 0 1px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 640;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.details small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.details dl {
+  display: grid;
+  gap: 4px;
+  margin: 11px 0 0;
+  font-size: 13px;
+}
+
+.details dl div {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 8px;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+}
+
+.details p {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.details nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+}
+
+.details a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.details a:hover {
+  text-decoration: underline;
+}
+
+.details ul {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  list-style: none;
+}
+
+.details li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details .more {
+  color: var(--muted);
+}
+
+.details .slider {
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+
+.details footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.details footer .button {
+  position: relative;
+  flex: 1;
+}
+
+.details footer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}

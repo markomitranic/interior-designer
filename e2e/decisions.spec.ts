@@ -56,7 +56,6 @@ test('an open decision shows one option at a time and tells the agent what the p
   await expect.poll(() => project.read('.studio/decisions.json').then(text => JSON.parse(text || '{}')))
     .toEqual({ 'Bedroom storage': 'White', 'Mirror': 'Full height' })
 
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('White wardrobe')
 })
@@ -86,7 +85,6 @@ test('accepting an option rewrites the code to keep only that option', async ({ 
   await expect(page.getByRole('button', { name: 'Decisions' })).toHaveCount(0)
 
   expect(await project.read('scene.js')).toBe(decided)
-  await page.getByRole('button', { name: 'Storage', exact: true }).click()
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('White wardrobe')
 })

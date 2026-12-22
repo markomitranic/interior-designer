@@ -1,9 +1,11 @@
 import './Keys.css'
 
 export const lookingAround = [
-  ['Drag', 'Orbit'],
+  ['Click', 'Start walking, in Explore'],
+  ['Esc', 'Get the cursor back'],
+  ['Drag', 'Look around'],
   ['Right-drag', 'Pan'],
-  ['Scroll', 'Zoom, all the way in to see through your eyes'],
+  ['Scroll', 'Zoom out to see the house from above'],
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],
   ['Space Shift', 'Up and down'],

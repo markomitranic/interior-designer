@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, folder, openProject, scene } from './folder'
+import { clickCentre, middleOfPicture, openProject, scene, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -114,20 +114,20 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   await project.rendered()
 
   await page.getByRole('button', { name: '3D' }).click()
-  await page.getByRole('button', { name: 'Up', exact: true }).click()
+  await page.getByRole('button', { name: 'Walls up' }).click()
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
 
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Cutaway' }).click()
+  await page.getByRole('button', { name: 'Cut the walls facing you' }).click()
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Up', exact: true }).click()
+  await page.getByRole('button', { name: 'Walls up' }).click()
   await page.keyboard.press('c')
   await page.keyboard.press('c')
-  await expect(page.getByRole('button', { name: 'Down' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Walls down' })).toHaveAttribute('aria-pressed', 'true')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 })
@@ -146,7 +146,7 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await expect(page.getByTestId('details')).toContainText('Upper block')
 })
 
-test('Full shows the whole house with its roof, and a floor hides the roof', async ({ page }) => {
+test('Outside puts the roof on the whole house, and picking a floor takes it off again', async ({ page }) => {
   const project = await openProject(page, 'Roofed', {
     'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
 roof.userData.roof = true
@@ -154,25 +154,24 @@ house.add(roof)
 export default house`),
   })
   await project.rendered()
+  await page.getByRole('button', { name: '3D' }).click()
 
-  await page.getByRole('button', { name: '1st' }).click()
-  await clickCentre(page)
-  await expect(page.getByTestId('details')).toContainText('Upper block')
-  await page.keyboard.press('Escape')
-
-  await page.keyboard.press('PageUp')
-  await expect(page.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Outside, with the roof on' }).click()
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Roof')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Ground' }).click()
+  await clickCentre(page)
+  await expect(page.getByTestId('details')).toContainText('Ground block')
 })
 
-test('a model without floors still gets Ground and Full', async ({ page }) => {
+test('a house with one floor has no floor switcher', async ({ page }) => {
   const project = await openProject(page, 'Flat', { 'scene.js': house.replace(/mesh.userData.level = level\n/, '') })
   await project.rendered()
 
-  const floors = page.getByRole('group', { name: 'Floor' }).getByRole('button')
-  await expect(floors).toHaveText(['Ground', 'Full'])
-  await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Camera' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Floor' })).toHaveCount(0)
 })
 
 test('floors use the names the model gives them', async ({ page }) => {
@@ -270,19 +269,7 @@ backdrop.userData.backdrop = true
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOfPicture(page: Page, project: ReturnType<typeof folder>, file: string) {
-  return page.evaluate(async ({ name, file }) => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
-    const picture = await (await (await root.getDirectoryHandle('.studio')).getFileHandle(file)).getFile()
-    const image = await createImageBitmap(picture)
-    const pen = new OffscreenCanvas(1, 1).getContext('2d')!
-    pen.drawImage(image, -image.width / 2, -image.height / 2)
-    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
-    return { red, green, blue }
-  }, { name: project.name, file })
-}
-
-async function middleOf(page: Page, project: ReturnType<typeof folder>, look: { from: number[], at: number[] }) {
+async function middleOf(page: Page, project: Project, look: { from: number[], at: number[] }) {
   await project.write('.studio/look.json', JSON.stringify([look]))
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
 
@@ -339,9 +326,6 @@ export default new THREE.Group().add(floor, shelf)
   await page.getByRole('button', { name: 'Explore' }).click()
   const height = page.getByRole('slider', { name: 'Your height' })
   await expect(height).toHaveValue('175')
-  await page.waitForTimeout(800)
-  await page.locator('canvas').first().hover()
-  for (let notch = 0; notch < 12; notch++) await page.mouse.wheel(0, -400)
 
   await expect(async () => {
     const { red, green } = await middleOfPicture(page, project, 'view.png')
@@ -354,6 +338,35 @@ export default new THREE.Group().add(floor, shelf)
     const { red, green } = await middleOfPicture(page, project, 'view.png')
     expect(red).toBeGreaterThan(green + 60)
   }).toPass({ timeout: 8_000 })
+})
+
+test('nobody goes lower than 15 cm above the floor, with the slider or with the keys', async ({ page }) => {
+  const project = await openProject(page, 'Low', { 'scene.js': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Explore' }).click()
+  const height = page.getByRole('slider', { name: 'Your height' })
+  await expect(page.getByText('Click to walk around')).toBeVisible()
+
+  await height.fill('0')
+  await expect(height).toHaveValue('15')
+
+  await height.fill('50')
+  await expect(height).toHaveValue('50')
+  await page.locator('body').press('Shift', { delay: 1000 })
+  await expect(height).toHaveValue('15')
+})
+
+test('the field of view names its best known settings', async ({ page }) => {
+  const project = await openProject(page, 'Lenses', { 'scene.js': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Explore' }).click()
+  const slider = page.getByRole('slider', { name: 'Field of view' })
+
+  await expect(page.getByText('Best', { exact: true })).toBeVisible()
+  await slider.fill('50')
+  await expect(page.getByText('Nifty 50', { exact: true })).toBeVisible()
+  await slider.fill('70')
+  await expect(page.getByText('Nifty 50', { exact: true })).toBeHidden()
 })
 
 test('the sky outside gets dark in the evening', async ({ page }) => {

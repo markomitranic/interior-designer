@@ -19,21 +19,22 @@ export type ShownError = SceneError & { excerpt: { number: number, text: string 
 
 export type View = '2d' | '3d'
 
-export type Mode = 'plan' | 'explore' | 'todo' | 'decide' | 'help'
+export type Mode = 'storage' | 'explore' | 'todo' | 'decide' | 'help'
 
 export type SessionState = {
   updatedAt: number | null
   error: ShownError | null
   levels: number[]
   levelNames: Record<number, string>
-  level: number | null
-  hasWalls: boolean
+  level: number
   decisions: Decision[]
   choices: Choices
   walls: WallMode
   daylight: Daylight
   view: View
   mode: Mode
+  inside: boolean
+  walking: boolean
   items: Item[]
   item: string | null
   sidebarOpen: boolean
@@ -72,14 +73,15 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     error: null,
     levels: [],
     levelNames: {},
-    level: null,
-    hasWalls: false,
+    level: 0,
     decisions: [],
     choices: {},
     walls: 'cutaway',
     daylight: 'auto',
     view: '2d',
-    mode: 'plan',
+    mode: 'storage',
+    inside: false,
+    walking: false,
     items: [],
     item: null,
     sidebarOpen: localStorage.getItem(SIDEBAR_OPEN) !== 'no',
@@ -129,10 +131,14 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   })
 
   const stopListening = viewer.onCameraChange(() => {
+    const inside = viewer.isInside()
+    const walking = viewer.isWalking()
+    if (inside !== store.get().inside || walking !== store.get().walking) store.set({ inside, walking })
+
     clearTimeout(rest)
     rest = setTimeout(() => {
-      const { error, updatedAt, preview } = store.get()
-      if (error || !updatedAt || preview) return
+      const { error, updatedAt, preview, walking } = store.get()
+      if (error || !updatedAt || preview || walking) return
       enqueue(() => writeView(folder, viewer))
     }, REST_MS)
   })
@@ -329,7 +335,6 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
-      hasWalls: shown.hasWalls,
       decisions: shown.decisions,
       choices: chosenIn(shown.decisions, saved),
     })
@@ -383,6 +388,11 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   function choose(decision: string, option: string) {
     saved = { ...saved, [decision]: option }
     viewer.setChoices(saved)
+
+    const { selected } = store.get()
+    const left = selected.filter(viewer.isShowing)
+    if (left.length < selected.length) select(left)
+
     store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items() }))
 
     enqueue(async () => {
@@ -404,8 +414,9 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       return
     }
 
-    const { mode, selected } = store.get()
-    if (mode !== 'plan') return
+    const { mode, selected, draft } = store.get()
+    if (mode === 'explore' && viewer.isInside() && !draft) viewer.walk()
+    if (mode === 'explore') return
 
     const outside = !hit?.object || !selected.includes(hit.object.name)
     if (!adding && outside && selected.length) return select([])
@@ -446,10 +457,17 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     await writeTodos(folder, todos)
   }
 
+  function showFloorOf(object: Object3D) {
+    const { level, walls } = store.get()
+    const floor = viewer.levelOf(object) ?? 0
+
+    if (viewer.isRoof(object)) setWalls('roof')
+    else if (floor !== level || walls === 'roof') setLevel(floor)
+  }
+
   function goToTodo(todo: Todo) {
     const object = todo.object ? viewer.findByName(todo.object) : null
-    const level = object ? viewer.floorToSee(object) : store.get().level
-    if (level !== store.get().level) setLevel(level)
+    if (object) showFloorOf(object)
     viewer.goTo(viewer.pointOf(todo), object)
     store.set({ todo: todo.id })
   }
@@ -470,28 +488,45 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   }
 
   function focus(event: MouseEvent) {
+    if (store.get().mode === 'explore' && viewer.isInside()) return
+
     const hit = viewer.pick(event.clientX, event.clientY)
     if (!hit?.object) return
 
-    if (store.get().mode === 'plan') select([hit.object.name], hit.object, hit.point)
+    if (store.get().mode !== 'explore') select([hit.object.name], hit.object, hit.point)
     else viewer.focus(hit.object)
   }
 
   function setView(view: View) {
     viewer.setFlat(view === '2d')
     store.set({ view })
+    standWhereItFits()
   }
 
-  function setLevel(level: number | null) {
+  function standWhereItFits() {
+    const { mode, view } = store.get()
+    if (view === '2d') return
+    if (mode === 'explore') viewer.stepInside()
+    else viewer.stepOutside()
+  }
+
+  function setWalls(walls: WallMode) {
+    viewer.setWalls(walls)
+    store.set({ walls })
+  }
+
+  function setLevel(level: number) {
     viewer.setLevel(level)
     store.set({ level })
+    if (store.get().walls === 'roof') setWalls('cutaway')
   }
 
   function setMode(mode: Mode) {
-    if (mode !== 'plan') select([])
-    if (mode === 'explore' && store.get().view === '2d') setView('3d')
-    viewer.setPlanning(mode === 'plan')
+    if (mode === 'explore') select([])
+    viewer.setPlanning(mode !== 'explore')
     store.set({ mode })
+    if (mode === 'explore') setView('3d')
+    else standWhereItFits()
   }
 
   function openSidebar(sidebarOpen: boolean) {
@@ -539,10 +574,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     takeOut,
     showItem,
     carry,
-    setWalls(walls: WallMode) {
-      viewer.setWalls(walls)
-      store.set({ walls })
-    },
+    setWalls,
     setLevel,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
@@ -564,8 +596,10 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     setMode,
     setFieldOfView,
     resetCamera() {
+      const exploring = store.get().mode === 'explore'
       setFieldOfView(FIELD_OF_VIEW)
-      viewer.resetCamera()
+      viewer.resetCamera(!exploring)
+      if (exploring) viewer.stepInside()
     },
     dim,
     keepBrightness,
@@ -576,7 +610,14 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       if (mode !== current) setMode(mode)
     },
 
-    startTodo: () => store.set({ placing: true, draft: null, todo: null }),
+    startTodo() {
+      if (!store.get().walking) return store.set({ placing: true, draft: null, todo: null })
+
+      const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
+      if (!hit) return
+      viewer.stopWalking()
+      store.set({ draft: spotAt(hit.point, hit.object?.name ?? null), todo: null })
+    },
     todoAtSelection() {
       const selection = store.get().selection
       if (selection) store.set({ placing: false, draft: spotAt(selection.point, selection.name) })

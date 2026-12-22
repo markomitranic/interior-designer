@@ -1,15 +1,30 @@
 import { Maximize, Moon, RotateCcw, Sun, SunMoon } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { Daylight } from '../viewer/viewer'
-import { Keys, lookingAround } from './Keys'
+import { Keys } from './Keys'
 import { SavePicture } from './SavePicture'
-import { Slider } from './Slider'
+import { Slider, type Mark } from './Slider'
 import './Explore.css'
 
 const daylights: { daylight: Daylight, label: string, tip: string, Icon: typeof Sun }[] = [
   { daylight: 'auto', label: 'Auto', tip: 'Follows your system  L', Icon: SunMoon },
   { daylight: 'day', label: 'Day', tip: 'Day  L', Icon: Sun },
   { daylight: 'evening', label: 'Evening', tip: 'Evening  L', Icon: Moon },
+]
+
+const lenses: Mark[] = [
+  { at: 50, name: 'Nifty 50' },
+  { at: 90, name: 'First person shooter' },
+  { at: 105, name: 'Best' },
+  { at: 120, name: 'Spaced out' },
+]
+
+const moving = [
+  ['Click', 'Walk around'],
+  ['Esc', 'Cursor back'],
+  ['Drag', 'Look around'],
+  ['Scroll', 'Zoom out'],
+  ['Space Shift', 'Up and down'],
 ]
 
 export function Explore({ session, state, name }: { session: Session, state: SessionState, name: string }) {
@@ -19,7 +34,7 @@ export function Explore({ session, state, name }: { session: Session, state: Ses
       <small>A photo of this view, in a minute</small>
 
       {state.view === '3d' && (
-        <Slider label="Field of view" value={state.fieldOfView} shown={`${state.fieldOfView}°`} min={40} max={120} step={1} onInput={session.setFieldOfView} />
+        <Slider label="Field of view" value={state.fieldOfView} shown={`${state.fieldOfView}°`} min={40} max={120} step={1} marks={lenses} onInput={session.setFieldOfView} />
       )}
 
       <div className="explore-light">
@@ -45,7 +60,7 @@ export function Explore({ session, state, name }: { session: Session, state: Ses
         </button>
       </footer>
 
-      <Keys rows={lookingAround} />
+      <Keys rows={moving} />
     </div>
   )
 }

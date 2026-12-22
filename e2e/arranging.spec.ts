@@ -92,6 +92,18 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   expect(await project.read('scene.js')).toBe(room)
 })
 
+test('a piece can be selected and moved from the To-dos tab too', async ({ page }) => {
+  const project = await open(page, 'Moving from To-dos')
+  const middle = await centre(page)
+  await page.getByRole('button', { name: 'To-dos' }).click()
+
+  await page.mouse.click(middle.x, middle.y)
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+  await drag(page, middle, { x: 120, y: 0 })
+
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+})
+
 test('dragging something that isn’t selected pans the plan and moves nothing', async ({ page }) => {
   const project = await open(page, 'Panning')
 

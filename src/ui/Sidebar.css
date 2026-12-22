@@ -30,7 +30,7 @@
   pointer-events: auto;
 }
 
-.sidebar:is(.plan, .help) .sidebar-inside {
+.sidebar:is(.storage, .help) .sidebar-inside {
   height: 100%;
   max-height: none;
 }

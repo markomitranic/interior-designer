@@ -1,5 +1,5 @@
-.workspace:has(.overlays.plan) .stage,
-.workspace:has(.overlays.plan) .stage:active {
+.workspace:has(.overlays.planning) .stage,
+.workspace:has(.overlays.planning) .stage:active {
   cursor: none;
 }
 

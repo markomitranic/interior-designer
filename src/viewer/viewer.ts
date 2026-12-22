@@ -8,7 +8,7 @@ import { inBackdrop, isShown, ownBox, sizeOf } from './bounds'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createDimmer, emits, type Lights } from './dimmer'
 import { createFilm } from './film'
-import { findLevels, floorOf, floorToSee, followsLevel, levelNames, levelOf, levelShows } from './levels'
+import { findLevels, floorOf, followsLevel, isRoof, levelNames, levelOf, levelShows } from './levels'
 import { createCarry, createLanding } from './landing'
 import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
 import { createPieces, copyPiece, type Item } from './pieces'
@@ -155,14 +155,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function showOutlines(shown: boolean) {
-    outlines.forEach((outline, index) => { outline.visible = shown && index < highlighted.length })
+    outlines.forEach((outline, index) => { outline.visible = shown && index < highlighted.length && isShown(highlighted[index]) })
   }
 
   let model: THREE.Object3D | null = null
   let walls: ReturnType<typeof createWalls> | null = null
   let aside: ReturnType<typeof createAside> | null = null
   let levels: number[] = []
-  let level: number | null = null
+  let level = 0
+  let whole = false
   let lights: Lights = {}
   let decisions: Decision[] = []
   let choices: Choices = {}
@@ -191,17 +192,31 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const frameListeners = new Set<() => void>()
 
   function clearView(camera: THREE.Camera) {
-    walls?.update(camera, wallMode, level, levels[0] ?? null)
+    const standing = camera === navigation.camera() && navigation.isInside()
+    const flat = camera instanceof THREE.OrthographicCamera
+    showWhole(!flat && (standing || wallMode === 'roof'))
+    walls?.update(camera, whole ? 'roof' : wallMode, level, levels[0] ?? 0)
     aside?.update(camera)
+  }
+
+  function showWhole(next: boolean) {
+    if (whole === next) return
+    whole = next
+    sortVisible()
+  }
+
+  function sortVisible() {
+    const chosen = chosenIn(decisions, choices)
+    model?.traverse(object => {
+      if (followsLevel(object) || isOption(object)) object.visible = (whole || levelShows(object, level)) && optionShows(object, chosen)
+    })
   }
 
   function reveal() {
     if (!model) return
 
-    const chosen = chosenIn(decisions, choices)
-    model.traverse(object => {
-      if (followsLevel(object) || isOption(object)) object.visible = levelShows(object, level) && optionShows(object, chosen)
-    })
+    sortVisible()
+    showOutlines(true)
     clearView(navigation.camera())
     arrange.refresh()
   }
@@ -286,7 +301,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     model = next
     scene.add(next)
     levels = findLevels(next)
-    level = !first && (level === null || levels.includes(level)) ? level : 0
+    level = !first && levels.includes(level) ? level : 0
     decisions = findDecisions(next)
     const unplaced = pieces.load(next, layout)
     lights = layout.lights
@@ -303,15 +318,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     fit(whole)
     if (first) navigation.reset(modelBounds(next), floor(), false)
 
-    return { levels, levelNames: levelNames(next), level, decisions, hasWalls: walls.count > 0, unplaced }
+    return { levels, levelNames: levelNames(next), level, decisions, unplaced }
   }
 
-  function setLevel(next: number | null) {
+  function setLevel(next: number) {
     level = next
     if (!model) return
 
     reveal()
-    if (level !== null) navigation.toFloor(floor())
+    navigation.toFloor(floor())
   }
 
   function hitAt(clientX: number, clientY: number) {
@@ -494,23 +509,33 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   async function look(request: Look) {
+    const mode = wallMode
+    const named = request.object ? model?.getObjectByName(request.object) : null
+    wallMode = mode === 'roof' || (named && isRoof(named)) ? 'roof' : 'cutaway'
+    showWhole(wallMode === 'roof')
+
+    try {
+      return await shoot(request)
+    } finally {
+      wallMode = mode
+      clearView(navigation.camera())
+      invalidate()
+    }
+  }
+
+  async function shoot(request: Look) {
     const { camera, subject } = aimLook(request)
     camera.updateMatrixWorld()
 
-    const mode = wallMode
     const stowed = subject && !subject.parent ? subject : null
     if (stowed) model?.add(stowed)
     const show = (request.alone || stowed) && subject ? hideAllBut(subject) : () => {}
-    wallMode = 'cutaway'
 
     try {
       return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera, { width: 1280 })
     } finally {
       show()
       stowed?.removeFromParent()
-      wallMode = mode
-      clearView(navigation.camera())
-      invalidate()
     }
   }
 
@@ -619,11 +644,18 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setHeight: (height: number) => navigation.setHeight(floor() + height),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
-    resetCamera: () => navigation.reset(bounds(), floor()),
+    resetCamera: (animate = true) => navigation.reset(bounds(), floor(), animate),
+    isInside: navigation.isInside,
+    stepInside: navigation.stepInside,
+    stepOutside: () => navigation.stepOutside(bounds()),
+    walk: navigation.walk,
+    stopWalking: navigation.stopWalking,
+    isWalking: navigation.isWalking,
     pick,
     focus,
     goTo,
-    floorToSee,
+    isRoof,
+    levelOf,
     offsetIn,
     pointOf,
     describe,
@@ -634,6 +666,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     screenshot,
     toScreen,
     findByName: (name: string) => model?.getObjectByName(name) ?? null,
+    isShowing(name: string) {
+      const object = model?.getObjectByName(name)
+      return object !== undefined && isShown(object)
+    },
     onCameraChange: navigation.onChange,
     onFrame(listener: () => void) {
       frameListeners.add(listener)

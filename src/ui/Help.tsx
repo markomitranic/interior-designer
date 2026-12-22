@@ -12,7 +12,7 @@ const anywhere = [
   ['R', 'Reset camera'],
   ['V', '2D or 3D'],
   ['L', 'Auto, day or evening light'],
-  ['C', 'Walls up, cutaway, down'],
+  ['C', 'Walls down, cut, up, or with the roof'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],
   ['P', 'Storage or Explore'],
@@ -76,7 +76,7 @@ export function Help({ state, name, showingHistory, toggleHistory }: Props) {
         <Keys rows={anywhere} />
         <h3>Looking around</h3>
         <Keys rows={lookingAround} />
-        <h3>Moving furniture, in Storage</h3>
+        <h3>Moving furniture, in every tab but Explore</h3>
         <Keys rows={arranging} />
       </section>
     </div>

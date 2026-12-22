@@ -57,7 +57,7 @@ export const story: Step[] = [
   },
   {
     title: 'Explore the house',
-    text: 'Walk through the rooms with the W, A, S, D keys and drag to look around. Find a view you like and click Save render to download a picture.',
+    text: 'Open Explore and click to start walking. The mouse looks around and the W, A, S, D keys move you. Find a view you like, press Esc and click Save render to download a picture.',
     picture: <img src={dayWalk} alt="The living room by day, seen at eye height" loading="lazy" />,
   },
   {

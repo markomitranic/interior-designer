@@ -3,12 +3,80 @@
   top: 14px;
   left: 50%;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 46px;
-  padding: 0 6px;
+  gap: 8px;
   transform: translateX(-50%);
   pointer-events: auto;
+}
+
+.view-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camera-switch,
+.view-tools {
+  display: flex;
+  align-items: center;
+  height: 46px;
+}
+
+.camera-switch {
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.camera-switch button {
+  height: 36px;
+  padding: 0 14px 0 11px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 640;
+  transition: background 0.15s, color 0.15s;
+}
+
+.camera-switch button:hover {
+  color: var(--ink);
+}
+
+.camera-switch button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.view-tools {
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.view-tools .segmented button {
+  height: 30px;
+  padding: 0 10px 0 7px;
+}
+
+.view-tools .segmented button[aria-label] {
+  padding: 0 7px;
+}
+
+.view-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.view-icon .shaded {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.22;
+}
+
+.view-icon .filled {
+  fill: currentColor;
 }
 
 @media (max-width: 1360px) {

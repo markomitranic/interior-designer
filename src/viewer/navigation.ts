@@ -6,12 +6,17 @@ const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
 const FLIGHT_MS = 650
 const NOTCH = 0.8
 export const EYE = 1.75
+const LOWEST = 0.15
 const CLOSEST = 0.05
 const SNAP = 0.2
 const MOVE_SPEED = 2
 const RISE_SPEED = 1.5
 const TURN_SPEED = 1.5
 const LOOK_SPEED = 0.6
+const WALK_LOOK = 0.0022
+const WALK_LOOK_MOST = 150
+const GAZE = 0.2
+const RELOCK_MS = 1600
 const DRAG_START = 3
 const PAN_REACH = 2
 const MAP_REACH = 2.5
@@ -21,7 +26,7 @@ const WIDEST_VERTICAL = 100
 
 type Pose = { target: THREE.Vector3, position: THREE.Vector3 }
 
-type Flight = { step: (progress: number) => void, start: number }
+type Flight = { step: (progress: number) => void, start: number, entering?: boolean }
 
 type Drag = { mode: 'look' | 'pan' | 'turn', travel: number }
 
@@ -91,14 +96,29 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   let drag: Drag | null = null
   let flight: Flight | null = null
   let farthest = 600
+  let ground = 0
+  let walking = false
+  let walkAsked: number | null = null
   let fieldOfView = FIELD_OF_VIEW
   let last = performance.now()
 
   const notify = () => listeners.forEach(listener => listener())
   const held = (...codes: string[]) => codes.some(code => keys.has(code)) ? 1 : 0
   const locked = () => document.pointerLockElement === canvas
+  const isInside = () => !flat && perspective.position.distanceTo(target) < SNAP
+
+  function stayAboveGround() {
+    const lowest = ground + LOWEST
+    if (target.y < lowest) shift(perspective, target, new THREE.Vector3(0, lowest - target.y, 0))
+
+    const around = new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
+    if (around.radius < SNAP) return
+    around.phi = Math.min(around.phi, Math.acos(THREE.MathUtils.clamp((lowest - target.y) / around.radius, -1, 1)))
+    perspective.position.copy(target).add(new THREE.Vector3().setFromSpherical(around))
+  }
 
   function aim() {
+    stayAboveGround()
     perspective.lookAt(target)
     plan.up.set(Math.sin(heading), 0, -Math.cos(heading))
     plan.lookAt(planTarget)
@@ -111,9 +131,13 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function look(x: number, y: number) {
     const angle = Math.PI * 2 * LOOK_SPEED / canvas.clientHeight
+    turnView(x * angle, y * angle)
+  }
+
+  function turnView(x: number, y: number) {
     const around = new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
-    around.theta -= x * angle
-    around.phi = THREE.MathUtils.clamp(around.phi - y * angle, 0.01, Math.PI - 0.01)
+    around.theta -= x
+    around.phi = THREE.MathUtils.clamp(around.phi - y, 0.01, Math.PI - 0.01)
     perspective.position.copy(target).add(new THREE.Vector3().setFromSpherical(around))
   }
 
@@ -138,7 +162,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function grab(event: PointerEvent) {
-    if (event.pointerType === 'touch' || claims(event)) return
+    if (event.pointerType === 'touch' || walking || claims(event)) return
 
     const mode = event.button === 0 ? (flat ? 'pan' : 'look')
       : event.button === 2 ? (flat ? 'turn' : 'pan')
@@ -150,7 +174,17 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     drag = { mode, travel: 0 }
   }
 
+  function lookAhead(event: PointerEvent) {
+    if (flight) return
+
+    const step = (moved: number) => THREE.MathUtils.clamp(moved, -WALK_LOOK_MOST, WALK_LOOK_MOST) * WALK_LOOK
+    turnView(step(event.movementX), step(event.movementY))
+    aim()
+    notify()
+  }
+
   function move(event: PointerEvent) {
+    if (walking) return lookAhead(event)
     if (!drag) return
 
     drag.travel += Math.hypot(event.movementX, event.movementY)
@@ -167,7 +201,35 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function letGo() {
     drag = null
+    if (locked() && walkAsked === null) document.exitPointerLock()
+  }
+
+  function requestLock() {
+    if (walkAsked === null) return
+    canvas.requestPointerLock()?.catch(() => {
+      if (walkAsked !== null && performance.now() - walkAsked < RELOCK_MS) setTimeout(requestLock, 200)
+      else walkAsked = null
+    })
+  }
+
+  function walk() {
+    if (flat || walking) return
+
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    stepInside()
+    walkAsked = performance.now()
+    requestLock()
+  }
+
+  function stopWalking() {
+    walkAsked = null
     if (locked()) document.exitPointerLock()
+  }
+
+  function lockChanged() {
+    if (!locked()) walkAsked = null
+    walking = locked() && walkAsked !== null
+    notify()
   }
 
   const press = (event: KeyboardEvent) => {
@@ -183,6 +245,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   window.addEventListener('keydown', press)
   window.addEventListener('keyup', release)
   window.addEventListener('blur', forget)
+  document.addEventListener('pointerlockchange', lockChanged)
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', letGo)
   canvas.addEventListener('pointerdown', grab)
@@ -195,6 +258,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const turn = held('KeyQ') - held('KeyE')
     const rise = flat ? 0 : held('Space') - held('ShiftLeft', 'ShiftRight')
     if (!forward && !strafe && !turn && !rise) return
+    if (flight?.entering) return
 
     flight = null
     const camera = flat ? plan : perspective
@@ -222,6 +286,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function wheel(event: WheelEvent) {
     event.preventDefault()
+    if (walking) return
 
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1
     const pinch = event.ctrlKey ? 8 : 1
@@ -295,6 +360,22 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     notify()
   }
 
+  function stepInside() {
+    if (flat || isInside()) return
+
+    const from = new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
+    const step = (progress: number) => {
+      const radius = from.radius * (CLOSEST / from.radius) ** progress
+      const phi = THREE.MathUtils.lerp(from.phi, Math.PI / 2 - GAZE, progress)
+      perspective.position.copy(target).add(new THREE.Vector3().setFromSphericalCoords(radius, phi, from.theta))
+    }
+    flight = { step, start: performance.now(), entering: true }
+  }
+
+  function stepOutside(box: THREE.Box3) {
+    if (isInside() || flight?.entering) frame(box)
+  }
+
   function travelMap(box: THREE.Box3) {
     const size = box.getSize(new THREE.Vector3())
     const from = { target: planTarget.clone(), zoom: plan.zoom }
@@ -339,6 +420,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function reset(box: THREE.Box3, floor: number, animate = true) {
     heading = 0
+    ground = floor
 
     const centre = box.getCenter(new THREE.Vector3())
     const pivot = new THREE.Vector3(centre.x, floor + EYE, centre.z)
@@ -346,7 +428,10 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (flat) frame(box)
   }
 
-  const toFloor = (floor: number) => setHeight(floor + EYE)
+  function toFloor(floor: number) {
+    ground = floor
+    setHeight(floor + EYE)
+  }
 
   function focus(box: THREE.Box3) {
     if (flat) return travelMap(box)
@@ -363,7 +448,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function setHeight(height: number) {
-    flight = null
+    if (!flight?.entering) flight = null
     shift(perspective, target, new THREE.Vector3(0, height - target.y, 0))
     aim()
     notify()
@@ -393,6 +478,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     window.removeEventListener('keydown', press)
     window.removeEventListener('keyup', release)
     window.removeEventListener('blur', forget)
+    document.removeEventListener('pointerlockchange', lockChanged)
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', letGo)
     canvas.removeEventListener('pointerdown', grab)
@@ -416,6 +502,12 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     focus,
     setFlat,
     height: () => target.y,
+    isInside,
+    stepInside,
+    stepOutside,
+    walk,
+    stopWalking,
+    isWalking: () => walking,
     setHeight,
     setFieldOfView,
     resize,

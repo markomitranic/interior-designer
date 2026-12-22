@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type PointerEvent as Press } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session, SessionState } from '../session/session'
 import type { Item } from '../viewer/viewer'
-import { Details } from './Details'
 import { Portrait } from './Portrait'
 import './Storage.css'
 
@@ -90,8 +89,6 @@ export function Storage({ session, state }: { session: Session, state: SessionSt
         ))}
         {query && !found.length && <p>No piece matches “{query}”.</p>}
       </div>
-
-      <Details session={session} state={state} />
 
       {carried && createPortal(<Carried session={session} name={carried} version={state.updatedAt} />, document.body)}
     </>

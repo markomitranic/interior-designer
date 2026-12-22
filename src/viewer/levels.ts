@@ -22,19 +22,17 @@ export function findLevels(model: Object3D) {
   return [...levels].sort((a, b) => a - b)
 }
 
-export function floorToSee(object: Object3D) {
+export function isRoof(object: Object3D) {
   for (let current: Object3D | null = object; current; current = current.parent) {
-    if (current.userData.roof === true) return null
+    if (current.userData.roof === true) return true
   }
 
-  return levelOf(object) ?? 0
+  return false
 }
 
 export const followsLevel = (object: Object3D) => own(object) !== null || object.userData.roof === true
 
-export function levelShows(object: Object3D, active: number | null) {
-  if (active === null) return true
-
+export function levelShows(object: Object3D, active: number) {
   const level = own(object)
   return object.userData.roof !== true && (level === null || level <= active)
 }

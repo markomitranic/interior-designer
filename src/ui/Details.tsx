@@ -4,6 +4,7 @@ import type { Item } from '../viewer/viewer'
 import { Portrait } from './Portrait'
 import { Slider } from './Slider'
 import { toast } from './toast'
+import './Details.css'
 
 const LISTED = 6
 
@@ -27,7 +28,7 @@ export function Details({ session, state }: { session: Session, state: SessionSt
   if (!name) return null
 
   return (
-    <section className="storage-details" aria-label="Details" data-testid="details">
+    <section className="details" aria-label="Details" data-testid="details">
       {item && !several && <Portrait session={session} name={item.name} version={state.updatedAt} />}
 
       <header>

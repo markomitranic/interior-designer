@@ -2,6 +2,7 @@ import { CircleHelp, Footprints, ListTodo, Split, Warehouse } from 'lucide-react
 import { useEffect } from 'react'
 import type { Mode, Session, SessionState } from '../session/session'
 import { Decisions } from './Decisions'
+import { Details } from './Details'
 import { Explore } from './Explore'
 import { Help } from './Help'
 import { Storage } from './Storage'
@@ -15,7 +16,7 @@ export function Sidebar({ session, state, name, showingHistory, toggleHistory }:
   const undecided = decisions.length
 
   useEffect(() => {
-    if (mode === 'decide' && !undecided) session.setMode('explore')
+    if (mode === 'decide' && !undecided) session.setMode('storage')
   }, [session, mode, undecided])
 
   const tab = (to: Mode, tip: string) => ({
@@ -28,13 +29,13 @@ export function Sidebar({ session, state, name, showingHistory, toggleHistory }:
   return (
     <aside className={`sidebar ${mode} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
       <nav className="tabs" aria-label="Mode">
-        <button {...tab('plan', 'Move, turn, copy and stow the furniture')}>
-          <Warehouse size={15} />
-          Storage
-        </button>
         <button {...tab('explore', 'Look around and take pictures')}>
           <Footprints size={15} />
           Explore
+        </button>
+        <button {...tab('storage', 'Move, turn, copy and stow the furniture')}>
+          <Warehouse size={15} />
+          Storage
         </button>
         <button {...tab('todo', 'What your AI should do next')}>
           <ListTodo size={15} />
@@ -58,11 +59,12 @@ export function Sidebar({ session, state, name, showingHistory, toggleHistory }:
       </div>
 
       <div className="sidebar-inside glass" inert={!open}>
-        {mode === 'plan' && <Storage session={session} state={state} />}
+        {mode === 'storage' && <Storage session={session} state={state} />}
         {mode === 'explore' && <Explore session={session} state={state} name={name} />}
         {mode === 'todo' && <Todos session={session} state={state} />}
         {mode === 'decide' && <Decisions session={session} state={state} />}
         {mode === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
+        {mode !== 'explore' && <Details session={session} state={state} />}
       </div>
     </aside>
   )

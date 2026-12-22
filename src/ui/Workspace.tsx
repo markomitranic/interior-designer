@@ -11,6 +11,7 @@ import { ProjectBar } from './ProjectBar'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
 import { ViewBar } from './ViewBar'
+import { Walking } from './Walking'
 import './Workspace.css'
 
 type Props = { project: Opened, onLeave: () => void }
@@ -45,18 +46,21 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   const state = useStore(session.store)
   const [showingHistory, showHistory] = useState(false)
 
-  const planning = state.mode === 'plan' && !state.preview
+  const planning = state.mode !== 'explore' && !state.preview
+
+  const exploring = state.mode === 'explore' && state.view === '3d' && !state.preview
 
   useShortcuts(session, showingHistory, showHistory)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'plan' : ''}`}>
+    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${state.walking ? 'walking' : ''}`}>
       {planning && <Guides session={session} />}
       {planning && <Crosshair session={session} />}
       <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
-      {state.mode === 'explore' && state.view === '3d' && !state.preview && <Height session={session} />}
+      {exploring && <Height session={session} />}
+      {exploring && <Walking session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}

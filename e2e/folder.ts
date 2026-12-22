@@ -136,3 +136,17 @@ export async function openProject(page: Page, name: string, files: Files = {}) {
 }
 
 export const scene = (body: string) => `import * as THREE from 'three'\n\n${body.trim()}\n`
+
+export type Project = ReturnType<typeof folder>
+
+export async function middleOfPicture(page: Page, project: Project, file: string) {
+  return page.evaluate(async ({ name, file }) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+    const picture = await (await (await root.getDirectoryHandle('.studio')).getFileHandle(file)).getFile()
+    const image = await createImageBitmap(picture)
+    const pen = new OffscreenCanvas(1, 1).getContext('2d')!
+    pen.drawImage(image, -image.width / 2, -image.height / 2)
+    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
+    return { red, green, blue }
+  }, { name: project.name, file })
+}

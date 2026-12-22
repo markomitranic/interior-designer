@@ -3,7 +3,8 @@ import { isTyping } from '../dom'
 import type { Session } from '../session/session'
 import type { Daylight, WallMode } from '../viewer/viewer'
 
-const nextWalls: Record<WallMode, WallMode> = { up: 'cutaway', cutaway: 'down', down: 'up' }
+const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
+const needsCursor = ['h', '?', 'f', 'r', 'v', 'p', 'b']
 const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
 
 export function useShortcuts(session: Session, showingHistory: boolean, showHistory: (showing: boolean) => void) {
@@ -22,7 +23,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           else session.group()
           break
         case 'd':
-          if (session.store.get().mode !== 'plan') return
+          if (session.store.get().mode === 'explore') return
           session.duplicate()
           break
         default:
@@ -37,12 +38,14 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()
-      const floors = [...state.levels, null]
-      const index = floors.indexOf(state.level)
+      const floor = state.levels.indexOf(state.level)
+
+      if (state.walking && needsCursor.includes(event.key.toLowerCase())) session.viewer.stopWalking()
 
       switch (event.key.toLowerCase()) {
         case 'escape':
-          if (state.placing || state.draft) session.cancelTodo()
+          if (state.walking) session.viewer.stopWalking()
+          else if (state.placing || state.draft) session.cancelTodo()
           else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break
@@ -53,7 +56,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.resetCamera()
           break
         case 'p':
-          session.setMode(state.mode === 'plan' ? 'explore' : 'plan')
+          session.setMode(state.mode === 'explore' ? 'storage' : 'explore')
           break
         case 'v':
           session.setView(state.view === '2d' ? '3d' : '2d')
@@ -63,7 +66,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           break
         case 'delete':
         case 'backspace':
-          if (state.mode !== 'plan') return
+          if (state.mode === 'explore') return
           session.stow()
           break
         case 'l':
@@ -79,16 +82,16 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.pickTab('help')
           break
         case 'c':
-          if (!state.hasWalls || state.level === null) return
+          if (state.view === '2d' || state.inside) return
           session.setWalls(nextWalls[state.walls])
           break
         case 'pageup':
-          if (index === floors.length - 1) return
-          session.setLevel(floors[index + 1])
+          if (floor === state.levels.length - 1) return
+          session.setLevel(state.levels[floor + 1])
           break
         case 'pagedown':
-          if (index <= 0) return
-          session.setLevel(floors[index - 1])
+          if (floor <= 0) return
+          session.setLevel(state.levels[floor - 1])
           break
         default:
           return
