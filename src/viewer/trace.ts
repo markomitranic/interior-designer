@@ -89,8 +89,15 @@ class ColorKeepingDenoiser extends OIDNDenoiser {
   }
 }
 
+async function roomForLargeHouses(): Promise<Record<string, number>> {
+  const adapter = await navigator.gpu?.requestAdapter()
+  if (!adapter) return {}
+  const { maxStorageBufferBindingSize, maxBufferSize } = adapter.limits
+  return { maxStorageBufferBindingSize, maxBufferSize }
+}
+
 export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, height, samples, onPreview, onProgress, signal }: Trace): Promise<Negative> {
-  const renderer = new WebGPURenderer({ antialias: false })
+  const renderer = new WebGPURenderer({ antialias: false, requiredLimits: await roomForLargeHouses() })
   await renderer.init()
   renderer.setPixelRatio(1)
   renderer.setSize(width, height, false)
