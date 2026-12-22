@@ -52,8 +52,8 @@ export default wardrobe
   await project.rendered()
 
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Wardrobe 220×60')
-  await expect(page.getByTestId('selection')).toContainText('220cm')
+  await expect(page.getByTestId('details')).toContainText('Wardrobe 220×60')
+  await expect(page.getByTestId('details')).toContainText('220 × 60 × 210 cm')
 
   await expect.poll(async () => JSON.parse(await project.read('.studio/selection.json') || '{}').name).toBe('Wardrobe 220×60')
   const selection = JSON.parse((await project.read('.studio/selection.json'))!)
@@ -61,7 +61,52 @@ export default wardrobe
   expect(selection.point).toHaveLength(3)
 
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('selection')).toBeHidden()
+  await expect(page.getByTestId('details')).toBeHidden()
+})
+
+test('clicking beside the selected object only lets go of it, and the next click selects', async ({ page }) => {
+  const project = await openProject(page, 'Letting go', {
+    'scene.js': scene(`
+const box = (name, x) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.position.x = x
+  return mesh
+}
+
+export default new THREE.Group().add(box('Left box', -1), box('Right box', 1))
+`),
+  })
+  await project.rendered()
+  const { width, height } = page.viewportSize()!
+  const left = () => page.mouse.click(width / 2 - 60, height / 2)
+  const right = () => page.mouse.click(width / 2 + 60, height / 2)
+  const details = page.getByTestId('details')
+
+  await left()
+  await expect(details).toContainText('Left box')
+  await right()
+  await expect(details).toBeHidden()
+  await right()
+  await expect(details).toContainText('Right box')
+})
+
+test('objects can be selected while planning, not while exploring, and only exploring offers Save render', async ({ page }) => {
+  const project = await openProject(page, 'Two modes', { 'scene.js': house })
+  await project.rendered()
+  const save = page.getByRole('button', { name: 'Save render' })
+
+  await clickCentre(page)
+  await expect(page.getByTestId('details')).toContainText('Ground block')
+  await expect(save).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Explore' }).click()
+  await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(save).toBeVisible()
+  await clickCentre(page)
+  await page.getByRole('button', { name: 'Storage', exact: true }).click()
+  await expect(page.getByTestId('storage')).toBeVisible()
+  await expect(page.getByTestId('details')).toHaveCount(0)
 })
 
 test('walls can be put up, cut away on the camera side, or taken down', async ({ page }) => {
@@ -71,18 +116,20 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   await page.getByRole('button', { name: '3D' }).click()
   await page.getByRole('button', { name: 'Up', exact: true }).click()
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText(/Wall [SE]/)
+  await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
 
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Cutaway' }).click()
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Column')
+  await expect(page.getByTestId('details')).toContainText('Column')
 
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Up', exact: true }).click()
   await page.keyboard.press('c')
   await page.keyboard.press('c')
   await expect(page.getByRole('button', { name: 'Down' })).toHaveAttribute('aria-pressed', 'true')
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Column')
+  await expect(page.getByTestId('details')).toContainText('Column')
 })
 
 test('a model with levels gets a floor switcher that hides the floors above', async ({ page }) => {
@@ -90,12 +137,13 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await project.rendered()
 
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Ground block')
+  await expect(page.getByTestId('details')).toContainText('Ground block')
+  await page.keyboard.press('Escape')
 
   await page.keyboard.press('PageUp')
   await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Upper block')
+  await expect(page.getByTestId('details')).toContainText('Upper block')
 })
 
 test('Full shows the whole house with its roof, and a floor hides the roof', async ({ page }) => {
@@ -109,12 +157,13 @@ export default house`),
 
   await page.getByRole('button', { name: '1st' }).click()
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Upper block')
+  await expect(page.getByTestId('details')).toContainText('Upper block')
+  await page.keyboard.press('Escape')
 
   await page.keyboard.press('PageUp')
   await expect(page.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Roof')
+  await expect(page.getByTestId('details')).toContainText('Roof')
 })
 
 test('a model without floors still gets Ground and Full', async ({ page }) => {
@@ -136,20 +185,21 @@ test('floors use the names the model gives them', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
 })
 
-test('a project always opens on the ground floor, in plan, with the light following the system', async ({ page }) => {
+test('a project always opens on the ground floor, planning in 2D, with the light following the system', async ({ page }) => {
   const project = await openProject(page, 'Opening', { 'scene.js': house })
   await project.rendered()
 
   const opensAsNew = async () => {
     await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Auto light' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Storage', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: '2D' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Explore' }).click()
+    await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
   }
 
   await opensAsNew()
 
   await page.getByRole('button', { name: '1st' }).click()
-  await page.getByRole('button', { name: '3D' }).click()
   await page.getByRole('button', { name: 'Evening' }).click()
   await page.reload()
   await project.rendered()
@@ -161,12 +211,13 @@ test('the light cycles from auto to day to evening', async ({ page }) => {
   const project = await openProject(page, 'Light', { 'scene.js': house })
   await project.rendered()
 
+  await page.getByRole('button', { name: 'Explore' }).click()
   await page.keyboard.press('l')
   await expect(page.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('l')
   await expect(page.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('l')
-  await expect(page.getByRole('button', { name: 'Auto light' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
@@ -175,9 +226,9 @@ test('the plan view looks straight down and keeps working with clicks', async ({
 
   await page.getByRole('button', { name: '1st' }).click()
   await clickCentre(page)
-  await expect(page.getByTestId('selection')).toContainText('Upper block')
+  await expect(page.getByTestId('details')).toContainText('Upper block')
 
-  await page.keyboard.press('p')
+  await page.keyboard.press('v')
   await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -258,7 +309,7 @@ export default new THREE.Group().add(
     await project.rendered()
 
     await page.getByRole('button', { name: '3D' }).click()
-    if (start === 'resetting the camera') await page.getByRole('button', { name: 'Reset camera' }).click()
+    if (start === 'resetting the camera') await page.keyboard.press('r')
     await page.waitForTimeout(800)
 
     await page.locator('canvas').first().hover()
@@ -271,10 +322,45 @@ export default new THREE.Group().add(
   })
 }
 
+test('the height slider starts at 175 cm, and lowering it puts you under what you were looking over', async ({ page }) => {
+  const project = await openProject(page, 'Height', {
+    'scene.js': scene(`
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
+shelf.name = 'Shelf at 100 cm'
+shelf.position.y = 1
+
+const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#ff0000' }))
+floor.name = 'Floor'
+export default new THREE.Group().add(floor, shelf)
+`),
+  })
+  await project.rendered()
+
+  await page.getByRole('button', { name: 'Explore' }).click()
+  const height = page.getByRole('slider', { name: 'Your height' })
+  await expect(height).toHaveValue('175')
+  await page.waitForTimeout(800)
+  await page.locator('canvas').first().hover()
+  for (let notch = 0; notch < 12; notch++) await page.mouse.wheel(0, -400)
+
+  await expect(async () => {
+    const { red, green } = await middleOfPicture(page, project, 'view.png')
+    expect(green).toBeGreaterThan(red + 60)
+  }).toPass({ timeout: 8_000 })
+
+  await height.fill('50')
+  await expect(page.getByText('50 cm', { exact: true })).toBeVisible()
+  await expect(async () => {
+    const { red, green } = await middleOfPicture(page, project, 'view.png')
+    expect(red).toBeGreaterThan(green + 60)
+  }).toPass({ timeout: 8_000 })
+})
+
 test('the sky outside gets dark in the evening', async ({ page }) => {
   const project = await openProject(page, 'Dusk', { 'scene.js': outside })
   await project.rendered()
   const up = { from: [0, 2, 0], at: [0, 50, -50] }
+  await page.getByRole('button', { name: 'Explore' }).click()
 
   await page.getByRole('button', { name: 'Day', exact: true }).click()
   const day = await middleOf(page, project, up)
@@ -283,6 +369,54 @@ test('the sky outside gets dark in the evening', async ({ page }) => {
 
   expect(day.red).toBeGreaterThan(220)
   expect(evening.red).toBeLessThan(170)
+})
+
+test('dimming a lamp darkens what it lights, is kept in layout.json, and can be undone', async ({ page }) => {
+  const project = await openProject(page, 'Dimmer', {
+    'scene.js': scene(`
+const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), new THREE.MeshStandardMaterial({ color: '#ffffff' }))
+floor.name = 'Floor'
+
+const bulb = new THREE.PointLight('#ff2000', 60)
+const shade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), new THREE.MeshStandardMaterial())
+shade.position.y = 0.3
+const lamp = new THREE.Group().add(shade, bulb)
+lamp.name = 'Pendant'
+lamp.position.y = 2
+export default new THREE.Group().add(floor, lamp)
+`),
+  })
+  await project.rendered()
+  const floor = { from: [3, 1, 3], at: [1, 0, 1] }
+  const lights = async () => JSON.parse(await project.read('layout.json') ?? '{}').lights
+  const warmth = async () => {
+    const { red, blue } = await middleOf(page, project, floor)
+    return red - blue
+  }
+
+  const bright = await warmth()
+  await clickCentre(page)
+  await expect(page.getByTestId('details')).toContainText('Pendant')
+  await page.getByRole('slider', { name: 'Brightness' }).fill('0')
+  await expect.poll(lights).toEqual({ Pendant: 0 })
+  const dark = await warmth()
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(lights).toBeUndefined()
+  const again = await warmth()
+
+  expect(bright).toBeGreaterThan(60)
+  expect(dark).toBeLessThan(30)
+  expect(again).toBeCloseTo(bright, -1)
+})
+
+test('only something that gives light has a brightness', async ({ page }) => {
+  const project = await openProject(page, 'No lamp', { 'scene.js': house })
+  await project.rendered()
+
+  await clickCentre(page)
+  await expect(page.getByTestId('details')).toContainText('Ground block')
+  await expect(page.getByRole('slider', { name: 'Brightness' })).toHaveCount(0)
 })
 
 test('a neighbour’s lamplit window is dark by day and glows in the evening', async ({ page }) => {
@@ -298,6 +432,7 @@ export default new THREE.Group().add(plot, backdrop)
   const project = await openProject(page, 'Lamplight', { 'scene.js': street })
   await project.rendered()
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
+  await page.getByRole('button', { name: 'Explore' }).click()
 
   await page.getByRole('button', { name: 'Evening' }).click()
   const evening = await middleOf(page, project, across)

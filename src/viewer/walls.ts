@@ -67,36 +67,56 @@ function isOuter(box: THREE.Box3, around: THREE.Box3) {
 }
 
 export function createWalls(model: THREE.Object3D) {
-  model.updateMatrixWorld(true)
-
   const walls: Wall[] = []
-  model.traverse(object => {
-    if (!isWallRoot(object)) return
-
-    const meshes: THREE.Mesh[] = []
-    object.traverse(child => {
-      if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh)
-    })
-
-    const box = new THREE.Box3().setFromObject(object)
-    if (meshes.length && !box.isEmpty()) {
-      walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object), outer: false, cut: false })
-    }
-  })
-
   const floors = new Map<number | null, Floor>()
-  for (const level of new Set(walls.map(wall => wall.level))) {
-    const around = new THREE.Box3()
-    for (const wall of walls) if (wall.level === level) around.union(wall.box)
-    for (const wall of walls) if (wall.level === level) wall.outer = isOuter(wall.box, around)
-
-    floors.set(level, { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), height: { value: 0 }, bottom: around.min.y, centre: around.getCenter(new THREE.Vector3()) })
-  }
-
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   const clones = new Map<string, THREE.Material>()
 
-  for (const wall of walls) for (const mesh of wall.meshes) originals.set(mesh, mesh.material)
+  function floorFor(level: number | null) {
+    const known = floors.get(level)
+    if (known) return known
+
+    const floor = { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), height: { value: 0 }, bottom: 0, centre: new THREE.Vector3() }
+    floors.set(level, floor)
+    return floor
+  }
+
+  function survey() {
+    raise()
+    walls.length = 0
+    originals.clear()
+    model.updateMatrixWorld(true)
+
+    model.traverse(object => {
+      if (!isWallRoot(object)) return
+
+      const meshes: THREE.Mesh[] = []
+      object.traverse(child => {
+        if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh)
+      })
+
+      const box = new THREE.Box3().setFromObject(object)
+      if (meshes.length && !box.isEmpty()) {
+        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object), outer: false, cut: false })
+      }
+    })
+
+    for (const level of new Set(walls.map(wall => wall.level))) {
+      const around = new THREE.Box3()
+      for (const wall of walls) if (wall.level === level) around.union(wall.box)
+      for (const wall of walls) if (wall.level === level) wall.outer = isOuter(wall.box, around)
+
+      const floor = floorFor(level)
+      floor.bottom = around.min.y
+      around.getCenter(floor.centre)
+    }
+
+    for (const wall of walls) for (const mesh of wall.meshes) originals.set(mesh, mesh.material)
+  }
+
+  function raise() {
+    for (const wall of walls) setCut(wall, false)
+  }
 
   function clipped(material: THREE.Material, wall: Wall, solid: boolean) {
     const id = `${material.uuid}:${wall.level}:${solid}`
@@ -149,11 +169,13 @@ export function createWalls(model: THREE.Object3D) {
     return () => { for (const mesh of hidden) mesh.visible = true }
   }
 
+  survey()
+
   function dispose() {
     for (const clone of clones.values()) clone.dispose()
   }
 
-  return { count: walls.length, update, forTracing, dispose }
+  return { count: walls.length, survey, raise, update, forTracing, dispose }
 }
 
 export function isClippedAway(hit: THREE.Intersection) {

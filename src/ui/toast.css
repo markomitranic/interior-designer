@@ -20,6 +20,19 @@
   color: var(--good-on-ink);
 }
 
+.toast button {
+  margin: -4px -6px -4px 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--on-ink) 16%, transparent);
+  color: inherit;
+  font-weight: 620;
+}
+
+.toast button:hover {
+  background: color-mix(in srgb, var(--on-ink) 26%, transparent);
+}
+
 .toast.failed svg {
   color: var(--danger);
 }

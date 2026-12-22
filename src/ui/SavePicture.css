@@ -1,10 +1,10 @@
 .save-picture {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   height: 40px;
-  margin-right: 4px;
   padding: 0 16px 0 13px;
   border-radius: 11px;
   background: var(--ink);

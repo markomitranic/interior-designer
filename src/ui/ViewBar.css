@@ -11,7 +11,7 @@
   pointer-events: auto;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1360px) {
   .view-bar {
     top: auto;
     right: 14px;

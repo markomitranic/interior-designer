@@ -24,6 +24,10 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           if (event.shiftKey) session.ungroup()
           else session.group()
           break
+        case 'd':
+          if (session.store.get().mode !== 'plan') return
+          session.duplicate()
+          break
         default:
           return
       }
@@ -32,7 +36,7 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
     }
 
     const handle = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || event.altKey) return
+      if (isTyping(event.target) || event.altKey || document.querySelector('.curtain')) return
       if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()
@@ -41,7 +45,7 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
 
       switch (event.key.toLowerCase()) {
         case 'escape':
-          if (state.placing || state.draft) session.cancelNote()
+          if (state.placing || state.draft) session.cancelTodo()
           else if (panel) setPanel(null)
           else session.clearSelection()
           break
@@ -49,16 +53,27 @@ export function useShortcuts(session: Session, panel: Panel, setPanel: (panel: P
           session.viewer.frame()
           break
         case 'r':
-          session.viewer.resetCamera()
+          session.resetCamera()
           break
         case 'p':
-          session.setPlan(!state.plan)
+          session.setMode(state.mode === 'plan' ? 'explore' : 'plan')
+          break
+        case 'v':
+          session.setView(state.view === '2d' ? '3d' : '2d')
+          break
+        case 'b':
+          session.toggleSidebar()
+          break
+        case 'delete':
+        case 'backspace':
+          if (state.mode !== 'plan') return
+          session.stow()
           break
         case 'l':
           session.setDaylight(nextDaylight[state.daylight])
           break
         case 'n':
-          session.startNote()
+          session.startTodo()
           break
         case 'h':
           toggle('history')

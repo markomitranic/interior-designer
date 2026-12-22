@@ -1,19 +1,27 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
-import type { Layout, Placement } from '../studio/layout'
+import { placement, type Layout, type Placement } from '../studio/layout'
+import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
-import { inBackdrop, isShown, ownBox } from './bounds'
+import { inBackdrop, isShown, ownBox, sizeOf } from './bounds'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
+import { createDimmer, emits, type Lights } from './dimmer'
 import { createFilm } from './film'
-import { findLevels, floorOf, followsLevel, levelNames, levelOf, levelShows } from './levels'
-import { createNavigation, overviewCamera, planCamera } from './navigation'
+import { findLevels, floorOf, floorToSee, followsLevel, levelNames, levelOf, levelShows } from './levels'
+import { createCarry, createLanding } from './landing'
+import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
+import { createPieces, copyPiece, type Item } from './pieces'
+import { createPortraits } from './portraits'
+import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
 import { createWalls, isClippedAway, type WallMode } from './walls'
 
-export type { Choices, Daylight, Decision, WallMode }
+export { EYE, FIELD_OF_VIEW }
+
+export type { Choices, Daylight, Decision, Item, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -49,6 +57,7 @@ export type Described = {
 const SETTLE_FRAMES = 32
 
 const PHOTO_FRAMES = 8
+const NEARBY = 4
 const SCREENSHOT_SAMPLES = 128
 const LOOK_SAMPLES = 72
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
@@ -101,12 +110,21 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
+  const spares = createSpareLights(scene)
   const film = createFilm(renderer, scene)
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event))
+  const camera = () => navigation.camera()
+  const pieces = createPieces()
+  const dimmer = createDimmer()
+  const landing = createLanding({ canvas, camera, pieces })
+  const carrying = createCarry({ canvas, landing, invalidate })
   const arrange = createArrange({
     canvas,
-    camera: () => navigation.camera(),
+    camera,
+    pieces,
+    landing,
+    hit: (clientX, clientY) => hitAt(clientX, clientY)?.object ?? null,
     invalidate,
     onArranged: placements => arrangedListeners.forEach(listener => listener(placements)),
   })
@@ -145,11 +163,31 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let aside: ReturnType<typeof createAside> | null = null
   let levels: number[] = []
   let level: number | null = null
+  let lights: Lights = {}
   let decisions: Decision[] = []
   let choices: Choices = {}
   let wallMode: WallMode = 'cutaway'
   let highlighted: THREE.Object3D[] = []
   let tracing = false
+  const portraits = createPortraits({ renderer, environment: scene.environment, find: uncut, busy: () => tracing })
+
+  function uncut(name: string) {
+    walls?.raise()
+    invalidate()
+    return pieces.original(name)
+  }
+
+  const findNamed = (name: string) => model?.getObjectByName(name) ?? pieces.original(name)
+
+  function setLights(next: Lights) {
+    lights = next
+    walls?.raise()
+    dimmer.apply(lights, findNamed)
+    walls?.survey()
+    if (model) clearView(navigation.camera())
+    invalidate()
+  }
+
   const frameListeners = new Set<() => void>()
 
   function clearView(camera: THREE.Camera) {
@@ -170,6 +208,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function render(camera: THREE.Camera) {
     clearView(camera)
+    spares.balance()
     film.render(camera)
   }
 
@@ -231,7 +270,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (model) {
       scene.remove(model)
       walls?.dispose()
+      dimmer.restore()
       release(model)
+      pieces.stowed().forEach(release)
+      portraits.forget()
     }
 
     next.traverse(node => {
@@ -243,11 +285,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     model = next
     scene.add(next)
-    const unplaced = arrange.arrange(next, layout)
-
     levels = findLevels(next)
     level = !first && (level === null || levels.includes(level)) ? level : 0
     decisions = findDecisions(next)
+    const unplaced = pieces.load(next, layout)
+    lights = layout.lights
+    dimmer.apply(lights, findNamed)
 
     const backdrops: THREE.Object3D[] = []
     next.traverse(node => { if (node.userData.backdrop === true) backdrops.push(node) })
@@ -271,19 +314,22 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (level !== null) navigation.toFloor(floor())
   }
 
-  function pick(clientX: number, clientY: number) {
+  function hitAt(clientX: number, clientY: number) {
     if (!model) return null
 
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(pointerOf(canvas, clientX, clientY), navigation.camera())
 
-    const hit = raycaster
+    return raycaster
       .intersectObject(model, true)
-      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate) && !inBackdrop(candidate.object))
+      .find(candidate => isShown(candidate.object) && !isClippedAway(candidate) && !inBackdrop(candidate.object)) ?? null
+  }
 
+  function pick(clientX: number, clientY: number) {
+    const hit = hitAt(clientX, clientY)
     if (!hit) return null
 
-    let named = arrange.pieceOf(hit.object)
+    let named = pieces.pieceOf(hit.object)
     for (let current: THREE.Object3D | null = hit.object; current && !named; current = current === model ? null : current.parent) {
       if (current.name) named = current
     }
@@ -293,15 +339,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function describe(object: THREE.Object3D): Described {
     const box = boundsOf(object)
-    const own = ownBox(object)
-    const scale = object.getWorldScale(new THREE.Vector3())
-    const size = own.isEmpty() ? box.getSize(new THREE.Vector3()) : own.getSize(new THREE.Vector3()).multiply(scale)
     const found = levelOf(object)
 
     return {
       name: object.name,
       centre: metres(box.getCenter(new THREE.Vector3())),
-      size: metres(size.set(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z))),
+      size: sizeOf(object),
       ...(found !== null && { level: found }),
       ...(object.userData.wall === true && { wall: true as const }),
     }
@@ -315,6 +358,37 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return named
   }
 
+  function stored() {
+    return pieces.stowed().map(object => {
+      const { name, size } = describe(object)
+      return { name, size }
+    })
+  }
+
+  function rearrange(layout: Layout) {
+    if (!model) return []
+
+    walls?.raise()
+    dimmer.restore()
+    const unplaced = pieces.arrange(layout)
+    setLights(layout.lights)
+    reveal()
+    return unplaced
+  }
+
+  function carry(name: string, onEnd: (placement: Placement | null) => void) {
+    const original = uncut(name)
+    if (!original || !model) return
+
+    dimmer.restore()
+    const taken = pieces.isStanding(original) ? copyPiece(original) : original
+    setLights(lights)
+    carrying.carry(taken, model, spot => {
+      const elsewhere = spot && spot.level !== pieces.levelOfOriginal(name)
+      onEnd(spot && { ...placement(spot.at, spot.turn), ...(elsewhere && { level: spot.level }) })
+    })
+  }
+
   function highlight(objects: THREE.Object3D[]) {
     highlighted = objects
     objects.forEach((object, index) => wrap(outlineFor(index), object))
@@ -324,6 +398,22 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function focus(object: THREE.Object3D) {
     navigation.focus(boundsOf(object))
+  }
+
+  function goTo(at: THREE.Vector3Tuple, object: THREE.Object3D | null) {
+    const near = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...at), new THREE.Vector3(NEARBY, NEARBY, NEARBY))
+    const part = object ? boundsOf(object).intersect(near) : near
+    navigation.focus(part.isEmpty() ? near : part)
+  }
+
+  function offsetIn(name: string, at: THREE.Vector3Tuple) {
+    const piece = pieces.standing(name)
+    return piece && metres(piece.worldToLocal(new THREE.Vector3(...at)))
+  }
+
+  function pointOf({ at, object, offset }: Spot): THREE.Vector3Tuple {
+    const piece = object && offset ? pieces.standing(object) : null
+    return piece ? metres(piece.localToWorld(new THREE.Vector3(...offset!))) : at
   }
 
   function setRatio(ratio: number) {
@@ -361,7 +451,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (!model) throw new Error('There is no model to look at yet.')
 
     const camera = new THREE.PerspectiveCamera(LOOK_LENS, canvas.width / canvas.height, 0.01, 2000)
-    const subject = look.object ? model.getObjectByName(look.object) : null
+    const subject = look.object ? model.getObjectByName(look.object) ?? pieces.stowed().find(({ name }) => name === look.object) ?? null : null
 
     if (look.object && !subject) throw new Error(`There is no object named “${look.object}”.`)
     if (subject && !isShown(subject)) throw new Error(`“${look.object}” isn’t showing: it is on another floor, or in an option that isn’t picked.`)
@@ -408,13 +498,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
     camera.updateMatrixWorld()
 
     const mode = wallMode
-    const show = request.alone && subject ? hideAllBut(subject) : () => {}
+    const stowed = subject && !subject.parent ? subject : null
+    if (stowed) model?.add(stowed)
+    const show = (request.alone || stowed) && subject ? hideAllBut(subject) : () => {}
     wallMode = 'cutaway'
 
     try {
       return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera, { width: 1280 })
     } finally {
       show()
+      stowed?.removeFromParent()
       wallMode = mode
       clearView(navigation.camera())
       invalidate()
@@ -432,6 +525,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
     clearView(camera)
     showOutlines(false)
+    spares.group.visible = false
     const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
     const restoreWalls = walls?.forTracing() ?? (() => {})
     const { look, restore } = stage.forTracing(camera, width, height)
@@ -447,6 +541,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     } finally {
       restore()
       restoreWalls()
+      spares.group.visible = true
       showOutlines(true)
       tracing = false
       invalidate()
@@ -473,9 +568,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     observer.disconnect()
     navigation.dispose()
     arrange.dispose()
+    carrying.dispose()
+    portraits.dispose()
     stage.dispose()
     walls?.dispose()
     if (model) release(model)
+    pieces.stowed().forEach(release)
     film.dispose()
     renderer.dispose()
   }
@@ -492,22 +590,21 @@ export function createViewer(canvas: HTMLCanvasElement) {
       clearView(navigation.camera())
       invalidate()
     },
-    setPlan(on: boolean) {
-      navigation.setPlan(on, bounds())
+    setFlat(on: boolean) {
+      navigation.setFlat(on, bounds())
       arrange.refresh()
     },
-    arrange(layout: Layout) {
-      return model ? arrange.arrange(model, layout) : []
-    },
-    piecesLeftOut(decision: string, kept: string) {
-      const names: string[] = []
-      model?.traverse(option => {
-        if (option.userData.decision !== decision || option.userData.option === kept) return
-        option.traverse(piece => { if (arrange.isPiece(piece)) names.push(piece.name) })
-      })
-      return names
-    },
-    isPiece: arrange.isPiece,
+    setPlanning: arrange.setPlanning,
+    arrange: rearrange,
+    piecesLeftOut: (decision: string, kept: string) =>
+      pieces.namesIn(({ userData }) => userData.decision === decision && userData.option !== kept),
+    isPiece: pieces.isStanding,
+    originalOf: pieces.originalOf,
+    items: pieces.items,
+    stored,
+    beside: arrange.beside,
+    carry,
+    portrait: portraits.portrait,
     guides: arrange.guides,
     grabs: arrange.grabs,
     setEditable: arrange.setEditable,
@@ -516,10 +613,19 @@ export function createViewer(canvas: HTMLCanvasElement) {
       return () => { arrangedListeners.delete(listener) }
     },
     setDaylight: stage.setDaylight,
+    setLights,
+    emits,
+    height: () => navigation.height() - floor(),
+    setHeight: (height: number) => navigation.setHeight(floor() + height),
+    setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(bounds(), floor()),
     pick,
     focus,
+    goTo,
+    floorToSee,
+    offsetIn,
+    pointOf,
     describe,
     inventory,
     highlight,

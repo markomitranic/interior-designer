@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
-import { named, outline, place, tube } from '../shapes.js'
+import { about, named, outline, place, tube } from '../shapes.js'
 
 const TUBE = 0.0125
 const GAUGE = 0.197
 const LEAN = Math.atan(0.23)
 const CURVE = 0.95
 
-export function cesca(name) {
+export function cesca() {
   const side = sign => [
     [sign * GAUGE, 0.68, -0.252],
     [sign * GAUGE, 0.423, -0.193],
@@ -32,13 +32,18 @@ export function cesca(name) {
     curved(frame({ width: 0.44, depth: 0.245, radius: 0.03, band: 0.006, thickness: 0.004, lift: 0.0195 }, look.caneSpline)),
   )
 
-  return named(name, [
+  return about(named('Cesca chair 46×57', [
     tube([...side(-1), ...side(1).reverse()], TUBE, look.chrome, 0.07),
     place(new THREE.Mesh(cap, look.chrome), [-GAUGE, 0.68, -0.252], [-LEAN, 0, 0]),
     place(new THREE.Mesh(cap, look.chrome), [GAUGE, 0.68, -0.252], [-LEAN, 0, 0]),
     place(seat, [0, 0.4355, 0.0715]),
     place(back, [0, 0.6766, -0.2637], [Math.PI / 2 - LEAN, 0, 0]),
-  ])
+  ]), {
+    kind: 'Seating',
+    note: 'Cantilevered chromed steel tube with a cane seat and back in beech frames.',
+    facts: { Maker: 'Knoll', Designer: 'Marcel Breuer, 1928' },
+    links: { Knoll: 'https://knoll.com/design-plan/product/cesca' },
+  })
 }
 
 function frame({ width, depth, radius, band, thickness, lift = 0 }, material) {

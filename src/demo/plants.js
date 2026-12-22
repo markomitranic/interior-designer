@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import * as look from './materials.js'
-import { named, random, scatter } from './shapes.js'
+import { about, named, random, scatter } from './shapes.js'
 import { trees } from './trees.js'
 
 const FACING = new THREE.Vector3(0, 0, 1)
 
 export function birch(name, tall, variant) {
-  return named(name, trees([{ kind: 'birch', tall, variant }]))
+  return about(named(name, trees([{ kind: 'birch', tall, variant }])), { kind: 'Trees' })
 }
 
 export function appleTree(name, seed) {
@@ -21,7 +21,7 @@ export function appleTree(name, seed) {
     return spot.y / 3 < 0.35 ? null : { position: spot.multiplyScalar(tall / 3).setY(spot.y - 0.05) }
   }
 
-  return named(name, [wood, leaves, scatter(new THREE.SphereGeometry(0.036, 12, 10), look.ingridMarie, 110, onTwig, seed)])
+  return about(named(name, [wood, leaves, scatter(new THREE.SphereGeometry(0.036, 12, 10), look.ingridMarie, 110, onTwig, seed)]), { kind: 'Trees' })
 }
 
 function lumps(seed) {
@@ -85,7 +85,7 @@ function shrub(name, { width, height, base, tones, leaf, density, blooms, seed }
 
   const plant = new THREE.Group().add(...parts)
   plant.rotation.y = next() * Math.PI * 2
-  return named(name, [plant])
+  return about(named(name, [plant]), { kind: 'Planting' })
 }
 
 export function annabelle(name, seed) {
@@ -147,5 +147,5 @@ export function fountainGrass(name, seed) {
   let plume = 0
   const plumes = scatter(new THREE.CapsuleGeometry(0.016, 0.11, 3, 8).translate(0, 0.07, 0), look.plumeTones, tips.length, () => tips[plume++], seed + 1)
 
-  return named(name, [blades, plumes])
+  return about(named(name, [blades, plumes]), { kind: 'Planting' })
 }

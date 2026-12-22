@@ -1,8 +1,22 @@
 import { model } from '../models.js'
-import { named } from '../shapes.js'
+import { about, named } from '../shapes.js'
 
-const table = await model('lisabo')
+const [table, chair] = await Promise.all([model('lisabo'), model('lisabo-chair')])
 
 export function lisabo() {
-  return named('Lisabo table 140×78', [table.clone()])
+  return about(named('Lisabo table 140×78', [table.clone()]), {
+    kind: 'Tables',
+    note: 'Ash veneer top on solid birch legs.',
+    facts: { Maker: 'IKEA', Designer: 'K Hagberg/M Hagberg', Article: '702.943.39' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/lisabo-table-ash-veneer-70294339/' },
+  })
+}
+
+export function lisaboChair() {
+  return about(named('Lisabo chair 46×51', [chair.clone()]), {
+    kind: 'Seating',
+    note: 'The table’s own chair, kept in storage to try instead of the Cescas.',
+    facts: { Maker: 'IKEA', Designer: 'K Hagberg/M Hagberg', Article: '004.572.35', 'Seat height': '45 cm' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/lisabo-chair-ash-00457235/' },
+  })
 }

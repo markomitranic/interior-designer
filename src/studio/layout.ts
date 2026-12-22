@@ -4,23 +4,35 @@ import type { SceneError } from '../runtime/errors'
 
 export const LAYOUT = 'layout.json'
 
-export type Placement = { at: Vector3Tuple, turn: number }
+export type Placement = { at: Vector3Tuple, turn: number, level?: number, copyOf?: string, stowed?: true }
 
 export type Layout = {
   objects: Record<string, Placement>
   groups: Record<string, string[]>
+  lights: Record<string, number>
 }
 
-export const emptyLayout: Layout = { objects: {}, groups: {} }
+export const emptyLayout: Layout = { objects: {}, groups: {}, lights: {} }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
-function isPlacement(value: unknown): value is Placement {
-  if (!isRecord(value)) return false
+const isPoint = (value: unknown): value is Vector3Tuple => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
 
-  const { at, turn } = value
-  return Array.isArray(at) && at.length === 3 && at.every(Number.isFinite) && (turn === undefined || Number.isFinite(turn))
+function readPlacement(value: unknown): Placement | null {
+  if (!isRecord(value)) return null
+
+  const { at, turn = 0, level, copyOf, stowed } = value
+  if (!isPoint(at) && (at !== undefined || stowed !== true)) return null
+  if (typeof turn !== 'number' || !Number.isFinite(turn)) return null
+
+  return {
+    at: at ?? [0, 0, 0],
+    turn,
+    ...(typeof level === 'number' && { level }),
+    ...(typeof copyOf === 'string' && { copyOf }),
+    ...(stowed === true && { stowed }),
+  }
 }
 
 function parseLayout(text: string): Layout {
@@ -29,13 +41,16 @@ function parseLayout(text: string): Layout {
 
   const objects = isRecord(parsed.objects) ? parsed.objects : {}
   const groups = isRecord(parsed.groups) ? parsed.groups : {}
+  const lights = isRecord(parsed.lights) ? parsed.lights : {}
 
   return {
     objects: Object.fromEntries(Object.entries(objects)
-      .filter((entry): entry is [string, Placement] => isPlacement(entry[1]))
-      .map(([name, { at, turn }]) => [name, { at, turn: turn ?? 0 }])),
+      .map(([name, value]) => [name, readPlacement(value)] as const)
+      .filter((entry): entry is [string, Placement] => entry[1] !== null)),
     groups: Object.fromEntries(Object.entries(groups)
       .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].every(member => typeof member === 'string'))),
+    lights: Object.fromEntries(Object.entries(lights)
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] >= 0)),
   }
 }
 
@@ -66,13 +81,44 @@ export async function readLayout(folder: Folder) {
   }
 }
 
-export function without({ objects, groups }: Layout, names: string[]): Layout {
+function leave(groups: Layout['groups'], stays: (name: string) => boolean): Layout['groups'] {
+  return Object.fromEntries(Object.entries(groups)
+    .map(([group, members]) => [group, members.filter(stays)] as const)
+    .filter(([, members]) => members.length > 1))
+}
+
+export function without({ objects, groups, lights }: Layout, names: string[]): Layout {
+  const goes = (name: string) => names.includes(name) || names.includes(objects[name]?.copyOf ?? '')
+
   return {
-    objects: Object.fromEntries(Object.entries(objects).filter(([name]) => !names.includes(name))),
-    groups: Object.fromEntries(Object.entries(groups)
-      .map(([group, members]) => [group, members.filter(member => !names.includes(member))] as const)
-      .filter(([, members]) => members.length > 1)),
+    objects: Object.fromEntries(Object.entries(objects).filter(([name]) => !goes(name))),
+    groups: leave(groups, name => !goes(name)),
+    lights: Object.fromEntries(Object.entries(lights).filter(([name]) => !goes(name))),
   }
+}
+
+export function stowed({ objects, groups, lights }: Layout, names: string[]): Layout {
+  const isDeleted = (name: string) => names.includes(name) && Boolean(objects[name]?.copyOf)
+
+  return {
+    objects: Object.fromEntries(Object.entries(objects)
+      .filter(([name]) => !isDeleted(name))
+      .map(([name, place]) => [name, names.includes(name) ? { ...place, stowed: true as const } : place])),
+    groups: leave(groups, name => !names.includes(name)),
+    lights: Object.fromEntries(Object.entries(lights).filter(([name]) => !isDeleted(name))),
+  }
+}
+
+export function freeGroupName(groups: Layout['groups']) {
+  let number = 1
+  while (`Group ${number}` in groups) number++
+  return `Group ${number}`
+}
+
+export function freeCopyName(objects: Layout['objects'], original: string) {
+  let number = 2
+  while (`${original} (${number})` in objects) number++
+  return `${original} (${number})`
 }
 
 const millimetres = (value: number) => Math.round(value * 1000) / 1000
@@ -86,12 +132,22 @@ export function placement(at: Vector3Tuple, turn: number): Placement {
 
 const name = (value: string) => JSON.stringify(value)
 
-function formatLayout({ objects, groups }: Layout) {
-  const placed = Object.entries(objects).map(([object, { at, turn }]) => `    ${name(object)}: { "at": [${at.join(', ')}], "turn": ${turn} }`)
+function formatLayout({ objects, groups, lights }: Layout) {
+  const placed = Object.entries(objects).map(([object, { at, turn, level, copyOf, stowed }]) => {
+    const fields = [
+      `"at": [${at.join(', ')}]`,
+      `"turn": ${turn}`,
+      ...(level === undefined ? [] : [`"level": ${level}`]),
+      ...(copyOf ? [`"copyOf": ${name(copyOf)}`] : []),
+      ...(stowed ? ['"stowed": true'] : []),
+    ]
+    return `    ${name(object)}: { ${fields.join(', ')} }`
+  })
   const grouped = Object.entries(groups).map(([group, members]) => `    ${name(group)}: [${members.map(name).join(', ')}]`)
+  const dimmed = Object.entries(lights).map(([object, brightness]) => `    ${name(object)}: ${brightness}`)
 
   const section = (lines: string[]) => lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
-  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}\n}\n`
+  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}${dimmed.length ? `,\n  "lights": ${section(dimmed)}` : ''}\n}\n`
 }
 
 export async function writeLayout(folder: Folder, layout: Layout) {

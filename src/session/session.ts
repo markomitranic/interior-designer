@@ -6,18 +6,20 @@ import { loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
-import { readNotes, writeNotes, type Note } from '../studio/notes'
+import { readTodos, TODOS, writeTodos, type Spot, type Todo } from '../studio/todos'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
-import { emptyLayout, LAYOUT, readLayout, without, writeLayout, type Layout } from '../studio/layout'
+import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
-import { createViewer, type Choices, type Daylight, type Decision, type Described, type WallMode } from '../viewer/viewer'
+import { createViewer, FIELD_OF_VIEW, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
 import { createStore } from './store'
 
-export type Selection = Described & { point: Vector3Tuple }
-
-export type Draft = { at: Vector3Tuple, object: string | null }
+export type Selection = Described & { point: Vector3Tuple, brightness: number | null }
 
 export type ShownError = SceneError & { excerpt: { number: number, text: string }[] | null }
+
+export type View = '2d' | '3d'
+
+export type Mode = 'plan' | 'explore' | 'todo' | 'decide'
 
 export type SessionState = {
   updatedAt: number | null
@@ -30,35 +32,36 @@ export type SessionState = {
   choices: Choices
   walls: WallMode
   daylight: Daylight
-  plan: boolean
+  view: View
+  mode: Mode
+  items: Item[]
+  item: string | null
+  sidebarOpen: boolean
+  fieldOfView: number
   selection: Selection | null
   selected: string[]
   group: string | null
   groupable: boolean
   movable: boolean
-  notes: Note[]
+  todos: Todo[]
+  todo: string | null
   placing: boolean
-  draft: Draft | null
+  draft: Spot | null
   history: Snapshot[]
   preview: Snapshot | null
 }
 
+const SIDEBAR_OPEN = 'sidebar-open'
 const REST_MS = 700
 const CLICK_SLOP = 5
 
-const affectsModel = (path: string) => path !== 'notes.json' && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
+const affectsModel = (path: string) => path !== TODOS && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every(name => b.includes(name))
 
 function toggled(selected: string[], members: string[]) {
   if (members.every(name => selected.includes(name))) return selected.filter(name => !members.includes(name))
   return [...selected, ...members.filter(name => !selected.includes(name))]
-}
-
-function freeGroupName(groups: Layout['groups']) {
-  let number = 1
-  while (`Group ${number}` in groups) number++
-  return `Group ${number}`
 }
 
 type Loaded = { logs: Log[], levels: number[], decisions: Decision[] }
@@ -75,13 +78,19 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     choices: {},
     walls: 'cutaway',
     daylight: 'auto',
-    plan: true,
+    view: '2d',
+    mode: 'plan',
+    items: [],
+    item: null,
+    sidebarOpen: localStorage.getItem(SIDEBAR_OPEN) !== 'no',
+    fieldOfView: FIELD_OF_VIEW,
     selection: null,
     selected: [],
     group: null,
     groupable: false,
     movable: false,
-    notes: [],
+    todos: [],
+    todo: null,
     placing: false,
     draft: null,
     history: [],
@@ -113,7 +122,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   })
 
   const stopWatching = watch(folder, changed => {
-    if (changed.includes('notes.json')) enqueue(refreshNotes)
+    if (changed.includes(TODOS)) enqueue(refreshTodos)
     if (changed.some(affectsModel)) enqueue(reload)
     else if (changed.includes(LAYOUT)) enqueue(relayout)
     if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
@@ -128,8 +137,8 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     }, REST_MS)
   })
 
-  async function refreshNotes() {
-    store.set({ notes: await readNotes(folder) })
+  async function refreshTodos() {
+    store.set({ todos: await readTodos(folder) })
   }
 
   const groupOf = (name: string) => Object.keys(layout.groups).find(group => layout.groups[group].includes(name)) ?? null
@@ -146,16 +155,24 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const previous = store.get().selection
     const described = focus && viewer.describe(focus)
     const at = point === undefined && previous?.name === described?.name ? previous?.point : point
-    const selection = described && { ...described, point: at ?? described.centre }
+    const brightness = focus && viewer.emits(focus) ? layout.lights[focus.name] ?? 1 : null
+    const selection = described && { ...described, point: at ?? described.centre, brightness }
     const group = Object.keys(layout.groups).find(name => sameNames(layout.groups[name], selected)) ?? null
 
     viewer.highlight(objects)
     const pieces = selected.filter(isPiece).length
-    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0 })
+    const item = selection && viewer.originalOf(selection.name)
+    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0, item })
     return selection
   }
 
-  const reselect = (moved = false) => select(store.get().selected, null, moved ? null : undefined)
+  function reselect(moved = false) {
+    const { selected, item } = store.get()
+    const items = viewer.items()
+    const kept = select(selected, null, moved ? null : undefined)
+    store.set({ items })
+    if (!kept && items.some(({ name }) => name === item)) store.set({ item })
+  }
 
   function adopt(next: Layout, text: string) {
     if (text === written) return false
@@ -204,7 +221,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const members = store.get().selected.filter(isPiece)
     if (members.length < 2) return
 
-    const { groups } = without({ objects: {}, groups: layout.groups }, members)
+    const { groups } = without({ ...layout, objects: {} }, members)
     commit({ ...layout, groups: { ...groups, [freeGroupName(groups)]: members } })
   }
 
@@ -215,10 +232,74 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     commit({ ...layout, groups: Object.fromEntries(Object.entries(layout.groups).filter(([name]) => name !== chosen)) })
   }
 
-  const stopArranging = viewer.onArranged(placements => commit({ ...layout, objects: { ...layout.objects, ...placements } }))
+  function place(name: string, placement: Placement) {
+    const { stowed: _, level: __, ...kept } = layout.objects[name] ?? {}
+    commit({ ...layout, objects: { ...layout.objects, [name]: { ...kept, ...placement } } })
+    select([name])
+  }
+
+  function duplicate() {
+    const names = store.get().selected.filter(isPiece)
+    if (!names.length || store.get().preview) return
+
+    const { x, z } = viewer.beside()
+    const objects = { ...layout.objects }
+    const lights = { ...layout.lights }
+    const copies = names.map(name => {
+      const { at, ...from } = objects[name]
+      const original = from.copyOf ?? name
+      const copy = freeCopyName(objects, original)
+      objects[copy] = { ...from, ...placed([at[0] + x, at[1], at[2] + z], from.turn), copyOf: original }
+      if (name in lights) lights[copy] = lights[name]
+      return copy
+    })
+
+    const groups = copies.length > 1 && store.get().group ? { ...layout.groups, [freeGroupName(layout.groups)]: copies } : layout.groups
+    commit({ objects, groups, lights })
+    select(copies)
+  }
+
+  function stow() {
+    const names = store.get().selected.filter(isPiece)
+    if (names.length) commit(stowed(layout, names))
+  }
+
+  function takeOut(item: string) {
+    const { at, turn, level } = layout.objects[item]
+    place(item, { at, turn, ...(level !== undefined && { level }) })
+  }
+
+  function showItem(item: string) {
+    const standing = Object.keys(layout.objects).filter(name => viewer.originalOf(name) === item && isPiece(name))
+    const [first] = standing
+    if (!standing.some(name => store.get().selected.includes(name))) select(first ? [first] : [])
+    store.set({ item })
+  }
+
+  function carry(item: string) {
+    if (store.get().preview) return
+
+    viewer.carry(item, placement => {
+      if (!placement) return
+      const inUse = !layout.objects[item].stowed
+      const name = inUse ? freeCopyName(layout.objects, item) : item
+      place(name, { ...placement, ...(inUse && { copyOf: item }) })
+    })
+  }
+
+  const stopArranging = viewer.onArranged(placements => commit({
+    ...layout,
+    objects: { ...layout.objects, ...Object.fromEntries(Object.entries(placements).map(([name, placement]) => [name, { ...layout.objects[name], ...placement }])) },
+  }))
 
   function unplacedLogs(names: string[]): Log[] {
-    return names.map(name => ({ level: 'warn', text: `layout.json places “${name}”, but nothing in the model has that name.` }))
+    return names.map(name => {
+      const original = layout.objects[name]?.copyOf
+      const text = original
+        ? `layout.json places “${name}” as a copy of “${original}”, but nothing in the model has that name.`
+        : `layout.json places “${name}”, but nothing in the model has that name.`
+      return { level: 'warn', text }
+    })
   }
 
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
@@ -296,13 +377,13 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     store.set({ history })
 
     await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, ...loaded, objects: viewer.inventory() })
+    await writeStatus(folder, { ok: true, ...loaded, objects: viewer.inventory(), storage: viewer.stored() })
   }
 
   function choose(decision: string, option: string) {
     saved = { ...saved, [decision]: option }
     viewer.setChoices(saved)
-    store.set(state => ({ choices: chosenIn(state.decisions, saved) }))
+    store.set(state => ({ choices: chosenIn(state.decisions, saved), items: viewer.items() }))
 
     enqueue(async () => {
       await writeChoices(folder, store.get().choices)
@@ -319,17 +400,18 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const hit = viewer.pick(clientX, clientY)
 
     if (store.get().placing) {
-      if (hit) store.set({ placing: false, draft: { at: hit.point, object: hit.object?.name ?? null } })
+      if (hit) store.set({ placing: false, draft: spotAt(hit.point, hit.object?.name ?? null) })
       return
     }
 
-    if (!hit?.object) {
-      if (!adding) select([])
-      return
-    }
+    const { mode, selected } = store.get()
+    if (mode !== 'plan') return
+
+    const outside = !hit?.object || !selected.includes(hit.object.name)
+    if (!adding && outside && selected.length) return select([])
+    if (!hit?.object) return
 
     const { object, point } = hit
-    const { selected } = store.get()
     const inGroup = groupOf(object.name)
     const alone = selected.length === 1 && selected[0] === object.name
     const members = inGroup && !alone ? layout.groups[inGroup] : [object.name]
@@ -337,20 +419,39 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     if (selection) enqueue(() => writeSelection(folder, selection))
   }
 
-  async function saveNote(text: string) {
+  function spotAt(at: Vector3Tuple, object: string | null): Spot {
+    const offset = object && viewer.offsetIn(object, at)
+    return { at, object, ...(offset && { offset }) }
+  }
+
+  async function saveTodo(text: string) {
     const draft = store.get().draft
     if (!draft || !text.trim()) return
 
-    const note: Note = { id: crypto.randomUUID(), text: text.trim(), at: draft.at, object: draft.object, createdAt: new Date().toISOString() }
-    const notes = [...await readNotes(folder), note]
-    store.set({ notes, draft: null })
-    await writeNotes(folder, notes)
+    const todo: Todo = { id: crypto.randomUUID(), text: text.trim(), ...draft, createdAt: new Date().toISOString() }
+    const todos = [...await readTodos(folder), todo]
+    store.set({ todos, draft: null })
+    await writeTodos(folder, todos)
   }
 
-  async function deleteNote(id: string) {
-    const notes = (await readNotes(folder)).filter(note => note.id !== id)
-    store.set({ notes })
-    await writeNotes(folder, notes)
+  async function completeTodo(id: string) {
+    const todos = (await readTodos(folder)).filter(todo => todo.id !== id)
+    store.set({ todos, todo: null })
+    await writeTodos(folder, todos)
+  }
+
+  async function reopenTodo(todo: Todo, index: number) {
+    const todos = (await readTodos(folder)).toSpliced(index, 0, todo)
+    store.set({ todos })
+    await writeTodos(folder, todos)
+  }
+
+  function goToTodo(todo: Todo) {
+    const object = todo.object ? viewer.findByName(todo.object) : null
+    const level = object ? viewer.floorToSee(object) : store.get().level
+    if (level !== store.get().level) setLevel(level)
+    viewer.goTo(viewer.pointOf(todo), object)
+    store.set({ todo: todo.id })
   }
 
   let travel = 0
@@ -372,8 +473,51 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     const hit = viewer.pick(event.clientX, event.clientY)
     if (!hit?.object) return
 
-    if (store.get().plan) select([hit.object.name], hit.object, hit.point)
+    if (store.get().mode === 'plan') select([hit.object.name], hit.object, hit.point)
     else viewer.focus(hit.object)
+  }
+
+  function setView(view: View) {
+    viewer.setFlat(view === '2d')
+    store.set({ view })
+  }
+
+  function setLevel(level: number | null) {
+    viewer.setLevel(level)
+    store.set({ level })
+  }
+
+  function setMode(mode: Mode) {
+    if (mode !== 'plan') select([])
+    if (mode === 'explore' && store.get().view === '2d') setView('3d')
+    viewer.setPlanning(mode === 'plan')
+    store.set({ mode })
+  }
+
+  function openSidebar(sidebarOpen: boolean) {
+    localStorage.setItem(SIDEBAR_OPEN, sidebarOpen ? 'yes' : 'no')
+    store.set({ sidebarOpen })
+  }
+
+  function setFieldOfView(fieldOfView: number) {
+    viewer.setFieldOfView(fieldOfView)
+    store.set({ fieldOfView })
+  }
+
+  function dim(brightness: number) {
+    const { selection } = store.get()
+    if (!selection) return
+
+    viewer.setLights({ ...layout.lights, [selection.name]: brightness })
+    store.set({ selection: { ...selection, brightness } })
+  }
+
+  function keepBrightness() {
+    const { selection } = store.get()
+    if (!selection || selection.brightness === null || selection.brightness === (layout.lights[selection.name] ?? 1)) return
+
+    const { [selection.name]: _, ...lights } = layout.lights
+    commit({ ...layout, lights: selection.brightness === 1 ? lights : { ...lights, [selection.name]: selection.brightness } })
   }
 
   canvas.addEventListener('pointerdown', press)
@@ -390,14 +534,16 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     redo,
     group,
     ungroup,
+    duplicate,
+    stow,
+    takeOut,
+    showItem,
+    carry,
     setWalls(walls: WallMode) {
       viewer.setWalls(walls)
       store.set({ walls })
     },
-    setLevel(level: number | null) {
-      viewer.setLevel(level)
-      store.set({ level })
-    },
+    setLevel,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
       store.set({ daylight })
@@ -414,19 +560,33 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
       await acceptOption(folder, decision, kept)
       if (gone.length) setLayout(without(layout, gone))
     },
-    setPlan(plan: boolean) {
-      viewer.setPlan(plan)
-      store.set({ plan })
+    setView,
+    setMode,
+    setFieldOfView,
+    resetCamera() {
+      setFieldOfView(FIELD_OF_VIEW)
+      viewer.resetCamera()
+    },
+    dim,
+    keepBrightness,
+    toggleSidebar: () => openSidebar(!store.get().sidebarOpen),
+    pickTab(mode: Mode) {
+      const { mode: current, sidebarOpen } = store.get()
+      openSidebar(mode !== current || !sidebarOpen)
+      if (mode !== current) setMode(mode)
     },
 
-    startNote: () => store.set({ placing: true, draft: null }),
-    noteAtSelection() {
+    startTodo: () => store.set({ placing: true, draft: null, todo: null }),
+    todoAtSelection() {
       const selection = store.get().selection
-      if (selection) store.set({ placing: false, draft: { at: selection.point, object: selection.name } })
+      if (selection) store.set({ placing: false, draft: spotAt(selection.point, selection.name) })
     },
-    cancelNote: () => store.set({ placing: false, draft: null }),
-    saveNote: (text: string) => enqueue(() => saveNote(text)),
-    deleteNote: (id: string) => enqueue(() => deleteNote(id)),
+    cancelTodo: () => store.set({ placing: false, draft: null }),
+    saveTodo: (text: string) => enqueue(() => saveTodo(text)),
+    completeTodo: (id: string) => enqueue(() => completeTodo(id)),
+    reopenTodo: (todo: Todo, index: number) => enqueue(() => reopenTodo(todo, index)),
+    goToTodo,
+    openTodo: (todo: string | null) => store.set({ todo }),
 
     preview: (snapshot: Snapshot) => enqueue(() => preview(snapshot)),
     backToLive: () => enqueue(reload),

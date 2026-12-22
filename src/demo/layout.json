@@ -13,18 +13,19 @@
     "Lisabo table 140×78": { "at": [1.45, 0, 0.35], "turn": 0 },
     "Stoneware vase Ø12 with branches": { "at": [1.63, 0.74, 0.27], "turn": 0 },
     "Ceramic bowl Ø24": { "at": [1.15, 0.74, 0.41], "turn": 0 },
-    "Cesca chair 46×57 – north west": { "at": [1.1, 0, -0.2], "turn": 0 },
-    "Cesca chair 46×57 – north east": { "at": [1.8, 0, -0.2], "turn": 0 },
-    "Cesca chair 46×57 – south west": { "at": [1.1, 0, 0.9], "turn": 180 },
-    "Cesca chair 46×57 – south east": { "at": [1.8, 0, 0.9], "turn": 180 },
+    "Cesca chair 46×57": { "at": [1.1, 0, -0.2], "turn": 0 },
+    "Cesca chair 46×57 (2)": { "at": [1.8, 0, -0.2], "turn": 0, "copyOf": "Cesca chair 46×57" },
+    "Cesca chair 46×57 (3)": { "at": [1.1, 0, 0.9], "turn": 180, "copyOf": "Cesca chair 46×57" },
+    "Cesca chair 46×57 (4)": { "at": [1.8, 0, 0.9], "turn": 180, "copyOf": "Cesca chair 46×57" },
+    "Lisabo chair 46×51": { "at": [1.1, 0, -0.2], "turn": 0, "stowed": true },
     "PH5 pendant Ø50": { "at": [1.45, 0, 0.35], "turn": 0 },
     "PH5 mini Ø30 – west": { "at": [1.1, 0, 0.35], "turn": 0 },
     "PH5 mini Ø30 – east": { "at": [1.8, 0, 0.35], "turn": 0 },
     "Bookcase wall 246×240": { "at": [1.6, 0, -2.08], "turn": 0 },
     "Contura 510 Style stove 50×44": { "at": [2.55, 0, 1.8], "turn": -135.2 },
     "TÄRNÖ table 55×54 – acacia, black steel": { "at": [4.62, -0.02, -2], "turn": 0 },
-    "TÄRNÖ chair – west": { "at": [4.15, -0.02, -2], "turn": 90 },
-    "TÄRNÖ chair – east": { "at": [5.08, -0.02, -1.95], "turn": -96.9 },
+    "TÄRNÖ chair – acacia, black steel": { "at": [4.15, -0.02, -2], "turn": 90 },
+    "TÄRNÖ chair – acacia, black steel (2)": { "at": [5.08, -0.02, -1.95], "turn": -96.9, "copyOf": "TÄRNÖ chair – acacia, black steel" },
     "Doormat – coir 60×40": { "at": [3.51, -0.02, -1.38], "turn": 2.3 },
     "City bike 28″ – step-through, with basket": { "at": [-0.85, -0.16, -4.35], "turn": 3.4 },
     "Rhododendron – north west corner": { "at": [-7.9, -0.16, -7.45], "turn": 0 },
@@ -68,6 +69,6 @@
     "Birch by the west hedge": { "at": [-7.6, -0.16, 6.4], "turn": 0 }
   },
   "groups": {
-    "Dining set": ["Lisabo table 140×78", "Stoneware vase Ø12 with branches", "Ceramic bowl Ø24", "Cesca chair 46×57 – north west", "Cesca chair 46×57 – north east", "Cesca chair 46×57 – south west", "Cesca chair 46×57 – south east"]
+    "Dining set": ["Lisabo table 140×78", "Stoneware vase Ø12 with branches", "Ceramic bowl Ø24", "Cesca chair 46×57", "Cesca chair 46×57 (2)", "Cesca chair 46×57 (3)", "Cesca chair 46×57 (4)"]
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as look from '../materials.js'
-import { block, named, outline, place, soft, swept } from '../shapes.js'
+import { about, block, named, outline, place, soft, swept } from '../shapes.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const AXLE = 0.35
@@ -184,5 +184,5 @@ export function cityBike(name) {
     ...kickstand(),
   )
   bike.rotation.x = LEAN
-  return named(name, [bike])
+  return about(named(name, [bike]), { kind: 'Garden' })
 }

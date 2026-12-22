@@ -1,0 +1,67 @@
+.height {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 64px;
+  height: 216px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  animation: fade 0.3s var(--ease);
+}
+
+.height i {
+  width: calc(14px + 34px * var(--near));
+  height: 3px;
+  margin: -1.5px 0;
+  border-radius: 0 2px 2px 0;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
+  opacity: calc(0.6 + 0.4 * var(--near));
+}
+
+.height i.eye {
+  background: var(--accent);
+}
+
+.height output {
+  position: absolute;
+  left: 58px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.height input {
+  position: absolute;
+  inset: -8px 0;
+  width: 100%;
+  height: calc(100% + 16px);
+  margin: 0;
+  opacity: 0;
+  cursor: ns-resize;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.height input::-webkit-slider-thumb {
+  width: 64px;
+  height: 16px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.height:has(:focus-visible) output {
+  outline: 2px solid var(--accent);
+}

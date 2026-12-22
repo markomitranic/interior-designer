@@ -1,3 +1,4 @@
+import { TODOS } from './todos'
 import { listFiles, openFolder, readFile, readText, removeEntry, writeFile, type Folder } from '../folder/files'
 
 export type Snapshot = { id: string, createdAt: number, hash: string, thumb: string | null }
@@ -5,7 +6,7 @@ export type Snapshot = { id: string, createdAt: number, hash: string, thumb: str
 const LIMIT = 40
 const ROOT = '.studio/history'
 
-const isSource = (path: string) => /\.(m?js|json)$/.test(path) && path !== 'notes.json'
+const isSource = (path: string) => /\.(m?js|json)$/.test(path) && path !== TODOS
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0')
 

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HEIGHT } from '../room.js'
 import * as look from '../materials.js'
-import { lathe, named, place, random, rod } from '../shapes.js'
+import { about, lathe, named, place, random, rod } from '../shapes.js'
 
 const RADIUS = 0.2475
 const BACK = -0.1925
@@ -154,7 +154,7 @@ export function stove() {
   )
   pipe.userData.wall = true
 
-  return named('Contura 510 Style stove 50×44', [
+  return about(named('Contura 510 Style stove 50×44', [
     place(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.006, 72), look.glass), [0, 0.003, 0.1]),
     solid(0.012, [0, 0.012]),
     solid(0, [0.012, 0.03]),
@@ -170,5 +170,9 @@ export function stove() {
     ...fire(),
     ...glow(),
     pipe,
-  ])
+  ]), {
+    kind: 'Heating',
+    facts: { Maker: 'Contura', Output: '5 kW' },
+    links: { Contura: 'https://www.contura.eu/en-gb/stove-collection/wood-burning-stove/contura-510-style' },
+  })
 }

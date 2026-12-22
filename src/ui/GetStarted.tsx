@@ -1,19 +1,10 @@
 import { Copy, X } from 'lucide-react'
 import type { Opened } from '../folder/projects'
+import { Keys, lookingAround } from './Keys'
 import { toast } from './toast'
 import './GetStarted.css'
 
 const PROMPT = 'Read AGENTS.md in this folder. Then replace the sample room with a 3D model of my living room. Ask me for the measurements and the furniture you need first.'
-
-const camera = [
-  ['Drag', 'Orbit'],
-  ['Right-drag', 'Pan'],
-  ['Scroll', 'Zoom, all the way in to see through your eyes'],
-  ['W A S D', 'Move'],
-  ['Q E', 'Turn'],
-  ['Space Shift', 'Up and down'],
-  ['Double-click', 'Fly to an object'],
-]
 
 const arranging = [
   ['Drag', 'Move what you selected'],
@@ -21,6 +12,8 @@ const arranging = [
   ['Shift', 'While turning, snap to 15°, 45°, 90°'],
   ['Shift-click', 'Select more'],
   ['Double-click', 'One piece of a group'],
+  ['⌘ D', 'Duplicate'],
+  ['⌫', 'Stow it, or delete a copy'],
   ['⌘ G', 'Group, ⇧ to ungroup'],
   ['⌘ Z', 'Undo, ⇧ to redo'],
 ]
@@ -29,10 +22,12 @@ const tools = [
   ['F', 'Show everything'],
   ['R', 'Reset camera'],
   ['L', 'Auto, day or evening light'],
-  ['P', 'Plan or 3D'],
+  ['P', 'Plan or explore'],
+  ['V', '2D or 3D'],
+  ['B', 'Hide the sidebar'],
   ['C', 'Walls up, cutaway, down'],
   ['PgUp PgDn', 'Change floor'],
-  ['N', 'Pin a note'],
+  ['N', 'Add a to-do'],
   ['H', 'History'],
 ]
 
@@ -54,8 +49,8 @@ export function GetStarted({ project, welcome, onClose }: Props) {
       <ol className="steps">
         <li>Open the folder <strong>{project.name}</strong> in your AI tool, like Claude Code, Codex or Cursor.</li>
         <li>Tell it what to build. It finds the instructions in <code>AGENTS.md</code>.</li>
-        <li>Watch the model change here as it works. Click things and pin notes to show it what you mean.</li>
-        <li>Can’t decide? Ask for two or three options, and flip between them on the left.</li>
+        <li>Watch the model change here as it works. Pin a to-do on anything that should change. Your AI goes through them with you before it starts.</li>
+        <li>Can’t decide? Ask for two or three options, and flip between them under Decisions.</li>
       </ol>
 
       <div className="prompt">
@@ -68,16 +63,10 @@ export function GetStarted({ project, welcome, onClose }: Props) {
 
       {!welcome && (
         <div className="keys">
-          <dl>
-            {camera.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}
-          </dl>
-          <dl>
-            {tools.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}
-          </dl>
-          <h3>Arranging in plan</h3>
-          <dl>
-            {arranging.map(([keys, action]) => <div key={action}><dt>{keys.split(' ').map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd></div>)}
-          </dl>
+          <Keys rows={lookingAround} />
+          <Keys rows={tools} />
+          <h3>While planning</h3>
+          <Keys rows={arranging} />
         </div>
       )}
     </aside>

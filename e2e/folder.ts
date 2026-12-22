@@ -9,6 +9,7 @@ export type Status = {
   logs: { level: string, text: string }[]
   decisions?: { name: string, options: string[] }[]
   objects?: { name: string, centre: number[], size: number[] }[]
+  storage?: { name: string, size: number[] }[]
 }
 
 export function folder(page: Page, name: string) {

@@ -2,16 +2,26 @@ import * as THREE from 'three'
 import * as look from '../materials.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { model } from '../models.js'
-import { metric, named, place, rod, soft, swept } from '../shapes.js'
+import { about, metric, named, place, rod, soft, swept } from '../shapes.js'
 
 const [table, chair] = await Promise.all([model('tarno-table'), model('tarno-chair')])
 
 export function tarnoTable() {
-  return named('TÄRNÖ table 55×54 – acacia, black steel', [table.clone()])
+  return about(named('TÄRNÖ table 55×54 – acacia, black steel', [table.clone()]), {
+    kind: 'Garden',
+    note: 'Folds flat for the winter.',
+    facts: { Maker: 'IKEA', Material: 'Solid acacia, powder-coated steel', Article: '700.954.29' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/taernoe-table-outdoor-black-light-brown-stained-70095429/' },
+  })
 }
 
-export function tarnoChair(name) {
-  return named(name, [place(chair.clone(), [0, 0, 0], [0, Math.PI, 0])])
+export function tarnoChair() {
+  return about(named('TÄRNÖ chair – acacia, black steel', [place(chair.clone(), [0, 0, 0], [0, Math.PI, 0])]), {
+    kind: 'Garden',
+    note: 'Folds flat for the winter.',
+    facts: { Maker: 'IKEA', Material: 'Solid acacia, powder-coated steel', Article: '900.954.28' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/taernoe-chair-outdoor-foldable-black-light-brown-stained-90095428/' },
+  })
 }
 
 export function gronsprot(name, [x, y, z], turn) {

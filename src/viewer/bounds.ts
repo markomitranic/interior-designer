@@ -34,3 +34,20 @@ export function ownBox(object: THREE.Object3D) {
 
   return box
 }
+
+export function measuredBox(object: THREE.Object3D) {
+  const box = ownBox(object)
+  const scale = object.getWorldScale(new THREE.Vector3())
+  return box.isEmpty() ? box : new THREE.Box3().setFromPoints([box.min.multiply(scale), box.max.multiply(scale)])
+}
+
+export function sizeOf(object: THREE.Object3D): THREE.Vector3Tuple {
+  const { x, y, z } = measuredBox(object).getSize(new THREE.Vector3())
+  return [x, y, z]
+}
+
+export function boxAround(objects: THREE.Object3D[]) {
+  const box = new THREE.Box3()
+  for (const object of objects) box.union(new THREE.Box3().setFromObject(object))
+  return box
+}

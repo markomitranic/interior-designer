@@ -151,6 +151,11 @@ export function named(name, parts, [x, z] = [0, 0], turn = 0) {
   return group
 }
 
+export function about(piece, details) {
+  piece.userData.about = details
+  return piece
+}
+
 export function random(seed) {
   return () => {
     seed = (seed * 16807) % 2147483647

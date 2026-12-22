@@ -1,23 +1,20 @@
-import { CircleHelp, History, MessageSquarePlus } from 'lucide-react'
+import { CircleHelp, History, MapPinPlus } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
-import { SavePicture } from './SavePicture'
 import type { Panel } from './Workspace'
 import './ActionBar.css'
 
 type Props = {
   session: Session
   state: SessionState
-  name: string
   panel: Panel
   toggle: (panel: Panel) => void
 }
 
-export function ActionBar({ session, state, name, panel, toggle }: Props) {
+export function ActionBar({ session, state, panel, toggle }: Props) {
   return (
     <nav className="action-bar glass" aria-label="Tools">
-      <SavePicture session={session} name={name} disabled={!state.updatedAt} />
-      <button className="icon-button" aria-pressed={state.placing} onClick={state.placing ? session.cancelNote : session.startNote} data-tip="Pin a note  N" aria-label="Pin a note">
-        <MessageSquarePlus size={18} />
+      <button className="icon-button" aria-pressed={state.placing} onClick={state.placing ? session.cancelTodo : session.startTodo} data-tip="Add a to-do  N" aria-label="Add a to-do">
+        <MapPinPlus size={18} />
       </button>
       <button className="icon-button" aria-pressed={panel === 'history'} onClick={() => toggle('history')} data-tip="History  H" aria-label="History">
         <History size={18} />

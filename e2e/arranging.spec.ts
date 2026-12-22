@@ -89,7 +89,7 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   const middle = await centre(page)
 
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.getByTestId('selection')).toContainText('Table 120×80')
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
   await drag(page, middle, { x: 120, y: 0 })
 
   await expect.poll(async () => (await arranged(project)).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
@@ -208,14 +208,14 @@ test('shift-click selects more pieces, and grouped pieces are selected and moved
   await page.keyboard.down('Shift')
   await page.mouse.click(stool.x, stool.y)
   await page.keyboard.up('Shift')
-  await expect(page.getByTestId('selection')).toContainText('2 objects')
+  await expect(page.getByTestId('details')).toContainText('2 objects')
 
   await page.getByRole('button', { name: 'Group' }).click()
   await expect.poll(async () => (await arranged(project)).groups).toEqual({ 'Group 1': ['Table 120×80', 'Stool 40×40'] })
 
   await page.keyboard.press('Escape')
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.getByTestId('selection')).toContainText('Group 1')
+  await expect(page.getByTestId('details')).toContainText('Group 1')
 
   await drag(page, middle, { x: -100, y: 0 })
   await expect.poll(async () => (await arranged(project)).objects['Stool 40×40'].at[0]).toBeLessThan(1)
@@ -234,11 +234,11 @@ test('double-clicking a piece of a group in the plan selects that piece alone', 
   const middle = await centre(page)
 
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.getByTestId('selection')).toContainText('Corner')
+  await expect(page.getByTestId('details')).toContainText('Corner')
 
   await page.mouse.dblclick(middle.x, middle.y)
-  await expect(page.getByTestId('selection')).toContainText('Table 120×80')
-  await expect(page.getByTestId('selection')).toContainText('120cm')
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+  await expect(page.getByTestId('details')).toContainText('120 × 80 × 74 cm')
 })
 
 test('accepting an option takes the pieces of the other options out of layout.json', async ({ page }) => {
@@ -261,8 +261,8 @@ export default decide('Seat', {
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Seat' }).hover()
-  await page.getByRole('button', { name: 'Bench' }).click()
+  await page.getByRole('button', { name: 'Decisions' }).click()
+  await page.getByRole('button', { name: 'B Bench' }).click()
   await page.getByRole('button', { name: 'Accept Bench' }).click()
 
   await expect.poll(async () => Object.keys((await arranged(project)).objects)).toEqual(['Bench 120×40'])

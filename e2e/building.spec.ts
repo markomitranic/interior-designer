@@ -61,10 +61,10 @@ export default home
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Rug' }).hover()
+  await page.getByRole('button', { name: 'Decisions' }).click()
   await page.getByRole('button', { name: 'Wool' }).click()
   await page.getByRole('button', { name: 'Accept Wool' }).click()
-  await expect(page.getByRole('navigation', { name: 'Open decisions' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Decisions' })).toHaveCount(0)
 
   const source = await project.read('scene.js')
   expect(source).toContain("import { house } from 'interior-designer'")

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
-import { lathe, named, place, rod, swept } from '../shapes.js'
+import { about, lathe, named, place, rod, swept } from '../shapes.js'
 
 const bulb = 0.29
 
@@ -90,5 +90,5 @@ export function millie() {
 
   const light = place(new THREE.PointLight('#ffc48a', 0.45, 3, 2), [0, bulb, 0])
 
-  return named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light])
+  return about(named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light]), { kind: 'Lighting' })
 }

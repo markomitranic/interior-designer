@@ -74,13 +74,13 @@ export function SavePicture({ session, name, disabled }: Props) {
       setTimeout(() => setJob(current => current?.canvas === canvas ? null : current), 2400)
     } catch (error) {
       setJob(null)
-      if (!controller.signal.aborted) toast(`Couldn’t render the picture: ${(error as Error).message}`, true)
+      if (!controller.signal.aborted) toast(`Couldn’t render the picture: ${(error as Error).message}`, { failed: true })
     }
   }
 
   return (
     <>
-      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} data-tip="Path traced, takes under a minute" data-tip-side="start">
+      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} title="Path traced, takes under a minute">
         <Camera size={18} />
         Save render
       </button>

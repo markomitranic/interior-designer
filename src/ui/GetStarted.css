@@ -87,33 +87,8 @@
   border-top: 1px solid var(--line);
 }
 
-.keys dl {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 8px;
-}
-
-.keys dl div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.keys dt {
-  display: flex;
-  gap: 3px;
-  width: 104px;
-  flex: none;
-}
-
-.keys dt kbd {
-  width: auto;
-}
-
-.keys dd {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+.keys .key-list {
+  margin-bottom: 8px;
 }
 
 .keys h3 {

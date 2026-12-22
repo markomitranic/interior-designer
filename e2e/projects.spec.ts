@@ -140,7 +140,7 @@ test('the demo room renders without errors', async ({ page }) => {
   expect(status.ok).toBe(true)
   expect(status.logs).toEqual([])
   expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
-  await expect(page.getByRole('navigation', { name: 'Open decisions' }).getByRole('button')).toHaveText([/^Ru/, /^RC/, /^DL/])
+  expect(status.decisions?.map(decision => decision.name)).toEqual(['Rug', 'Reading corner', 'Dining light'])
 })
 
 test('a demo room from an older version of the app gets the latest demo when it reopens', async ({ page }) => {

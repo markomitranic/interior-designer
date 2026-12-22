@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { HEIGHT } from '../room.js'
 import * as look from '../materials.js'
-import { lathe, named, place, rod, swept } from '../shapes.js'
+import { about, lathe, named, place, rod, swept } from '../shapes.js'
 
 const offset = (points, thickness) => points.map(([radius, y], index) => {
   const [beforeRadius, beforeY] = points[Math.max(index - 1, 0)]
@@ -91,7 +91,11 @@ export function ph5(name, { size = 1, hang = 1.5 } = {}) {
   )
   ceiling.userData.wall = true
 
-  return named(name, [shades, ceiling])
+  return about(named(name, [shades, ceiling]), {
+    kind: 'Lighting',
+    facts: { Maker: 'Louis Poulsen', Designer: 'Poul Henningsen, 1958' },
+    links: { 'Louis Poulsen': 'https://www.louispoulsen.com/en/c/indoor-lighting/pendants/ph-5' },
+  })
 }
 
 export function arcLamp() {
@@ -106,9 +110,9 @@ export function arcLamp() {
   )
   shade.children[2].userData.shadow = false
 
-  return named('Arc floor lamp – brushed steel', [
+  return about(named('Arc floor lamp – brushed steel', [
     lathe([[0, 0], [0.17, 0], [0.175, 0.012], [0.17, 0.03], [0.03, 0.04], [0, 0.04]], look.blackened, 64),
     swept(reach, 0.01, look.steel, 160),
     place(shade, [1.42, 1.62, 0], [0, 0, -0.35]),
-  ])
+  ]), { kind: 'Lighting' })
 }

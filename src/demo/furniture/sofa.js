@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as look from '../materials.js'
 import { model } from '../models.js'
-import { named, place, random } from '../shapes.js'
+import { about, named, place, random } from '../shapes.js'
 
 const WIDTH = 2.964
 const ARM = 0.077
@@ -108,11 +108,16 @@ export function soderhamn() {
   sofa.scale.x = -1
   sofa.position.z = BACK + 0.772
 
-  return named('Söderhamn 4-seat sofa with chaise 291×151', [
+  return about(named('Söderhamn 4-seat sofa with chaise 291×151', [
     sofa,
     place(pillow([0.45, 0.45, 0.17], look.velvet, 51), [WIDTH / 2 - ARM - 0.2, SEAT + 0.27, BACK + FRAME + 0.34], [-0.42, -0.55, 0.12]),
     place(pillow([0.5, 0.5, 0.16], look.corduroy, 53), [CENTRES[0] + 0.12, SEAT + 0.095, BACK + 1.05], [-Math.PI / 2 + 0.12, 0, 0.6]),
     place(pillow([0.4, 0.4, 0.15], look.navyLinen, 57), [-SECTION / 2 + 0.06, SEAT + 0.22, BACK + FRAME + 0.33], [-0.5, 0.35, -0.22]),
     throwBlanket(),
-  ])
+  ]), {
+    kind: 'Seating',
+    note: 'Four sections with a chaise longue and an open end, in Viarp beige-brown.',
+    facts: { Maker: 'IKEA', Designer: 'Ola Wihlborg', Article: '893.058.23' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/soederhamn-4-seat-sofa-with-chaise-longue-and-open-end-viarp-beige-brown-s89305823/' },
+  })
 }

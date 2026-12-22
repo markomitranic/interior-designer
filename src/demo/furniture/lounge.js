@@ -1,6 +1,6 @@
 import * as look from '../materials.js'
 import { model } from '../models.js'
-import { named, place } from '../shapes.js'
+import { about, named, place } from '../shapes.js'
 
 const finishes = {
   leather: look.cognac,
@@ -21,8 +21,12 @@ async function herman(file) {
 const [chair, ottoman] = await Promise.all([herman('eames-lounge-chair'), herman('eames-ottoman')])
 
 export function eamesLounge() {
-  return named('Eames lounge chair and ottoman 84×85', [
+  return about(named('Eames lounge chair and ottoman 84×85', [
     chair.clone(),
     place(ottoman.clone(), [0, 0, 1]),
-  ])
+  ]), {
+    kind: 'Seating',
+    facts: { Maker: 'Herman Miller', Designer: 'Charles and Ray Eames, 1956', Finish: 'Walnut and cognac leather' },
+    links: { 'Herman Miller': 'https://www.hermanmiller.com/products/seating/lounge-seating/eames-lounge-chair-and-ottoman/' },
+  })
 }

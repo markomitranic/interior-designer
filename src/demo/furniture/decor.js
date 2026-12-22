@@ -2,12 +2,16 @@ import * as THREE from 'three'
 import * as look from '../materials.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { model } from '../models.js'
-import { block, lathe, named, place, random, soft, swept } from '../shapes.js'
+import { about, block, lathe, named, place, random, soft, swept } from '../shapes.js'
 
 const rug = await model('lohals')
 
 export function lohalsRug() {
-  return named('LOHALS rug 160×230 – flatwoven jute', [rug.clone()])
+  return about(named('LOHALS rug 160×230 – flatwoven jute', [rug.clone()]), {
+    kind: 'Rugs',
+    facts: { Maker: 'IKEA', Material: 'Jute', Thickness: '13 mm', Article: '502.773.93' },
+    links: { IKEA: 'https://www.ikea.com/gb/en/p/lohals-rug-flatwoven-natural-50277393/' },
+  })
 }
 
 const POT = [
@@ -128,13 +132,13 @@ export function fiddleLeafFig(name) {
     leaves.setColorAt(index, tint.setRGB(0.85 + youth * youth * 0.7, 0.9 + youth * youth * 0.45, 0.85 + next() * 0.1))
   })
 
-  return named(name, [
+  return about(named(name, [
     clayLathe(SAUCER),
     place(clayLathe(POT), [0, 0.009, 0]),
     place(soilMound(0.144), [0, 0.295, 0]),
     new THREE.Mesh(mergeGeometries([trunk.geometry, east.geometry, west.geometry, north.geometry]), look.figBark),
     leaves,
-  ])
+  ]), { kind: 'Plants' })
 }
 
 function print(name, artwork, [width, height]) {
@@ -153,7 +157,7 @@ function print(name, artwork, [width, height]) {
   ])
 
   group.userData.wall = true
-  return group
+  return about(group, { kind: 'Pictures', facts: { Artist: 'Vilhelm Lundstrøm', Frame: 'Oak, 22 mm' } })
 }
 
 export function prints() {
@@ -171,11 +175,11 @@ export function stonewareVase() {
     [[0, 0.2, 0], [0.01, 0.38, 0.03], [0.06, 0.5, 0.08], [0.05, 0.64, 0.14]],
   ].map(points => swept(points, 0.003, look.stem, 32))
 
-  return named('Stoneware vase Ø12 with branches', [vase, ...branches])
+  return about(named('Stoneware vase Ø12 with branches', [vase, ...branches]), { kind: 'Decor' })
 }
 
 export function ceramicBowl() {
-  return named('Ceramic bowl Ø24', [
+  return about(named('Ceramic bowl Ø24', [
     lathe([[0, 0], [0.05, 0], [0.1, 0.03], [0.12, 0.06], [0.115, 0.062], [0.095, 0.032], [0.045, 0.008], [0, 0.008]], look.ceramics[2]),
-  ])
+  ]), { kind: 'Decor' })
 }

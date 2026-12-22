@@ -5,12 +5,16 @@ import type { SceneError } from '../runtime/errors'
 import type { Decision, Described, Viewer } from '../viewer/viewer'
 
 type Status =
-  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[] }
+  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[], storage: Pick<Described, 'name' | 'size'>[] }
   | { ok: false, error: SceneError, logs: Log[] }
+
+const toMillimetre = (_: string, value: unknown) => typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
+
+const format = (report: object) => `${JSON.stringify(report, toMillimetre, 2)}\n`
 
 export async function writeStatus(folder: Folder, status: Status) {
   const report = { renderedAt: new Date().toISOString(), ...status }
-  await writeFile(folder, '.studio/status.json', `${JSON.stringify(report, null, 2)}\n`)
+  await writeFile(folder, '.studio/status.json', format(report))
 }
 
 export async function writeView(folder: Folder, viewer: Viewer) {
@@ -25,5 +29,5 @@ export async function writePhotos(folder: Folder, viewer: Viewer) {
 
 export async function writeSelection(folder: Folder, selection: Described & { point: Vector3Tuple }) {
   const report = { pickedAt: new Date().toISOString(), ...selection }
-  await writeFile(folder, '.studio/selection.json', `${JSON.stringify(report, null, 2)}\n`)
+  await writeFile(folder, '.studio/selection.json', format(report))
 }

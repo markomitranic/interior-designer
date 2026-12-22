@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as look from './materials.js'
-import { block, named, padded, place, random, scatter, tumble } from './shapes.js'
+import { about, block, named, padded, place, random, scatter, tumble } from './shapes.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DEPTH, WIDTH } from './room.js'
 import { surroundings } from './surroundings.js'
@@ -131,11 +131,10 @@ function deck() {
 function sitting() {
   return [
     tarnoTable(),
-    tarnoChair('TÄRNÖ chair – west'),
-    tarnoChair('TÄRNÖ chair – east'),
+    tarnoChair(),
     festoon('Festoon lights', [DECK.from - 0.02, 2.3, -2.55], [4.98, 2.6, -2.96], 0.35, 9),
     gronsprot('GRÖNSPRÖT wall up/downlight 28 cm – by the door', [DECK.from - 0.03, 1.9, -0.72], Math.PI / 2),
-    named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, 0.009, 0])]),
+    about(named('Doormat – coir 60×40', [place(padded([0.4, 0.018, 0.6], look.coir, { radius: 0.005 }), [0, 0.009, 0])]), { kind: 'Rugs' }),
   ]
 }
 

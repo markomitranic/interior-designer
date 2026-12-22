@@ -1,4 +1,4 @@
-.notes {
+.pins {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -48,6 +48,16 @@
   pointer-events: none;
   transform: translateY(4px);
   transition: opacity 0.15s, transform 0.15s var(--ease);
+}
+
+.pin[data-left] :is(.pin-card, .composer) {
+  right: 10px;
+  left: auto;
+}
+
+.pin[data-below] :is(.pin-card, .composer) {
+  top: 10px;
+  bottom: auto;
 }
 
 .pin:hover .pin-card,

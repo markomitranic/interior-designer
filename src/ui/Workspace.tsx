@@ -4,13 +4,13 @@ import { createSession, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { ActionBar } from './ActionBar'
 import { Crosshair, Guides } from './Arranging'
-import { Decisions } from './Decisions'
 import { ErrorSheet } from './ErrorSheet'
 import { GetStarted } from './GetStarted'
+import { Height } from './Height'
 import { HistoryPanel, PreviewBanner } from './History'
-import { Notes } from './Notes'
+import { Pins } from './Pins'
 import { ProjectBar } from './ProjectBar'
-import { SelectionCard } from './SelectionCard'
+import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
 import { ViewBar } from './ViewBar'
 import './Workspace.css'
@@ -49,23 +49,25 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
   const [panel, setPanel] = useState<Panel>(project.fresh ? 'welcome' : null)
   const toggle = (next: Panel) => setPanel(current => current === next ? null : next)
 
+  const planning = state.mode === 'plan' && !state.preview
+
   useShortcuts(session, panel, setPanel)
 
   return (
-    <div className={`overlays ${state.placing ? 'placing' : ''} ${state.plan && !state.preview ? 'plan' : ''}`}>
-      {state.plan && !state.preview && <Guides session={session} />}
+    <div className={`overlays ${state.placing ? 'placing' : ''} ${planning ? 'plan' : ''}`}>
+      {planning && <Guides session={session} />}
+      {planning && <Crosshair session={session} />}
+      <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
-      <ActionBar session={session} state={state} panel={panel} toggle={toggle} name={project.name} />
-      <Decisions session={session} state={state} />
-      <Notes session={session} state={state} />
-      {state.selection && !state.draft && <SelectionCard session={session} state={state} selection={state.selection} />}
+      <ActionBar session={session} state={state} panel={panel} toggle={toggle} />
+      {state.mode === 'explore' && state.view === '3d' && !state.preview && <Height session={session} />}
+      {!state.preview && <Sidebar session={session} state={state} name={project.name} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
-      {state.placing && <div className="placing-hint glass">Click where the note goes <kbd>Esc</kbd></div>}
+      {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
       {panel === 'history' && <HistoryPanel session={session} state={state} onClose={() => setPanel(null)} />}
       {(panel === 'help' || panel === 'welcome') && <GetStarted project={project} welcome={panel === 'welcome'} onClose={() => setPanel(null)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
-      {state.plan && !state.preview && <Crosshair session={session} />}
     </div>
   )
 }

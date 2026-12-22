@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as look from '../materials.js'
-import { block, lathe, named, place, random, rod, soft, tube } from '../shapes.js'
+import { about, block, lathe, named, place, random, rod, soft, tube } from '../shapes.js'
 import { library } from './books.js'
 
 const KNOB = [[0, 0], [0.009, 0], [0.009, 0.004], [0.005, 0.008], [0.005, 0.016], [0.011, 0.021], [0.012, 0.026], [0.009, 0.03], [0, 0.031]]
@@ -39,7 +39,7 @@ export function bookcase() {
     clearance: (levels.find(level => level > bottom) ?? height) - board - bottom,
   })))
 
-  return named('Bookcase wall 246×240', [
+  return about(named('Bookcase wall 246×240', [
     block([width - 0.06, plinth, depth - 0.06], [0, 0, -0.03], look.blackened),
     panel([width, height - plinth, 0.012], [0, plinth, -depth / 2 + 0.006]),
     ...uprights,
@@ -47,7 +47,7 @@ export function bookcase() {
     ...doors,
     ...knobs,
     ...library(spaces, { front, seed: 11 }),
-  ])
+  ]), { kind: 'Shelves and cabinets' })
 }
 
 function disc(radius, height, [x, bottom, z], material, segments = 64) {
@@ -184,7 +184,7 @@ export function recordCabinet() {
   const top = lift + height
   const inside = index => ({ from: -width / 2 + index * cube + 0.011, to: -width / 2 + (index + 1) * cube - 0.011 })
 
-  return named('Record cabinet 147×39', [
+  return about(named('Record cabinet 147×39', [
     ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sideX, sideZ]) => rod(lift, 0.018, [sideX * (width / 2 - 0.05), 0, sideZ * (depth / 2 - 0.05)], look.ashSolid)),
     block([width, 0.022, depth], [0, lift, 0], look.oak),
     block([width, 0.022, depth], [0, top - 0.022, 0], look.oak),
@@ -198,5 +198,5 @@ export function recordCabinet() {
     place(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.3), look.blackened), [-width / 2 + 2.5 * cube, lift + 0.067, 0]),
     place(turntable(), [-0.46, top, 0.025]),
     place(sadeSleeve(), [0.05, top, -0.156]),
-  ])
+  ]), { kind: 'Shelves and cabinets' })
 }

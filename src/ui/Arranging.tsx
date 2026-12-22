@@ -87,8 +87,8 @@ export function Guides({ session }: { session: Session }) {
     return session.viewer.onFrame(() => {
       const guides = session.viewer.guides()
       const screen = (at: Vector3Tuple) => {
-        const { x, y } = session.viewer.toScreen(at)
-        return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }
+        const { x, y, hidden } = session.viewer.toScreen(at)
+        return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, hidden }
       }
 
       const next: Drawn | null = guides && {
@@ -96,10 +96,10 @@ export function Guides({ session }: { session: Session }) {
           const start = screen(from)
           const end = screen(to)
           const span = Math.hypot(end.x - start.x, end.y - start.y)
-          if (span < MIN_LINE) return []
+          if (span < MIN_LINE || start.hidden || end.hidden) return []
           return [{ from: start, to: end, label: centimetres(length), at: labelAt(start, end) }]
         }),
-        ghosts: guides.ghosts.map(corners => corners.map(screen)),
+        ghosts: guides.ghosts.map(corners => corners.map(screen)).filter(corners => !corners.some(({ hidden }) => hidden)),
         turn: guides.turn && { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees, !guides.turn.snapped) },
       }
 
