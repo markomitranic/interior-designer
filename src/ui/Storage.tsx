@@ -80,7 +80,7 @@ export function Storage({ session, state }: { session: Session, state: SessionSt
                   <button className="storage-item" aria-pressed={item === name} title={name} onPointerDown={event => press(event, name)} onClick={() => session.showItem(name)}>
                     <Portrait session={session} name={name} version={state.updatedAt} />
                     <span className="storage-name">{name}</span>
-                    {standing > 1 && <span className="storage-count">{standing}×</span>}
+                    {standing > 1 && <span className="plate storage-count">{standing}×</span>}
                   </button>
                 </li>
               ))}

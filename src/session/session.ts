@@ -525,7 +525,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
   function setMode(mode: Mode) {
     if (mode === 'explore') select([])
     viewer.setPlanning(mode !== 'explore')
-    store.set({ mode })
+    store.set({ mode, todo: null })
     if (mode === 'explore') setView('3d')
     else standWhereItFits()
   }

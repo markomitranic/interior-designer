@@ -81,7 +81,7 @@ export function SavePicture({ session, name, disabled }: Props) {
 
   return (
     <>
-      <button className="save-picture" onClick={save} disabled={disabled || Boolean(job)} title="Path traced, takes under a minute">
+      <button className="button primary" onClick={save} disabled={disabled || Boolean(job)} title="Path traced, takes under a minute">
         <Camera size={18} />
         Save render
       </button>

@@ -3,6 +3,7 @@ import { isTyping, pointerOf } from '../dom'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
+const HOMEPAGE = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(42), THREE.MathUtils.degToRad(22))
 const FLIGHT_MS = 650
 const NOTCH = 0.8
 export const EYE = 1.75
@@ -21,6 +22,7 @@ const DRAG_START = 3
 const PAN_REACH = 2
 const MAP_REACH = 2.5
 const LEVEL_VIEW = 0.25
+const FARTHEST = 60
 export const FIELD_OF_VIEW = 105
 const WIDEST_VERTICAL = 100
 
@@ -415,7 +417,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
       return
     }
 
-    farthest = Math.max(30, frameFrom(box, target.clone(), viewing(), animate) * 3)
+    farthest = Math.max(FARTHEST, frameFrom(box, target.clone(), viewing(), animate) * 3)
   }
 
   function reset(box: THREE.Box3, floor: number, animate = true) {
@@ -424,7 +426,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
     const centre = box.getCenter(new THREE.Vector3())
     const pivot = new THREE.Vector3(centre.x, floor + EYE, centre.z)
-    farthest = Math.max(30, frameFrom(box, pivot, OVERVIEW, animate && !flat) * 3)
+    farthest = Math.max(FARTHEST, frameFrom(box, pivot, HOMEPAGE, animate && !flat) * 3)
     if (flat) frame(box)
   }
 

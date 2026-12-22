@@ -1,18 +1,25 @@
+@font-face {
+  font-family: 'Familjen Grotesk';
+  src: url('./ui/garden/familjen-grotesk.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
-  --paper: #ebeceb;
-  --paper-light: #f8f8f7;
-  --ink: #151716;
-  --ink-soft: #333735;
-  --muted: #6b706d;
-  --faint: #9da29f;
-  --line: rgba(21, 23, 22, 0.09);
-  --line-strong: rgba(21, 23, 22, 0.16);
-  --card: rgba(250, 250, 249, 0.8);
-  --card-solid: #fafaf9;
-  --hover: rgba(21, 23, 22, 0.055);
-  --pressed: rgba(21, 23, 22, 0.09);
-  --accent: #2f6df6;
-  --accent-soft: rgba(47, 109, 246, 0.12);
+  --paper: #e3ebd9;
+  --paper-light: #f6f9f2;
+  --ink: #1b2a16;
+  --ink-soft: #37482f;
+  --muted: #576850;
+  --faint: #8b9b82;
+  --line: rgba(34, 66, 20, 0.12);
+  --line-strong: rgba(34, 66, 20, 0.2);
+  --card: rgba(253, 253, 251, 0.86);
+  --card-solid: #fdfdfb;
+  --hover: rgba(46, 92, 26, 0.08);
+  --pressed: rgba(46, 92, 26, 0.14);
+  --accent: #1d5bbf;
+  --accent-soft: rgba(18, 74, 156, 0.11);
   --danger: #cf432d;
   --danger-soft: rgba(207, 67, 45, 0.09);
   --good: #2a9d60;
@@ -20,13 +27,16 @@
   --warm-ink: #b56f25;
   --warm-soft: rgba(226, 163, 95, 0.15);
   --on-ink: #fff;
-  --ink-strong: #000;
+  --ink-strong: #0c1608;
   --raised: #fff;
-  --well: rgba(21, 23, 22, 0.05);
-  --sunken: #e0e2e1;
+  --well: rgba(58, 112, 32, 0.1);
+  --sunken: #dce6d1;
   --chip: rgba(255, 255, 255, 0.7);
   --good-on-ink: #7ee2a8;
-  --backdrop: rgba(18, 22, 20, 0.28);
+  --backdrop: rgba(20, 36, 12, 0.32);
+
+  --enamel: #124a9c;
+  --enamel-deep: #0c3a80;
 
   --radius: 14px;
   --radius-small: 9px;
@@ -36,6 +46,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --sign: 'Familjen Grotesk', var(--font);
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 
   color-scheme: light;
@@ -43,33 +54,35 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #141515;
-    --paper-light: #1c1d1d;
-    --ink: #eef0ef;
-    --ink-soft: #d2d5d3;
-    --muted: #959a97;
-    --faint: #6a6f6c;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.15);
-    --card: rgba(32, 33, 33, 0.8);
-    --card-solid: #222323;
-    --hover: rgba(255, 255, 255, 0.07);
-    --pressed: rgba(255, 255, 255, 0.12);
-    --accent: #5f8fff;
-    --accent-soft: rgba(95, 143, 255, 0.18);
+    --paper: #0d1f1a;
+    --paper-light: #142b24;
+    --ink: #eef5f1;
+    --ink-soft: #cfdcd5;
+    --muted: #9bb1a7;
+    --faint: #6d857a;
+    --line: rgba(214, 240, 226, 0.1);
+    --line-strong: rgba(214, 240, 226, 0.18);
+    --card: rgba(20, 43, 36, 0.86);
+    --card-solid: #142b24;
+    --hover: rgba(214, 240, 226, 0.08);
+    --pressed: rgba(214, 240, 226, 0.14);
+    --accent: #7ba6f2;
+    --accent-soft: rgba(123, 166, 242, 0.17);
     --danger: #ff6d55;
     --danger-soft: rgba(255, 109, 85, 0.12);
     --good: #3fc27d;
     --warm-ink: #eaa865;
     --warm-soft: rgba(226, 163, 95, 0.14);
-    --on-ink: #151716;
+    --on-ink: #10231d;
     --ink-strong: #fff;
-    --raised: #2c2e2d;
-    --well: rgba(255, 255, 255, 0.06);
-    --sunken: #262827;
-    --chip: rgba(0, 0, 0, 0.28);
+    --raised: #2a4d42;
+    --well: rgba(3, 16, 12, 0.38);
+    --sunken: #0e211b;
+    --chip: rgba(3, 16, 12, 0.4);
     --good-on-ink: #1f8a52;
-    --backdrop: rgba(0, 0, 0, 0.45);
+    --backdrop: rgba(3, 12, 9, 0.55);
+    --enamel: #1c4f9f;
+    --enamel-deep: #2559ad;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 32px rgba(0, 0, 0, 0.38);
     --shadow-high: 0 2px 4px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55);
 
@@ -162,16 +175,6 @@ kbd {
 
 .button:active:not(:disabled) {
   transform: scale(0.98);
-}
-
-.button.primary {
-  background: var(--ink);
-  color: var(--on-ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.button.primary:hover:not(:disabled) {
-  background: var(--ink-strong);
 }
 
 .button.secondary {
@@ -322,9 +325,34 @@ kbd {
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--card-solid);
+  background: var(--raised);
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line);
+}
+
+.plate,
+.button.primary,
+.camera-switch button[aria-pressed='true'],
+.option[aria-pressed='true'] .swatch {
+  --rim: 1.5px;
+  background: var(--enamel);
+  box-shadow: inset 0 0 0 var(--rim) var(--enamel), inset 0 0 0 calc(var(--rim) * 1.8) #fff, 0 1px 3px rgba(14, 34, 6, 0.35);
+  color: #fff;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--enamel-deep);
+  box-shadow: inset 0 0 0 var(--rim) var(--enamel-deep), inset 0 0 0 calc(var(--rim) * 1.8) #fff, 0 1px 3px rgba(14, 34, 6, 0.35);
+}
+
+.plate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  font: 700 14px/1 var(--sign);
 }
 
 @keyframes rise {

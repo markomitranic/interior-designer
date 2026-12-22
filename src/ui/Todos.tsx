@@ -21,7 +21,7 @@ export function Todos({ session, state }: { session: Session, state: SessionStat
         {state.todos.map((todo, index) => (
           <li key={todo.id}>
             <button className="todo-row" aria-pressed={state.todo === todo.id} onClick={() => session.goToTodo(todo)}>
-              <span className="todo-number">{index + 1}</span>
+              <span className="plate">{index + 1}</span>
               <span className="todo-text">
                 {todo.text}
                 <small>{[todo.object, ago(Date.parse(todo.createdAt))].filter(Boolean).join(' · ')}</small>

@@ -37,8 +37,7 @@
 }
 
 .intro-text .plate {
-  display: grid;
-  place-items: center;
+  --rim: 2.5px;
   width: 38px;
   height: 38px;
   font-size: 22px;

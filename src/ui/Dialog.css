@@ -33,9 +33,7 @@
 
 .dialog h2 {
   margin: 0 0 8px;
-  font-size: 19px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font: 700 21px/1.2 var(--sign);
 }
 
 .dialog-body {

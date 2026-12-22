@@ -26,11 +26,13 @@ function Pin({ session, spot, className, children }: PinProps) {
 }
 
 export function Pins({ session, state }: { session: Session, state: SessionState }) {
+  const roofed = state.walls === 'roof' && !state.inside
+
   return (
     <div className="pins">
-      {state.todos.map((todo, index) => (
+      {state.todos.map((todo, index) => roofed && session.viewer.isUnderRoof(session.viewer.pointOf(todo)) ? null : (
         <Pin key={todo.id} session={session} spot={todo} className={`pin ${state.todo === todo.id ? 'open' : ''}`}>
-          <button className="pin-dot" onClick={() => session.openTodo(state.todo === todo.id ? null : todo.id)} aria-label={`To-do ${index + 1}`}>
+          <button className="plate pin-dot" onClick={() => session.openTodo(state.todo === todo.id ? null : todo.id)} aria-label={`To-do ${index + 1}`}>
             {index + 1}
           </button>
           <div className="pin-card glass">
@@ -60,7 +62,7 @@ function Composer({ session, spot }: { session: Session, spot: Spot }) {
 
   return (
     <Pin session={session} spot={spot} className="pin composing">
-      <span className="pin-dot">+</span>
+      <span className="plate pin-dot">+</span>
       <form className="composer glass" onSubmit={event => { event.preventDefault(); session.saveTodo(text) }}>
         {spot.object && <span className="composer-object">On {spot.object}</span>}
         <textarea autoFocus value={text} onChange={event => setText(event.target.value)} onKeyDown={keys} placeholder="What should change here?" rows={3} />

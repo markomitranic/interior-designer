@@ -63,7 +63,7 @@ export function Help({ state, name, showingHistory, toggleHistory }: Props) {
           {story.map((step, index) => (
             <li key={step.title}>
               <div className="step-picture">{step.picture}</div>
-              <h3><span aria-hidden="true">{index + 1}</span>{step.title}</h3>
+              <h3><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h3>
               <p>{step.text}</p>
               {step.more}
             </li>

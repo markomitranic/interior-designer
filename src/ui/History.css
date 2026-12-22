@@ -36,7 +36,7 @@
 }
 
 .history header strong {
-  font-weight: 640;
+  font: 700 18px/1.2 var(--sign);
 }
 
 .history header span {

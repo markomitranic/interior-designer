@@ -5,7 +5,7 @@ import { copyPiece } from './pieces'
 const SIZE = 480
 const LENS = 26
 const FROM = new THREE.Vector3(0.55, 0.42, 1).normalize()
-const PAPER = '#dfe1df'
+const PAPER = '#dce6d1'
 
 type Options = {
   renderer: THREE.WebGLRenderer

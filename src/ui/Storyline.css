@@ -59,11 +59,10 @@
 }
 
 .story-text .plate {
-  flex: none;
-  display: grid;
-  place-items: center;
+  --rim: 3px;
   width: 46px;
   height: 46px;
+  border-radius: 7px;
   font-size: 27px;
 }
 

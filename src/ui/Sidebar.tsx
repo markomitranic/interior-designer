@@ -40,13 +40,13 @@ export function Sidebar({ session, state, name, showingHistory, toggleHistory }:
         <button {...tab('todo', 'What your AI should do next')}>
           <ListTodo size={15} />
           To-dos
-          {todos.length > 0 && <span className="tab-count" aria-hidden="true">{todos.length}</span>}
+          {todos.length > 0 && <span className="plate tab-count" aria-hidden="true">{todos.length}</span>}
         </button>
         {undecided > 0 && (
           <button {...tab('decide', 'Compare the options that are still open')}>
             <Split size={15} />
             Decisions
-            <span className="tab-count" aria-hidden="true">{undecided}</span>
+            <span className="plate tab-count" aria-hidden="true">{undecided}</span>
           </button>
         )}
       </nav>

@@ -6,8 +6,8 @@ import { photographVeil } from './veil'
 export type Daylight = 'auto' | 'day' | 'evening'
 
 const themes = {
-  light: { paper: '#ebeceb', major: '#bfc3c1', minor: '#d5d8d6', shadow: 0.14 },
-  dark: { paper: '#141515', major: '#323534', minor: '#212322', shadow: 0.4 },
+  light: { paper: '#e3ebd9', major: '#8ea37b', minor: '#b2c3a0', shadow: 0.14 },
+  dark: { paper: '#0d1f1a', major: '#2b463c', minor: '#19302a', shadow: 0.4 },
 }
 
 const lights = {

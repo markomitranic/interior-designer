@@ -75,6 +75,8 @@ const metres = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [round(x), ro
 
 const ROOM = new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 2.5, 2))
 
+const AROUND_THE_HOUSE = new THREE.Vector3(0.9, 0, 0.9)
+
 const orRoom = (box: THREE.Box3) => box.isEmpty() ? ROOM.clone() : box
 
 const boundsOf = (object: THREE.Object3D) => orRoom(new THREE.Box3().setFromObject(object))
@@ -88,6 +90,12 @@ function modelBounds(root: THREE.Object3D, visibleOnly = true) {
   if (visibleOnly) root.traverseVisible(add)
   else root.traverse(add)
   return orRoom(box)
+}
+
+function houseBounds(root: THREE.Object3D) {
+  const box = new THREE.Box3()
+  root.traverseVisible(node => { if (node.userData.wall === true && !inBackdrop(node)) box.expandByObject(node) })
+  return box.isEmpty() ? modelBounds(root) : box.expandByVector(AROUND_THE_HOUSE).intersect(modelBounds(root))
 }
 
 function release(root: THREE.Object3D) {
@@ -275,6 +283,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return model ? modelBounds(model) : ROOM.clone()
   }
 
+  function house() {
+    return model ? houseBounds(model) : ROOM.clone()
+  }
+
   function floor() {
     return model && level ? floorOf(model, level) ?? 0 : 0
   }
@@ -316,7 +328,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     aside = createAside(next, whole)
     reveal()
     fit(whole)
-    if (first) navigation.reset(modelBounds(next), floor(), false)
+    if (first) navigation.reset(house(), floor(), false)
 
     return { levels, levelNames: levelNames(next), level, decisions, unplaced }
   }
@@ -577,6 +589,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return traced(navigation.camera(), SCREENSHOT_SAMPLES, { maxSize: SCREENSHOT_MAX, type: 'image/jpeg' }, watch)
   }
 
+  function isUnderRoof(at: THREE.Vector3Tuple) {
+    const up = new THREE.Raycaster(new THREE.Vector3(...at), new THREE.Vector3(0, 1, 0))
+    return model !== null && up.intersectObject(model, true).some(hit => isRoof(hit.object))
+  }
+
   const projected = new THREE.Vector3()
 
   function toScreen([x, y, z]: THREE.Vector3Tuple) {
@@ -616,7 +633,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       invalidate()
     },
     setFlat(on: boolean) {
-      navigation.setFlat(on, bounds())
+      navigation.setFlat(on, house())
       arrange.refresh()
     },
     setPlanning: arrange.setPlanning,
@@ -644,10 +661,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setHeight: (height: number) => navigation.setHeight(floor() + height),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
-    resetCamera: (animate = true) => navigation.reset(bounds(), floor(), animate),
+    resetCamera: (animate = true) => navigation.reset(house(), floor(), animate),
     isInside: navigation.isInside,
     stepInside: navigation.stepInside,
-    stepOutside: () => navigation.stepOutside(bounds()),
+    stepOutside: () => navigation.stepOutside(house()),
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
     isWalking: navigation.isWalking,
@@ -655,6 +672,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     focus,
     goTo,
     isRoof,
+    isUnderRoof,
     levelOf,
     offsetIn,
     pointOf,

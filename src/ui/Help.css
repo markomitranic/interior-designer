@@ -26,9 +26,7 @@
 
 .help-panel h2 {
   margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font: 700 19px/1.2 var(--sign);
 }
 
 .help-panel :is(section, li) > p {
@@ -66,16 +64,11 @@
 
 .help-panel li h3 {
   display: flex;
-  gap: 8px;
-  margin: 0 0 4px;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 640;
-  letter-spacing: -0.01em;
-}
-
-.help-panel li h3 span {
-  color: var(--faint);
+  font: 700 16.5px/1.2 var(--sign);
 }
 
 .help-panel nav .button[aria-pressed='true'] {

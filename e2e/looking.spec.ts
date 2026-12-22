@@ -115,7 +115,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
 
   await page.getByRole('button', { name: '3D' }).click()
   await page.getByRole('button', { name: 'Walls up' }).click()
-  await clickCentre(page)
+  await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height * 0.7)
   await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
 
   await page.keyboard.press('Escape')
@@ -289,7 +289,7 @@ const block = (name, size, at, color) => {
 
 export default new THREE.Group().add(
   block('Foundations', [12, 3, 12], [0, -1.5, 0], '#00ff00'),
-  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [-1.94, 0.005, -2.53], '#ff0000'),
+  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [-0.59, 0.005, -1.46], '#ff0000'),
 )
 `),
     })

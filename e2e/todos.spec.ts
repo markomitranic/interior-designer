@@ -123,3 +123,73 @@ test('marking a to-do as done in the list takes only that one off', async ({ pag
   await expect(page.getByRole('list', { name: 'To-dos' }).getByRole('listitem')).toHaveText([/Raise it 3 cm/])
   await expect.poll(async () => JSON.parse((await project.read('notes.json'))!).map(({ id }: { id: string }) => id)).toEqual(['b'])
 })
+
+const roofedRoom = {
+  'scene.js': scene(`
+const block = (name, size, at, userData = {}) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.position.set(...at)
+  Object.assign(mesh.userData, userData)
+  return mesh
+}
+
+export default new THREE.Group().add(
+  block('Lawn', [40, 0.1, 40], [0, -0.05, 0]),
+  block('Wall N', [4, 2.5, 0.1], [0, 1.25, -2], { wall: true }),
+  block('Wall W', [0.1, 2.5, 4], [-2, 1.25, 0], { wall: true }),
+  block('Wall E', [0.1, 2.5, 4], [2, 1.25, 0], { wall: true }),
+  block('Roof', [4.4, 0.1, 4.4], [0, 2.6, 0], { roof: true }),
+  block('Chair', [0.5, 0.8, 0.5], [0, 0.4, 0]),
+  block('Bench', [0.5, 0.5, 0.5], [2.6, 0.25, 0]),
+)
+`),
+  'notes.json': JSON.stringify([
+    { id: 'a', text: 'Paint it green', at: [0, 0.8, 0], object: 'Chair', createdAt: '2026-12-22T10:00:00.000Z' },
+    { id: 'b', text: 'Sand it', at: [2.6, 0.5, 0], object: 'Bench', createdAt: '2026-12-22T10:00:00.000Z' },
+  ]),
+}
+
+test('with the roof on, only the to-dos outside keep their pins', async ({ page }) => {
+  const project = await openProject(page, 'Roofed', roofedRoom)
+  await project.rendered()
+  const pins = page.getByRole('button', { name: /^To-do \d+$/ })
+
+  await page.getByRole('button', { name: '3D' }).click()
+  await expect(pins).toHaveText(['1', '2'])
+
+  await page.getByRole('button', { name: 'Outside, with the roof on' }).click()
+  await expect(pins).toHaveText(['2'])
+
+  await page.getByRole('button', { name: 'Walls up' }).click()
+  await expect(pins).toHaveText(['1', '2'])
+})
+
+test('a project opens on the house, and Show everything takes in the whole plot', async ({ page }) => {
+  const project = await openProject(page, 'Opening', roofedRoom)
+  await project.rendered()
+  const between = async () => {
+    const [chair, bench] = await Promise.all([1, 2].map(number => page.getByRole('button', { name: `To-do ${number}`, exact: true }).boundingBox()))
+    return bench!.x - chair!.x
+  }
+
+  const opened = await between()
+  await page.keyboard.press('f')
+  await expect.poll(between).toBeLessThan(opened / 3)
+  await page.keyboard.press('r')
+  await expect.poll(between).toBeCloseTo(opened, 0)
+})
+
+test('an open to-do closes when you go to another tab', async ({ page }) => {
+  const project = await openProject(page, 'Leaving', roofedRoom)
+  await project.rendered()
+  const row = page.getByRole('list', { name: 'To-dos' }).getByRole('button', { name: /Paint it/ })
+
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await row.click()
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Storage', exact: true }).click()
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await expect(row).toHaveAttribute('aria-pressed', 'false')
+})
