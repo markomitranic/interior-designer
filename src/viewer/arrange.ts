@@ -6,7 +6,7 @@ import { inBackdrop, isShown, ownBox } from './bounds'
 export type Guides = {
   distances: { from: THREE.Vector3Tuple, to: THREE.Vector3Tuple, length: number }[]
   ghosts: THREE.Vector3Tuple[][]
-  turn: { x: number, y: number, degrees: number } | null
+  turn: { x: number, y: number, degrees: number, snapped: boolean } | null
 }
 
 type Start = { piece: THREE.Object3D, from: Placement }
@@ -21,6 +21,7 @@ type Gesture = {
   travel: number
   pointer: { x: number, y: number }
   degrees: number
+  snap: boolean
 }
 
 type Options = {
@@ -35,6 +36,7 @@ const DRAG_START = 3
 const STILL_RADIUS = 14
 const WALL_REACH = 15
 const RAY_HEIGHT = 0.3
+const SNAP = 15
 
 const tuple = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [x, y, z]
 
@@ -59,6 +61,8 @@ function placementOf(object: THREE.Object3D) {
   object.updateWorldMatrix(true, false)
   return placement(tuple(object.getWorldPosition(new THREE.Vector3())), THREE.MathUtils.radToDeg(yawOf(object)))
 }
+
+const snapped = (degrees: number) => Math.round(degrees / SNAP) * SNAP
 
 function footprint(object: THREE.Object3D): THREE.Vector3Tuple[] {
   const box = ownBox(object)
@@ -168,9 +172,25 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
       travel: 0,
       pointer: { x: event.clientX, y: event.clientY },
       degrees: 0,
+      snap: event.shiftKey,
     }
 
     return true
+  }
+
+  function turned({ starts, degrees, snap }: Gesture) {
+    const [{ from }] = starts
+    return snap ? snapped(from.turn + degrees) - from.turn : degrees
+  }
+
+  function applyTurn(gesture: Gesture) {
+    const degrees = turned(gesture)
+    const turn = THREE.MathUtils.degToRad(degrees)
+
+    for (const { piece, from } of gesture.starts) {
+      const offset = new THREE.Vector3(...from.at).sub(gesture.pivot).applyAxisAngle(UP, turn)
+      put(piece, { at: tuple(offset.add(gesture.pivot).setY(from.at[1])), turn: from.turn + degrees })
+    }
   }
 
   function move(event: PointerEvent) {
@@ -178,6 +198,7 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
 
     gesture.travel += Math.hypot(event.movementX, event.movementY)
     gesture.pointer = { x: event.clientX, y: event.clientY }
+    gesture.snap = event.shiftKey
     if (gesture.travel < DRAG_START) return
 
     const point = ground(event.clientX, event.clientY, gesture.grabbed.y)
@@ -193,12 +214,7 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
       const step = angle - (gesture.aim ?? angle)
       gesture.aim = angle
       gesture.degrees += THREE.MathUtils.radToDeg(Math.atan2(Math.sin(step), Math.cos(step)))
-      const turn = THREE.MathUtils.degToRad(gesture.degrees)
-
-      for (const { piece, from } of gesture.starts) {
-        const offset = new THREE.Vector3(from.at[0], from.at[1], from.at[2]).sub(gesture.pivot).applyAxisAngle(UP, turn)
-        put(piece, { at: tuple(offset.add(gesture.pivot).setY(from.at[1])), turn: from.turn + gesture.degrees })
-      }
+      applyTurn(gesture)
     }
 
     changed()
@@ -224,9 +240,21 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
     changed()
   }
 
+  function snap(event: KeyboardEvent) {
+    if (event.key !== 'Shift' || gesture?.mode !== 'turn') return
+
+    gesture.snap = event.type === 'keydown'
+    if (gesture.travel < DRAG_START) return
+
+    applyTurn(gesture)
+    changed()
+  }
+
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', finish)
   window.addEventListener('keydown', cancel, true)
+  window.addEventListener('keydown', snap)
+  window.addEventListener('keyup', snap)
 
   function wallsFrom(box: THREE.Box3) {
     const height = Math.min(box.min.y + RAY_HEIGHT, box.max.y)
@@ -251,6 +279,14 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
     })
   }
 
+  function turning(): Guides['turn'] {
+    if (gesture?.mode !== 'turn' || gesture.aim === null) return null
+
+    const { pointer, starts, snap } = gesture
+    const degrees = turned(gesture)
+    return { ...pointer, degrees: snap ? placement(starts[0].from.at, starts[0].from.turn + degrees).turn : degrees, snapped: snap }
+  }
+
   function measure(): Guides | null {
     if (!isPlan() || !selected.length) return null
 
@@ -260,7 +296,7 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
     return {
       distances: wallsFrom(boundsOf(shown)),
       ghosts: gesture && gesture.travel >= DRAG_START ? gesture.ghosts : [],
-      turn: gesture?.mode === 'turn' && gesture.aim !== null ? { ...gesture.pointer, degrees: gesture.degrees } : null,
+      turn: turning(),
     }
   }
 
@@ -286,6 +322,8 @@ export function createArrange({ canvas, camera, invalidate, onArranged }: Option
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('keydown', snap)
+      window.removeEventListener('keyup', snap)
     },
   }
 }

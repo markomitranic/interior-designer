@@ -58,7 +58,7 @@ const ASIDE = 20
 
 const centimetres = (metres: number) => `${Math.round(metres * 100)} cm`
 
-const degrees = (value: number) => `${value > 0 ? '+' : ''}${Math.round(value)}°`
+const degrees = (value: number, signed: boolean) => `${signed && value > 0 ? '+' : ''}${Math.round(value)}°`
 
 function across(from: Point, to: Point, reach: number) {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
@@ -100,7 +100,7 @@ export function Guides({ session }: { session: Session }) {
           return [{ from: start, to: end, label: centimetres(length), at: labelAt(start, end) }]
         }),
         ghosts: guides.ghosts.map(corners => corners.map(screen)),
-        turn: guides.turn && { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees) },
+        turn: guides.turn && { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees, !guides.turn.snapped) },
       }
 
       const key = JSON.stringify(next)

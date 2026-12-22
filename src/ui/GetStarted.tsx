@@ -18,6 +18,7 @@ const camera = [
 const arranging = [
   ['Drag', 'Move what you selected'],
   ['Right-drag', 'Turn it, or ⌥ drag'],
+  ['Shift', 'While turning, snap to 15°, 45°, 90°'],
   ['Shift-click', 'Select more'],
   ['Double-click', 'One piece of a group'],
   ['⌘ G', 'Group, ⇧ to ungroup'],

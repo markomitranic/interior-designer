@@ -63,7 +63,7 @@ export function SelectionCard({ session, state, selection }: Props) {
       </div>
 
       {movable && (
-        <p className="selection-hint">Drag to move, right-drag to turn</p>
+        <p className="selection-hint">Drag to move, right-drag to turn, ⇧ to snap</p>
       )}
     </aside>
   )

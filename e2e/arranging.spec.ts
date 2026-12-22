@@ -126,6 +126,32 @@ test('right-dragging the selected piece turns it where it stands', async ({ page
   expect(at[2]).toBeCloseTo(0, 2)
 })
 
+test('holding shift while turning snaps a crooked piece to 15° directions, and letting go frees it again', async ({ page }) => {
+  const project = await openProject(page, 'Snapping', { 'scene.js': room, 'layout.json': layoutOf().replace('"turn": 0', '"turn": 7') })
+  await project.rendered()
+  const middle = await centre(page)
+  const label = page.locator('.guide-label.turn')
+
+  await page.mouse.click(middle.x, middle.y)
+  await page.mouse.move(middle.x + 60, middle.y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(middle.x + 60, middle.y - 50, { steps: 6 })
+  await expect(label).toHaveText('+40°')
+
+  await page.keyboard.down('Shift')
+  await expect(label).toHaveText('45°')
+  await page.keyboard.up('Shift')
+  await expect(label).toHaveText('+40°')
+
+  await page.keyboard.down('Shift')
+  await page.mouse.move(middle.x + 5, middle.y - 60, { steps: 6 })
+  await expect(label).toHaveText('90°')
+  await page.mouse.up({ button: 'right' })
+  await page.keyboard.up('Shift')
+
+  await expect.poll(async () => (await arranged(project)).objects['Table 120×80']).toEqual({ at: [0, 0, 0], turn: 90 })
+})
+
 test('⌘Z puts a move back, and ⇧⌘Z does it again', async ({ page }) => {
   const project = await open(page, 'Undoing')
   const middle = await centre(page)
