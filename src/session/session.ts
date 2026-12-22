@@ -6,8 +6,9 @@ import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
+import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
-import { deleteTodo, isNote, markDone, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
+import { deleteTodo, isNote, markDone, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
@@ -29,7 +30,7 @@ export type Panel = 'library' | 'camera' | 'todo' | 'decide' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 
-export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string }
+export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string }
 
 export type Compose = { text: string, attachments: Attachment[] }
 
@@ -95,9 +96,20 @@ export const inTodoPanel = ({ panel, sidebarOpen, preview }: SessionState) => pa
 
 export const isWritingInModel = (state: SessionState) => state.talk.at === 'spot' || (state.talk.at === 'todo' && !inTodoPanel(state))
 
-const boxOf = (state: SessionState) => openTodoIn(state) ?? 'new'
+const boxOf = (state: SessionState) => openTodoIn(state) ?? (state.talk.at === 'product' ? state.talk.product.number : 'new')
 
 export const composedIn = (state: SessionState) => state.composing[boxOf(state)] ?? nothing
+
+export function canSend(state: SessionState) {
+  const { text, attachments } = composedIn(state)
+  return Boolean(text.trim() || attachments.length || state.talk.at === 'product')
+}
+
+function worded(talk: Talk, text: string) {
+  if (talk.at === 'piece') return `${NEW_PIECE}${text}`
+  if (talk.at === 'product') return `${requestFor(talk.product)}\n\n${text}`
+  return text
+}
 
 export const activeTool = ({ ruler, talk, panning }: SessionState): Tool =>
   panning ? 'pan' : ruler ? 'measure' : talk.at === 'placing' ? 'note' : 'select'
@@ -604,7 +616,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const { talk } = state
     const composed = composedIn(state)
     const text = composed.text.trim()
-    if (!text && !composed.attachments.length) return null
+    if (!canSend(state)) return null
 
     const box = boxOf(state)
     const spot = spotIn(state)
@@ -613,8 +625,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ composing })
 
     const problem = await attempt(async () => {
-      const message = { text: talk.at === 'piece' ? `New piece for the library: ${text}` : text, attachments: composed.attachments, view: await photograph }
-      let next = talk.at === 'spot' ? LIST : talk
+      const photo = talk.at === 'product' ? await photoFileOf(talk.product) : null
+      const attachments = [...photo ? [{ file: photo, label: 'IKEA’s photo' }] : [], ...composed.attachments]
+      const message = { text: worded(talk, text), attachments, view: await photograph }
+      const staysPut = talk.at === 'spot' || talk.at === 'product'
+      let next = staysPut ? LIST : talk
 
       if (talk.at === 'todo') {
         const open = (await readTodos(folder)).find(({ id }) => id === talk.id)
@@ -622,7 +637,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
         await sendMessage(folder, open, message)
       } else {
         const id = await startTodo(folder, spot, message)
-        if (talk.at !== 'spot') next = { at: 'todo', id }
+        if (!staysPut) next = { at: 'todo', id }
       }
 
       await refreshTodos()
@@ -786,7 +801,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function setPanel(panel: Panel) {
-    store.set(({ talk }) => ({ panel, talk: talk.at === 'todo' || talk.at === 'piece' ? LIST : talk }))
+    store.set(({ talk }) => ({ panel, talk: talk.at === 'todo' || talk.at === 'piece' || talk.at === 'product' ? LIST : talk }))
   }
 
   function openSidebar(sidebarOpen: boolean) {
@@ -902,7 +917,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     write: (text: string) => compose({ text }),
     attach(attachments: Attachment[]) {
       const { talk } = store.get()
-      if (demo || (talk.at !== 'spot' && talk.at !== 'todo')) showTodos()
+      if (demo || (talk.at !== 'spot' && talk.at !== 'todo' && talk.at !== 'product')) showTodos()
       if (demo) return
       compose({ attachments: [...composedIn(store.get()).attachments, ...attachments] })
     },
@@ -916,6 +931,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       select([])
       showTodos()
       store.set({ talk: { at: 'piece' } })
+    },
+    askForProduct(product: Product) {
+      if (demo) return showTodos()
+      select([])
+      store.set({ talk: { at: 'product', product } })
     },
     send,
     completeTodo: (id: string) => attempt(() => completeTodo(id)),

@@ -1,0 +1,173 @@
+.ikea-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 560;
+  text-align: left;
+}
+
+.ikea-ask:hover {
+  background: var(--pressed);
+}
+
+.ikea-ask span {
+  overflow-wrap: anywhere;
+}
+
+.ikea-ask svg {
+  flex: none;
+}
+
+.ikea header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin: 0 -10px;
+  padding: 0 10px 0 16px;
+  background: var(--card-solid);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.ikea header strong {
+  font-weight: 620;
+}
+
+.ikea header label {
+  position: relative;
+}
+
+.ikea header button {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.ikea header select {
+  max-width: 150px;
+  height: 26px;
+  padding: 0 20px 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: 540 12px var(--font);
+  text-align: right;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ikea header select:hover {
+  background: var(--hover);
+}
+
+.ikea header select option {
+  background: var(--card-solid);
+  color: var(--ink);
+}
+
+.ikea header svg {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.library-item.ikea-item {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  cursor: pointer;
+}
+
+.ikea-item .portrait {
+  background: #fff;
+}
+
+.ikea-item .portrait img {
+  object-fit: contain;
+}
+
+.ikea-item small {
+  display: block;
+  margin: 1px 2px 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.ikea-request .portrait img {
+  opacity: 0.55;
+}
+
+.ikea-request.working .portrait img {
+  animation: ikea-making 1.8s ease-in-out infinite alternate;
+}
+
+.ikea-request.answered small {
+  color: var(--answered-ink);
+  font-weight: 600;
+}
+
+@keyframes ikea-making {
+  from { opacity: 0.3; }
+  to { opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ikea-request.working .portrait img {
+    animation: none;
+  }
+}
+
+.library-composer {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.ikea-picked {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ikea-picked img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.ikea-picked > span {
+  min-width: 0;
+}
+
+.ikea-picked :is(b, small) {
+  display: block;
+  line-height: 1.35;
+}
+
+.ikea-picked b {
+  color: var(--ink);
+  font-size: 13px;
+}

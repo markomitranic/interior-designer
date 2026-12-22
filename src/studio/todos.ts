@@ -6,6 +6,8 @@ const NOTES = 'notes'
 const BEFORE_FOLDERS = 'notes.json'
 const HEARTBEAT = '.studio/listening'
 
+export const NEW_PIECE = 'New piece for the library: '
+
 export type Spot = { at: Vector3Tuple, object: string | null, offset?: Vector3Tuple }
 
 export type Attachment = { file: File, label: string }

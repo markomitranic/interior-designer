@@ -2,7 +2,7 @@
 
 A free 3D studio for your home where your AI does the modelling.
 
-Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things, leave to-dos your AI answers, and rearrange the furniture yourself, from above or in 3D, and the page writes what you see and do back into the folder for the AI to read. No accounts, no server, nothing leaves your computer.
+Your project is a folder on your computer. Your AI (Claude Code, Codex, Cursor, anything that edits files) writes plain three.js into it, and this page renders the folder live as it works. You fly around the model, click things, leave to-dos your AI answers, and rearrange the furniture yourself, from above or in 3D, and the page writes what you see and do back into the folder for the AI to read. No accounts, no server, and your project never leaves your computer. Only the words you search IKEA for go to IKEA.
 
 ## How a project works
 
@@ -38,6 +38,8 @@ my-living-room/
 - Walls hold what you move: a piece stops flush at a wall, and pushing about 30 px further goes through. After that the wall leaves it alone until it is clear again. Pulling away is never sticky. In the plan a picture stays flat on the wall it is dragged along. `Ctrl` turns all of it off. The code is in `src/viewer/hold.ts`.
 - A selected piece that runs into another piece or a wall turns its outline red, glows where the two meet, and names what it hit. It never blocks anything. `src/viewer/contacts.ts` compares the real surfaces, so a chair under a table is fine. Leaves, things standing on a rug, and anything less than 1 cm deep don't count. Only furniture, the pieces the person can move, reports what it hits. Fixtures such as radiators, windows, doors and a built-in kitchen may run into anything; walls are the only fixture a piece can hit. None of it is written to `.studio/`: where the person puts something is their choice, not a fault for an agent to fix.
 - Library lists every piece in `layout.json` by category, with search and filters. Pieces in the model are greyed and never change place in the list, so dragging one out keeps your position. What you select opens a card at the lower left. A stowed piece is an ordinary piece with `"stowed": true`, and a copy is an entry with `"copyOf"`, so agents fill the library the same way they furnish the room. Pieces describe themselves with `userData.about`.
+- Searching the library can also search IKEA, below your own pieces. It asks IKEA's website search, which is not an official API, straight from the browser, and only when you press Enter or click Search IKEA. Picking a product sends your AI an ordinary to-do with its article number, size, link and photo; the AI fetches or builds the model by the recipe in the guide. Until a piece with that article number is in the library, the to-do shows there as a placeholder. The country is guessed from your time zone. The code is in [`src/studio/ikea.ts`](src/studio/ikea.ts).
+- The page's Content-Security-Policy blocks every other site, so a project someone shares can't send your files anywhere. IKEA's search and photos are the only exceptions.
 
 ### Talking to the agent
 

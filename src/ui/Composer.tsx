@@ -1,6 +1,6 @@
 import { ArrowUp, FileText, MapPinPlus, Paperclip, Pencil, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { composedIn, type Session, type SessionState } from '../session/session'
+import { canSend, composedIn, type Session, type SessionState } from '../session/session'
 import type { Attachment } from '../studio/todos'
 import { toast } from './toast'
 import './Composer.css'
@@ -13,22 +13,24 @@ type Props = {
   placeholder: string
   about?: ReactNode
   onPin?: () => void
+  onSent?: () => void
   onCancel: () => void
 }
 
-export function Composer({ session, state, placeholder, about, onPin, onCancel }: Props) {
+export function Composer({ session, state, placeholder, about, onPin, onSent, onCancel }: Props) {
   const box = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const { text, attachments } = composedIn(state)
-  const empty = !text.trim() && !attachments.length
 
   useEffect(() => {
     if (!state.drawing) box.current?.focus({ preventScroll: true })
   }, [state.drawing, state.talk])
 
   async function send() {
+    if (!canSend(state)) return
     const problem = await session.send()
     if (problem) toast(`Couldn’t send it. ${problem}`, { failed: true })
+    else onSent?.()
   }
 
   function keys(event: KeyboardEvent) {
@@ -62,7 +64,7 @@ export function Composer({ session, state, placeholder, about, onPin, onCancel }
             <MapPinPlus size={15} />
           </button>
         )}
-        <button type="submit" className="composer-send" disabled={empty} aria-label="Send">
+        <button type="submit" className="composer-send" disabled={!canSend(state)} aria-label="Send">
           <ArrowUp size={16} strokeWidth={2.4} />
         </button>
         <input ref={picker} type="file" multiple hidden onChange={event => {

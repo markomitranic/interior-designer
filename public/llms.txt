@@ -211,7 +211,7 @@ When the person names something from IKEA, links to it or only describes it, lik
    - The front looks towards +z. Most do, but some face backwards, and mirrors and other things that hang often lie on their back. Turn the model inside its group, never with `turn` in `layout.json`. The back of something that hangs belongs towards −z, so it sits flat on the wall.
    - Nothing flickers. In some files two surfaces are in nearly the same place, like a mirror's glass and its backing: move one a millimetre.
 6. **Finish it.** A lamp's model has no light: put one inside it and make its shade glow (see Lamps). `clone()` shares materials, so clone a material before you change it on one piece. Improve what looks poor up close, but keep the shape.
-7. **Describe it** in `userData.about` with the maker, the article number and the link to its page, and write the item numbers you used in `README.md`.
+7. **Describe it** in `userData.about` with the maker, the article number as in `Article: '095.030.11'` and the link to its page, and write the item numbers you used in `README.md`.
 8. **Compare** a close-up with the product photo before you report back.
 
 ## Units and axes
@@ -349,7 +349,8 @@ notes/2026-12-22_14-03-11-482/
 - `pin.json` has the `object` it was pinned on and `at`, the point (x, y, z) in the model. If the person has moved the piece since, `at` is where it used to be, so go by `object`. `offset` is for the app.
 - Look at `1.0-view.jpg` when the words alone leave room for doubt, such as "this one" or "over there". A link that starts with `Drawing` is that view with the person's own marks on it.
 - A message links the files sent with it, by their names in the same folder. The to-do's folder is deleted when the person is done with it, so **copy a file into the project, such as into `assets/`, before the model uses it**. Never load anything from `notes/` in `scene.js`.
-- A message that starts with `New piece for the library:` asks for furniture to try out. Build it and leave it stowed (see The library).
+- A message that starts with `New piece for the library:` asks for furniture to try out. Build it and leave it stowed (see The library), unless the message says where it goes.
+- When that message names an IKEA article number, the person picked the product in the library's IKEA search, and its photo comes with the message. Product and size are settled, so go straight to the download in IKEA products. The library shows a placeholder until a piece carries that number in its `userData.about`, so give the number they picked, also when you built the piece from parts or recoloured another one.
 
 Your answer is a short plain-text message, like in a chat: what you did, and what you couldn't do or had to guess. Leave out Markdown, apart from links. Finish and check the work before you answer, since the answer tells the person it's their turn. When you need to know something first, ask that as your answer. If you can't do it, say why.
 

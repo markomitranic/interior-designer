@@ -1,9 +1,10 @@
 import { FileText } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Session, SessionState } from '../session/session'
 import type { Message, Todo } from '../studio/todos'
 import { Composer } from './Composer'
 import { ago } from './time'
+import { useSentFile } from './useSentFile'
 import './Thread.css'
 
 const LINK = /!?\[([^\]\n]*)\]\(<?([^)>\n]+)>?\)/g
@@ -66,24 +67,7 @@ function Bubble({ session, todo, message }: { session: Session, todo: string, me
 }
 
 function Sent({ session, todo, file: { label, name } }: { session: Session, todo: string, file: Linked }) {
-  const [url, setUrl] = useState('')
-
-  useEffect(() => {
-    let created = ''
-    let gone = false
-
-    if (/\.(png|jpe?g|webp|gif|avif)$/i.test(name)) session.fileOf(todo, name).then(file => {
-      if (!file || gone) return
-      created = URL.createObjectURL(file)
-      setUrl(created)
-    })
-
-    return () => {
-      gone = true
-      URL.revokeObjectURL(created)
-    }
-  }, [session, todo, name])
-
+  const url = useSentFile(session, todo, name)
   if (!url) return <span className="thread-file" title={label}><FileText size={15} />{label}</span>
 
   return (

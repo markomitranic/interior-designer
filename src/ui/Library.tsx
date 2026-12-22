@@ -1,13 +1,16 @@
-import { ChevronDown, Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as Press } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session, SessionState } from '../session/session'
+import { photoAt } from '../studio/ikea'
 import type { Item } from '../viewer/viewer'
+import { Composer } from './Composer'
+import { IkeaRequests, IkeaResults, PickedProduct } from './Ikea'
 import { Portrait } from './Portrait'
+import { toast } from './toast'
 import './Library.css'
 
 const DRAG_START = 4
-const SEARCHABLE = 9
 
 const uses = [
   { use: 'all', label: 'All' },
@@ -29,12 +32,15 @@ const matches = ({ name, about }: Item, query: string) =>
 
 export function Library({ session, state }: { session: Session, state: SessionState }) {
   const [query, setQuery] = useState('')
+  const [asked, setAsked] = useState('')
   const [use, setUse] = useState<Use>('all')
   const [category, setCategory] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const [carried, setCarried] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  const { items, item, sidebarOpen: open } = state
+  const { items, item, sidebarOpen: open, talk } = state
+  const words = query.trim()
+  const picked = talk.at === 'product' ? talk.product : null
   const categories = categoriesOf(items)
   const inReach = items.filter(candidate => matches(candidate, query) && (!category || categoryOf(candidate) === category))
   const found = inReach.filter(candidate => use === 'all' || isUsed(candidate) === (use === 'used'))
@@ -72,6 +78,11 @@ export function Library({ session, state }: { session: Session, state: SessionSt
     setUse('all')
   }
 
+  function sent() {
+    showEverything()
+    toast('Sent to your AI', { action: { label: 'Open', run: () => session.setPanel('todo') } })
+  }
+
   function press(event: Press, name: string) {
     if (event.button !== 0 || event.pointerType === 'touch') return
     const start = { x: event.clientX, y: event.clientY }
@@ -96,12 +107,10 @@ export function Library({ session, state }: { session: Session, state: SessionSt
     <>
       <header>
         <strong>Library</strong>
-        {items.length >= SEARCHABLE && (
-          <label className="library-search">
-            <Search size={14} />
-            <input value={query} onChange={event => search(event.target.value)} placeholder="Find a piece" aria-label="Find a piece" />
-          </label>
-        )}
+        <label className="library-search">
+          <Search size={14} />
+          <input value={query} onChange={event => search(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') setAsked(words) }} placeholder="Find a piece" aria-label="Find a piece" />
+        </label>
         <button className="icon-button small" onClick={session.askForPiece} data-tip="Ask your AI for a new piece" data-tip-side="end" aria-label="Ask your AI for a new piece"><Plus size={16} /></button>
       </header>
 
@@ -125,6 +134,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
       )}
 
       <div ref={list} className="library-list" data-testid="library">
+        {!category && use !== 'used' && <IkeaRequests session={session} state={state} words={words} />}
         {categoriesOf(found).map(title => {
           const pieces = found.filter(candidate => categoryOf(candidate) === title)
           const expanded = !closed.includes(title)
@@ -160,7 +170,21 @@ export function Library({ session, state }: { session: Session, state: SessionSt
         })}
         {!items.length && <p>Nothing here yet. Ask your AI to add furniture, and drag it into the model from here.</p>}
         {items.length > 0 && !found.length && <p>No piece matches. <button onClick={showEverything}>Show everything</button></p>}
+        {words && <IkeaResults session={session} words={words} asked={asked === words} picked={picked} onAsk={() => setAsked(words)} />}
       </div>
+
+      {picked && (
+        <div className="library-composer">
+          <Composer
+            session={session}
+            state={state}
+            about={<><PickedProduct product={picked} photo={photoAt(picked, 's3')} /><button type="button" onClick={session.closeTodo} aria-label="Not this product"><X size={12} /></button></>}
+            placeholder="Where should it go? Another colour?"
+            onSent={sent}
+            onCancel={session.closeTodo}
+          />
+        </div>
+      )}
 
       {carried && createPortal(<Carried session={session} name={carried} version={state.updatedAt} />, document.body)}
     </>
