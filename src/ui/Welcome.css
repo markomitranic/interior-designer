@@ -151,13 +151,21 @@
 }
 
 .welcome .scroll-cue {
-  position: absolute;
-  top: calc(min(100dvh, 100%) - 78px);
+  position: fixed;
+  bottom: 28px;
   left: 50%;
-  z-index: 2;
+  z-index: 10;
   translate: -50%;
-  text-decoration: none;
   white-space: nowrap;
+  transition: background 0.15s, box-shadow 0.15s, opacity 0.25s var(--ease), translate 0.25s var(--ease), visibility 0s linear 0s;
+}
+
+.welcome .scroll-cue.done {
+  opacity: 0;
+  translate: -50% 12px;
+  visibility: hidden;
+  pointer-events: none;
+  transition: background 0.15s, box-shadow 0.15s, opacity 0.25s var(--ease), translate 0.25s var(--ease), visibility 0s linear 0.25s;
 }
 
 .unsupported {
@@ -306,7 +314,11 @@
   }
 
   .welcome .scroll-cue {
-    animation: fade 0.5s ease-out 0.8s both, beckon 2.4s ease-in-out 1.6s infinite;
+    animation: fade 0.5s ease-out 0.8s backwards, beckon 2.4s ease-in-out 1.6s infinite;
+  }
+
+  .welcome .scroll-cue span {
+    animation: fade 0.2s ease-out;
   }
 }
 
