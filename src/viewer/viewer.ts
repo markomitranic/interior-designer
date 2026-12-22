@@ -288,7 +288,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     shown.settling--
     clearView(camera)
     spares.balance()
-    film.render(camera)
+    film.render(camera, highlighted)
   }
 
   function resize() {

@@ -1,6 +1,7 @@
 import { N8AOPass } from 'n8ao'
 import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { createOutline } from './outline'
 
 const look = {
   aoRadius: 0.9,
@@ -41,15 +42,17 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
 
   const output = new OutputPass()
   output.renderToScreen = !print
+  const outline = print ? null : createOutline(renderer, scene)
 
   function fitTo(width: number, height: number) {
     if (size.x === width && size.y === height) return
     size.set(width, height)
     shaded.setSize(width, height)
     occlusion.setSize(width, height)
+    outline?.setSize(width, height)
   }
 
-  function render(camera: THREE.Camera) {
+  function render(camera: THREE.Camera, highlighted: THREE.Object3D[] = []) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
     fitTo(x, y)
     aimAt(occlusion, camera)
@@ -58,6 +61,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     renderer.render(scene, camera)
     occlusion.render(renderer, shaded, exposed, 0, false)
     output.render(renderer, print ?? exposed, shaded, 0, false)
+    if (outline && highlighted.length) outline.render(camera, highlighted, exposed.depthTexture!)
     renderer.setRenderTarget(null)
   }
 
@@ -67,6 +71,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     shaded.dispose()
     occlusion.dispose()
     output.dispose()
+    outline?.dispose()
   }
 
   return { render, restart: () => occlusion.firstFrame(), dispose }
