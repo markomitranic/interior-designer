@@ -60,7 +60,7 @@ function Overlays({ session, project, onLeave }: OverlayProps) {
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ViewBar session={session} state={state} />}
       {exploring && <Height session={session} />}
-      {exploring && <Walking session={session} state={state} />}
+      {exploring && state.updatedAt && <Walking session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {state.placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}

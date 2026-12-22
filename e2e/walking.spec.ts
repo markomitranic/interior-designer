@@ -63,6 +63,15 @@ test('Explore puts you inside the room with every wall up, and Storage takes you
   await expect(walls).toBeVisible()
 })
 
+test('clicking Explore while the model still loads puts you inside once it is there', async ({ page }) => {
+  const project = await openProject(page, 'Impatient', { 'scene.js': `${room}\nawait new Promise(resolve => setTimeout(resolve, 2500))\n` })
+  await page.getByRole('button', { name: 'Explore' }).click()
+  await project.rendered()
+
+  await expect(page.getByText('Click to walk around')).toBeVisible()
+  await walk(page)
+})
+
 test('looking up inside shows the ceiling', async ({ page }) => {
   const project = await explore(page, 'Looking up', roofed)
   await sees(page, project, 'red')

@@ -327,6 +327,7 @@ export function createSession(folder: Folder, canvas: HTMLCanvasElement) {
     viewer.setEditable(!preview)
     result.logs.push(...unplacedLogs(shown.unplaced))
     reselect()
+    if (!store.get().updatedAt) standWhereItFits()
 
     store.set({
       error: null,
