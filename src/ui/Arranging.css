@@ -16,56 +16,82 @@
   --gap: 15px;
   --hair: rgba(21, 23, 22, 0.5);
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
+  z-index: 200;
   visibility: hidden;
   pointer-events: none;
-  will-change: transform;
 }
 
 .crosshair.shown {
   visibility: visible;
 }
 
-.crosshair-line {
+.crosshair-x {
+  position: fixed;
+  top: 0;
+  left: -100vw;
+  width: 200vw;
+  height: 1px;
+  will-change: transform;
+  contain: strict;
+}
+
+.crosshair-x::before,
+.crosshair-x::after {
+  content: '';
   position: absolute;
+  top: 0;
+  height: 1px;
   background: var(--hair);
 }
 
-.crosshair-line.west,
-.crosshair-line.east {
-  width: 100vw;
-  height: 1px;
+.crosshair-x::before {
+  left: 0;
+  width: calc(50% - var(--gap));
 }
 
-.crosshair-line.west {
-  right: var(--gap);
+.crosshair-x::after {
+  left: calc(50% + var(--gap) + 1px);
+  right: 0;
 }
 
-.crosshair-line.east {
-  left: calc(var(--gap) + 1px);
-}
-
-.crosshair-line.north,
-.crosshair-line.south {
+.crosshair-y {
+  position: fixed;
+  top: -100vh;
+  left: 0;
   width: 1px;
-  height: 100vh;
+  height: 200vh;
+  will-change: transform;
+  contain: strict;
 }
 
-.crosshair-line.north {
-  bottom: var(--gap);
+.crosshair-y::before,
+.crosshair-y::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  background: var(--hair);
 }
 
-.crosshair-line.south {
-  top: calc(var(--gap) + 1px);
+.crosshair-y::before {
+  top: 0;
+  height: calc(50% - var(--gap));
+}
+
+.crosshair-y::after {
+  top: calc(50% + var(--gap) + 1px);
+  bottom: 0;
 }
 
 .crosshair-centre {
-  position: absolute;
+  position: fixed;
   top: -16px;
   left: -16px;
   width: 33px;
   height: 33px;
+  will-change: transform;
+  contain: strict;
   background: url('./crosshair.svg');
 }
 

@@ -72,7 +72,6 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
       {planning && <Clashes session={session} />}
       <TodoHere session={session} state={state} />
-      {planning && <Crosshair session={session} />}
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
@@ -92,6 +91,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}
       {showingHistory && <HistoryPanel session={session} state={state} onClose={() => showHistory(false)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
+      {planning && <Crosshair session={session} />}
     </div>
   )
 }

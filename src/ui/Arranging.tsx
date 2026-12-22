@@ -7,42 +7,105 @@ import { TodoButton } from './Pins'
 import { useEachFrame, type Point, type Seen } from './useEachFrame'
 import './Arranging.css'
 
+const GRAB_INTERVAL_MS = 45
+
 export function Crosshair({ session }: { session: Session }) {
-  const element = useRef<HTMLDivElement>(null)
+  const container = useRef<HTMLDivElement>(null)
+  const horizontal = useRef<HTMLSpanElement>(null)
+  const vertical = useRef<HTMLSpanElement>(null)
+  const centre = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
-    let frame = 0
+    let shown = false
+    let grabbing = false
+    let lastGrabAt = 0
+    let grabTimer = 0
+    let lastX = -1
+    let lastY = -1
 
-    const follow = (event: PointerEvent) => {
-      const node = element.current
-      if (!node) return
-
-      const onStage = event.target instanceof HTMLCanvasElement
-      node.style.transform = `translate(${Math.round(event.clientX)}px, ${Math.round(event.clientY)}px)`
-      node.classList.toggle('shown', onStage || document.pointerLockElement !== null)
-
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => node.classList.toggle('grab', onStage && session.viewer.grabs(event.clientX, event.clientY)))
+    const setShown = (next: boolean) => {
+      if (shown === next) return
+      shown = next
+      container.current?.classList.toggle('shown', next)
     }
 
-    const hide = () => element.current?.classList.remove('shown')
+    const setGrab = (next: boolean) => {
+      if (grabbing === next) return
+      grabbing = next
+      container.current?.classList.toggle('grab', next)
+    }
 
+    const place = (x: number, y: number) => {
+      const dpr = window.devicePixelRatio || 1
+      const transform = `translate3d(${Math.round(x * dpr) / dpr}px, ${Math.round(y * dpr) / dpr}px, 0)`
+      if (horizontal.current) horizontal.current.style.transform = transform
+      if (vertical.current) vertical.current.style.transform = transform
+      if (centre.current) centre.current.style.transform = transform
+    }
+
+    const checkGrab = (x: number, y: number, onStage: boolean) => {
+      if (!onStage) {
+        clearTimeout(grabTimer)
+        grabTimer = 0
+        setGrab(false)
+        return
+      }
+      const now = performance.now()
+      if (now - lastGrabAt >= GRAB_INTERVAL_MS) {
+        lastGrabAt = now
+        clearTimeout(grabTimer)
+        grabTimer = 0
+        setGrab(session.viewer.grabs(x, y))
+        return
+      }
+      if (!grabTimer) {
+        grabTimer = window.setTimeout(() => {
+          grabTimer = 0
+          lastGrabAt = performance.now()
+          setGrab(shown && session.viewer.grabs(lastX, lastY))
+        }, GRAB_INTERVAL_MS)
+      }
+    }
+
+    const follow = (event: PointerEvent) => {
+      const onStage = event.target instanceof HTMLCanvasElement
+      const visible = onStage || document.pointerLockElement !== null
+      const { clientX: x, clientY: y } = event
+      if (x === lastX && y === lastY && visible === shown) return
+
+      lastX = x
+      lastY = y
+      setShown(visible)
+      if (visible) place(x, y)
+      checkGrab(x, y, onStage)
+    }
+
+    const onRaw = (event: Event) => follow(event as PointerEvent)
+
+    const hide = () => {
+      clearTimeout(grabTimer)
+      grabTimer = 0
+      setShown(false)
+      setGrab(false)
+    }
+
+    const supportsRaw = 'onpointerrawupdate' in window
+    if (supportsRaw) window.addEventListener('pointerrawupdate', onRaw)
     window.addEventListener('pointermove', follow)
     document.documentElement.addEventListener('pointerleave', hide)
     return () => {
-      cancelAnimationFrame(frame)
+      clearTimeout(grabTimer)
+      if (supportsRaw) window.removeEventListener('pointerrawupdate', onRaw)
       window.removeEventListener('pointermove', follow)
       document.documentElement.removeEventListener('pointerleave', hide)
     }
   }, [session])
 
   return (
-    <div ref={element} className="crosshair" aria-hidden="true">
-      <span className="crosshair-line west" />
-      <span className="crosshair-line east" />
-      <span className="crosshair-line north" />
-      <span className="crosshair-line south" />
-      <span className="crosshair-centre" />
+    <div ref={container} className="crosshair" aria-hidden="true">
+      <span ref={horizontal} className="crosshair-x" />
+      <span ref={vertical} className="crosshair-y" />
+      <span ref={centre} className="crosshair-centre" />
     </div>
   )
 }

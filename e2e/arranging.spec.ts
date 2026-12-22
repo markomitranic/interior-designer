@@ -391,7 +391,7 @@ async function stoolOnScreen(page: Page) {
 test('the page draws the whole crosshair, and the system takes over before a build can freeze it', async ({ page }) => {
   const project = await open(page, 'Crosshair')
   const stage = page.locator('.stage')
-  const lines = page.locator('.crosshair-line.west')
+  const lines = page.locator('.crosshair-x')
   const { x, y } = await centre(page)
 
   await page.mouse.move(x, y)
