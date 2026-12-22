@@ -18,6 +18,7 @@ import { createPieces, copyPiece, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
 import './raycast'
+import { measureTo, visiblePart, type Measured } from './ruler'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { develop, type Negative } from './develop'
@@ -408,6 +409,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return { object: named, point: metres(hit.point) }
   }
 
+  function measure(clientX: number, clientY: number, from: THREE.Vector3Tuple | null, straight: boolean) {
+    const hit = hitAt(clientX, clientY)
+    if (!hit) return null
+    return metres(from ? measureTo(new THREE.Vector3(...from), hit.point, navigation.isFlat(), straight) : hit.point)
+  }
+
   function describe(object: THREE.Object3D): Described {
     const box = boundsOf(object)
     const found = levelOf(object)
@@ -637,6 +644,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
+  function lineOnScreen(line: Measured) {
+    const part = visiblePart(line, navigation.camera())
+    if (!part) return null
+
+    const place = ({ x, y, w }: THREE.Vector4) => ({ x: (x / w + 1) / 2 * canvas.clientWidth, y: (1 - y / w) / 2 * canvas.clientHeight })
+    return { from: place(part.from), to: place(part.to), startShows: part.enters === 0, endShows: part.leaves === 1 }
+  }
+
   function dispose() {
     renderer.setAnimationLoop(null)
     observer.disconnect()
@@ -704,6 +719,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     stopWalking: navigation.stopWalking,
     isWalking: navigation.isWalking,
     pick,
+    measure,
     goTo,
     isRoof,
     isUnderRoof,
@@ -717,6 +733,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     look,
     screenshot,
     toScreen,
+    lineOnScreen,
     findByName: (name: string) => model?.getObjectByName(name) ?? null,
     isShowing(name: string) {
       const object = model?.getObjectByName(name)

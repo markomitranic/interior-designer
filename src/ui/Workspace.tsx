@@ -13,8 +13,10 @@ import { HistoryPanel, PreviewBanner } from './History'
 import { ModeSwitch } from './ModeSwitch'
 import { Pins, TodoHere } from './Pins'
 import { ProjectBar } from './ProjectBar'
+import { Ruler, RulerButton } from './Ruler'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
+import { Tapes } from './Tapes'
 import { useAnswers } from './Todos'
 import { useDrops } from './useDrops'
 import { ViewBar } from './ViewBar'
@@ -64,7 +66,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const saving = useSaveDemo(session, project, onOpen)
 
   return (
-    <div className={`overlays ${placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
+    <div className={`overlays ${placing || state.ruler ? 'placing' : ''} ${state.ruler ? 'measuring' : ''} ${state.ruler?.from ? 'stretching' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
       {planning && <Clashes session={session} />}
       <TodoHere session={session} state={state} />
@@ -72,7 +74,15 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
-      {state.preview ? <PreviewBanner session={session} snapshot={state.preview} /> : <ModeSwitch session={session} state={state} />}
+      {state.preview && <PreviewBanner session={session} snapshot={state.preview} />}
+      {!state.preview && (
+        <div className="tools">
+          <ModeSwitch session={session} state={state} />
+          <RulerButton session={session} measuring={state.ruler !== null} />
+        </div>
+      )}
+      {planning && <Tapes session={session} state={state} />}
+      {state.ruler && <Ruler session={session} ruler={state.ruler} />}
       {!state.preview && <ViewBar session={session} state={state} />}
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}

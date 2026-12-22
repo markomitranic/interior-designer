@@ -1,3 +1,4 @@
+import { writeTapes } from '../studio/tapes'
 import { writeFile, type Folder } from './files'
 import listen from './listen.sh?raw'
 
@@ -17,6 +18,7 @@ export async function copyDemo(folder: Folder) {
   const code = Object.entries(sources).map(([source, text]) => [pathOf(source), text] as const)
 
   for (const [path, content] of [...pictures, ...code]) await writeFile(folder, path, content)
+  await writeTapes(folder, [])
 }
 
 export async function resetGuide(folder: Folder) {

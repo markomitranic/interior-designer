@@ -8,10 +8,12 @@ import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapsh
 import { readChoices, writeChoices } from '../studio/choices'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
 import { deleteTodo, isNote, markDone, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
+import { readTapes, writeTapes, type Tape } from '../studio/tapes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { createViewer, FIELD_OF_VIEW, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
+import { lengthOf, type Ruler } from '../viewer/ruler'
 import { createStore } from './store'
 
 export type Selection = Described & { point: Vector3Tuple, brightness: number | null }
@@ -58,6 +60,9 @@ export type SessionState = {
   drawing: boolean
   presence: Presence
   changed: boolean
+  ruler: Ruler | null
+  tapes: Tape[]
+  tape: string | null
   history: Snapshot[]
   preview: Snapshot | null
 }
@@ -70,6 +75,7 @@ const PRESENCE_MS = 2000
 const HEARTBEAT_FRESH = 30_000
 const BETWEEN_TODOS = 60_000
 const QUIET_AFTER = 180_000
+const SHORTEST_TAPE = 0.005
 
 const LIST: Talk = { at: 'list' }
 const nothing: Compose = { text: '', attachments: [] }
@@ -137,6 +143,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     drawing: false,
     presence: 'away',
     changed: false,
+    ruler: null,
+    tapes: [],
+    tape: null,
     history: [],
     preview: null,
   })
@@ -164,6 +173,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   )))
 
   const historyReady = listSnapshots(folder).then(history => store.set({ history }))
+
+  readTapes(folder).then(tapes => store.set({ tapes }))
 
   let saved: Choices = {}
   const choicesReady = readChoices(folder).then(read => {
@@ -250,7 +261,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer.highlight(objects)
     const pieces = selected.filter(isPiece).length
     const item = selection && viewer.originalOf(selection.name)
-    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0, item })
+    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0, item, ...(selected.length > 0 && { ruler: null }) })
     return selection
   }
 
@@ -495,10 +506,32 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   async function preview(snapshot: Snapshot) {
+    store.set({ ruler: null })
     await show(await snapshotFolder(folder, snapshot), folder, snapshot)
   }
 
-  function click(clientX: number, clientY: number, adding: boolean) {
+  function setTapes(tapes: Tape[]) {
+    store.set({ tapes, tape: null, changed: true })
+    enqueue(() => writeTapes(folder, tapes))
+  }
+
+  const addTape = (tape: Tape) => setTapes([...store.get().tapes, tape])
+
+  function measure({ from }: Ruler, clientX: number, clientY: number, straight: boolean) {
+    const point = viewer.measure(clientX, clientY, from, straight)
+    if (!point) return
+    if (!from) return store.set({ ruler: { from: point } })
+    if (lengthOf({ from, to: point }) < SHORTEST_TAPE) return
+
+    addTape({ id: crypto.randomUUID(), from, to: point, level: store.get().level })
+    store.set({ ruler: { from: null } })
+  }
+
+  function click(clientX: number, clientY: number, shift: boolean) {
+    const { ruler, tape } = store.get()
+    if (tape) store.set({ tape: null })
+    if (ruler) return measure(ruler, clientX, clientY, shift)
+
     const hit = viewer.pick(clientX, clientY)
 
     if (store.get().talk.at === 'placing') {
@@ -508,14 +541,14 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const { selected } = store.get()
     const outside = !hit?.object || !selected.includes(hit.object.name)
-    if (!adding && outside && selected.length) return select([])
+    if (!shift && outside && selected.length) return select([])
     if (!hit?.object) return select([])
 
     const { object, point } = hit
     const inGroup = groupOf(object.name)
     const alone = selected.length === 1 && selected[0] === object.name
     const members = inGroup && !alone ? layout.groups[inGroup] : [object.name]
-    const selection = select(adding ? toggled(selected, members) : members, object, point)
+    const selection = select(shift ? toggled(selected, members) : members, object, point)
     if (selection) enqueue(() => writeSelection(folder, selection))
   }
 
@@ -615,7 +648,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function focus(event: MouseEvent) {
-    if (viewer.isWalking()) return
+    if (viewer.isWalking() || store.get().ruler) return
 
     const hit = viewer.pick(event.clientX, event.clientY)
     if (hit?.object) select([hit.object.name], hit.object, hit.point)
@@ -638,6 +671,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (store.get().walls === 'roof') setWalls('cutaway')
   }
 
+  function putTalkAside() {
+    if (store.get().talk.at !== 'todo') store.set({ talk: LIST })
+  }
+
   function setMode(mode: Mode) {
     if (mode === 'edit') return viewer.stopWalking()
 
@@ -646,7 +683,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     viewer.putBack()
     select([])
-    if (store.get().talk.at !== 'todo') store.set({ talk: LIST })
+    putTalkAside()
+    store.set({ ruler: null })
     if (flat) viewer.stepInside()
     viewer.walk()
   }
@@ -745,7 +783,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     startTodo() {
       if (demo) return showTodos()
-      if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' } })
+      if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' }, ruler: null })
 
       const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
       if (!hit) return
@@ -758,6 +796,23 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (selection) store.set({ talk: { at: 'spot', spot: spotAt(selection.point, selection.name) } })
     },
     closeTodo: () => store.set({ talk: LIST }),
+
+    toggleRuler() {
+      if (store.get().ruler) return store.set({ ruler: null })
+      if (store.get().preview) return
+      if (viewer.isWalking()) viewer.stopWalking()
+      select([])
+      putTalkAside()
+      store.set({ ruler: { from: null } })
+    },
+    dropRuler: () => store.set({ ruler: store.get().ruler?.from ? { from: null } : null }),
+    addTape,
+    removeTape: ({ id }: Tape) => setTapes(store.get().tapes.filter(tape => tape.id !== id)),
+    openTape(tape: string | null) {
+      select([])
+      store.set({ tape })
+    },
+
     goToTodo,
     openTodo: (id: string) => store.set({ talk: { at: 'todo', id } }),
     write: (text: string) => compose({ text }),

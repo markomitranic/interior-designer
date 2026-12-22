@@ -1,0 +1,52 @@
+.tape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+}
+
+.tape.open {
+  z-index: 1;
+}
+
+.overlays.stretching .tape {
+  pointer-events: none;
+}
+
+.tape .guide-label {
+  position: relative;
+  display: block;
+}
+
+.tape .guide-label::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.tape .guide-label:hover,
+.tape.open .guide-label {
+  background: var(--enamel-deep);
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(14, 18, 16, 0.3);
+}
+
+.tape-remove {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 5px);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: var(--card-solid);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow);
+  color: var(--ink);
+  animation: fade 0.12s ease-out;
+}
+
+.tape-remove:hover {
+  background: var(--danger);
+  color: #fff;
+}

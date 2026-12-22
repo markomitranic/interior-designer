@@ -1,9 +1,10 @@
 import { Move, MoveHorizontal, MoveVertical, RotateCw } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Vector3Tuple } from 'three'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Session } from '../session/session'
 import type { Action, Guides as ViewerGuides, Plane } from '../viewer/arrange'
+import { centimetres, centredOn, Distances, distanceOnScreen, type Distance } from './Distances'
 import { TodoButton } from './Pins'
+import { useEachFrame, type Point, type Seen } from './useEachFrame'
 import './Arranging.css'
 
 export function Crosshair({ session }: { session: Session }) {
@@ -46,10 +47,8 @@ export function Crosshair({ session }: { session: Session }) {
   )
 }
 
-type Point = { x: number, y: number }
-
 type Drawn = {
-  distances: { from: Point, to: Point, label: string, at: Point }[]
+  distances: Distance[]
   ghosts: Point[][]
   reading: (Point & { label: string }) | null
   handles: (Point & { plane: Plane }) | null
@@ -57,8 +56,6 @@ type Drawn = {
 }
 
 const MIN_LINE = 10
-const MIN_LABEL = 46
-const ASIDE = 20
 const CLASHES = 3
 const HANDLES = { width: 180, height: 44, below: 24, margin: 98 }
 
@@ -68,27 +65,7 @@ const moves: Record<Plane, string> = {
   wall: 'Move sideways along the wall',
 }
 
-const centimetres = (metres: number) => `${Math.round(metres * 100)} cm`
-
 const degrees = (value: number, signed: boolean) => `${signed && value > 0 ? '+' : ''}${Math.round(value)}°`
-
-function across(from: Point, to: Point, reach: number) {
-  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
-  return { x: -(to.y - from.y) / length * reach, y: (to.x - from.x) / length * reach }
-}
-
-function ticks(from: Point, to: Point) {
-  const side = across(from, to, 5)
-  return [from, to].map(end => `M${end.x - side.x},${end.y - side.y}L${end.x + side.x},${end.y + side.y}`).join('')
-}
-
-function labelAt(from: Point, to: Point) {
-  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
-  if (Math.hypot(to.x - from.x, to.y - from.y) >= MIN_LABEL) return middle
-
-  const side = across(from, to, ASIDE)
-  return { x: middle.x + Math.abs(side.x), y: middle.y - Math.abs(side.y) }
-}
 
 function hints(action: Action, plane: Plane, fromHandle: boolean) {
   if (action === 'turn') return 'Turns in steps of 15°. Hold Ctrl for any angle'
@@ -100,8 +77,6 @@ function hintFor({ action, plane, fromHandle, held, atWall }: NonNullable<Viewer
   const how = atWall ? 'Held at the wall. Keep dragging to get past it, or hold Ctrl' : hints(action, plane, fromHandle)
   return held ? `${how} · Click to put it down` : how
 }
-
-type Seen = Point & { hidden: boolean }
 
 const within = (value: number, from: number, to: number) => Math.min(Math.max(value, from), to)
 
@@ -120,31 +95,6 @@ function handlesAt(centre: Seen, corners: Seen[]): Point | null {
     x: within(centre.x, HANDLES.margin, innerWidth - HANDLES.margin),
     y: within(roomy ? centre.y : bottom + HANDLES.below, HANDLES.margin, innerHeight - HANDLES.margin),
   }
-}
-
-function useEachFrame<T>(session: Session, measure: (screen: (at: Vector3Tuple) => Seen) => T) {
-  const [drawn, setDrawn] = useState<T | null>(null)
-
-  const measuring = useRef(measure)
-  measuring.current = measure
-
-  useEffect(() => {
-    let last = ''
-
-    return session.viewer.onFrame(() => {
-      const next = measuring.current(at => {
-        const { x, y, hidden } = session.viewer.toScreen(at)
-        return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, hidden }
-      })
-
-      const key = JSON.stringify(next)
-      if (key === last) return
-      last = key
-      setDrawn(next)
-    })
-  }, [session])
-
-  return drawn
 }
 
 export function Clashes({ session }: { session: Session }) {
@@ -173,13 +123,7 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
     }
 
     return guides && {
-      distances: guides.distances.flatMap(({ from, to, length }) => {
-        const start = screen(from)
-        const end = screen(to)
-        const span = Math.hypot(end.x - start.x, end.y - start.y)
-        if (span < MIN_LINE || start.hidden || end.hidden) return []
-        return [{ from: start, to: end, label: centimetres(length), at: labelAt(start, end) }]
-      }),
+      distances: guides.distances.flatMap(line => distanceOnScreen(session.viewer, line, line.length, MIN_LINE)),
       ghosts: guides.ghosts.map(corners => corners.map(screen)).filter(corners => !corners.some(({ hidden }) => hidden)),
       handles: handlesOf(guides.handles),
       hint: guides.doing && hintFor(guides.doing),
@@ -198,18 +142,8 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
           {drawn.ghosts.map((corners, index) => (
             <polygon key={index} className="ghost" points={corners.map(({ x, y }) => `${x},${y}`).join(' ')} />
           ))}
-          {drawn.distances.map(({ from, to }, index) => (
-            <g key={index} className="distance">
-              <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
-              <path d={ticks(from, to)} />
-            </g>
-          ))}
         </svg>
-        {drawn.distances.map(({ at, label }, index) => (
-          <span key={index} className="guide-label" style={{ transform: `translate3d(${at.x}px, ${at.y}px, 0) translate(-50%, -50%)` }}>
-            {label}
-          </span>
-        ))}
+        <Distances distances={drawn.distances} />
         {drawn.reading && (
           <span className="plate reading" style={{ transform: `translate3d(${drawn.reading.x + 18}px, ${drawn.reading.y + 18}px, 0)` }}>
             {drawn.reading.label}
@@ -218,7 +152,7 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
       </div>
 
       {drawn.handles && !writing && (
-        <div className="handles" style={{ transform: `translate3d(${drawn.handles.x}px, ${drawn.handles.y}px, 0) translate(-50%, -50%)` }}>
+        <div className="handles" style={centredOn(drawn.handles)}>
           <TodoButton session={session} />
           {drawn.handles.plane !== 'map' && (
             <Handle label="Raise or lower" onTake={event => session.viewer.takeHandle('lift', event)}>

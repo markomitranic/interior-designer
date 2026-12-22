@@ -47,6 +47,14 @@
   }
 }
 
+.overlays:has(> .demo-notice) .placing-hint {
+  bottom: 82px;
+}
+
+.overlays:has(> .demo-notice.changed) .placing-hint {
+  bottom: 108px;
+}
+
 .demo-curtained {
   position: relative;
   flex: 1;

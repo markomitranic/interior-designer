@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { isTyping } from '../dom'
 import type { Session } from '../session/session'
+import { removeTape } from './Tapes'
 import type { Daylight, WallMode } from '../viewer/viewer'
 
 const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
@@ -37,6 +38,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()
+      const tape = state.tapes.find(({ id }) => id === state.tape)
       const floor = state.levels.indexOf(state.level)
 
       if (state.mode === 'view' && needsCursor.includes(event.key.toLowerCase())) session.viewer.stopWalking()
@@ -45,6 +47,8 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
         case 'escape':
           if (state.mode === 'view') session.setMode('edit')
           else if (state.talk.at === 'placing' || state.talk.at === 'spot') session.closeTodo()
+          else if (state.tape) session.openTape(null)
+          else if (state.ruler) session.dropRuler()
           else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break
@@ -65,13 +69,17 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           break
         case 'delete':
         case 'backspace':
-          session.stow()
+          if (tape) removeTape(session, tape)
+          else session.stow()
           break
         case 'l':
           session.setDaylight(nextDaylight[state.daylight])
           break
         case 'n':
           session.startTodo()
+          break
+        case 'm':
+          session.toggleRuler()
           break
         case 'h':
           showHistory(!showingHistory)

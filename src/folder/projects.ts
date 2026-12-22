@@ -1,4 +1,5 @@
 import { readChoices, writeChoices } from '../studio/choices'
+import { readTapes, writeTapes } from '../studio/tapes'
 import { deactivateUnknown, isNote } from '../studio/todos'
 import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
@@ -97,6 +98,7 @@ export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
 
   for (const { path, file } of await listFiles(demo)) if (!isNote(path)) await writeFile(target, path, file)
   await writeChoices(target, await readChoices(demo))
+  await writeTapes(target, await readTapes(demo))
   await prepare(target)
   return { folder: target, name: target.name, fresh: true, demo: false }
 }
