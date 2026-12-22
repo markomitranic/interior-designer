@@ -405,3 +405,246 @@ test('the page draws the whole crosshair, and the system takes over before a bui
   await expect(stage).toHaveCSS('cursor', 'none')
   await expect(lines).toBeVisible()
 })
+
+test('a wall holds a piece until it is pushed on through, and what it then runs into is named only while it is selected', async ({ page }) => {
+  const project = await open(page, 'Wall holds')
+  const stool = await stoolOnScreen(page)
+  const x = async () => (await project.layout()).objects['Stool 40×40'].at[0]
+  const clash = page.locator('.clash')
+  await page.mouse.click(stool.x, stool.y)
+
+  await drag(page, stool, { x: 105, y: 0 })
+  await expect.poll(x).toBeCloseTo(1.796, 3)
+  await expect(clash).toHaveCount(0)
+
+  const held = { x: stool.x + 93, y: stool.y }
+  await drag(page, held, { x: -8, y: 0 })
+  await expect.poll(x).toBeLessThan(1.77)
+  expect(await x()).toBeGreaterThan(1.71)
+
+  await drag(page, held, { x: 55, y: 0 })
+  await expect.poll(x).toBeGreaterThan(2)
+  await expect(clash).toHaveText('Wall')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('details')).toBeHidden()
+  await expect(clash).toHaveCount(0)
+})
+
+test('a piece pushed through a wall is not grabbed again until it is clear of it', async ({ page }) => {
+  const project = await open(page, 'Halfway through')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  const { y } = await stoolOnScreen(page)
+  const toTheWall = (y - middle.y) / 1.2 * 1.6
+
+  await page.mouse.move(middle.x, middle.y)
+  await page.mouse.down()
+  await page.mouse.move(middle.x, middle.y - toTheWall - 45, { steps: 20 })
+  await page.mouse.move(middle.x, middle.y - toTheWall - 15, { steps: 10 })
+  await page.mouse.up()
+
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[2]).toBeLessThan(-1.65)
+  await expect(page.locator('.clash')).toHaveText('Wall')
+})
+
+test('holding Ctrl moves a piece into a wall without being held', async ({ page }) => {
+  const project = await open(page, 'Wall ignored')
+  const stool = await stoolOnScreen(page)
+  await page.mouse.click(stool.x, stool.y)
+
+  await page.mouse.move(stool.x, stool.y)
+  await page.mouse.down()
+  await page.keyboard.down('Control')
+  await page.mouse.move(stool.x + 105, stool.y, { steps: 12 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+
+  await expect.poll(async () => (await project.layout()).objects['Stool 40×40'].at[0]).toBeGreaterThan(1.83)
+})
+
+test('a chair under a table is only a collision where the two really touch', async ({ page }) => {
+  const project = await openProject(page, 'Under the table', {
+    'scene.js': room.replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  desk(),").replace('const room = new', `const desk = () => {
+  const group = new THREE.Group()
+  group.name = 'Table 120×80'
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.8), material)
+  top.position.y = 0.72
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.06), material)
+  leg.position.set(-0.55, 0.35, 0)
+  group.add(top, leg)
+  return group
+}
+
+const room = new`),
+    'layout.json': layoutOf([-0.5, 0, 0]),
+  })
+  await project.rendered()
+  const clash = page.locator('.clash')
+  await page.getByTestId('library').getByRole('button', { name: 'Stool 40×40' }).click()
+  await expect(clash).toHaveText('Table 120×80')
+
+  await project.edit('layout.json', layoutOf([0.2, 0, 0]))
+  await expect(clash).toHaveCount(0)
+})
+
+test('what stands on a shelf is no collision, whichever of the two is selected', async ({ page }) => {
+  const shelves = (at: number[]) => JSON.stringify({ objects: { 'Bookcase 100×200': { at: [0, 0, 0], turn: 0 }, 'Vase Ø12': { at, turn: 0 } }, groups: {} })
+  const project = await openProject(page, 'On a shelf', {
+    'scene.js': scene(`
+const material = new THREE.MeshStandardMaterial()
+const box = ([width, height, depth], [x, y, z]) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material)
+  mesh.position.set(x, y, z)
+  return mesh
+}
+
+const bookcase = new THREE.Group()
+bookcase.name = 'Bookcase 100×200'
+bookcase.add(box([0.02, 2, 0.4], [-0.5, 1, 0]), box([0.02, 2, 0.4], [0.5, 1, 0]), box([1, 0.02, 0.4], [0, 0.09, 0]), box([1, 0.02, 0.4], [0, 1.99, 0]))
+const vase = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12).translate(0, 0.15, 0), material)
+vase.name = 'Vase Ø12'
+export default new THREE.Group().add(bookcase, vase)
+`),
+    'layout.json': shelves([0.48, 0.1, 0]),
+  })
+  await project.rendered()
+  const clash = page.locator('.clash')
+  const library = page.getByTestId('library')
+
+  await library.getByRole('button', { name: 'Bookcase 100×200' }).click()
+  await expect(clash).toHaveText('Vase Ø12')
+  await project.edit('layout.json', shelves([0, 0.1, 0]))
+  await expect(clash).toHaveCount(0)
+
+  await library.getByRole('button', { name: 'Vase Ø12' }).click()
+  await expect(page.getByTestId('details')).toContainText('Vase Ø12')
+  await expect(clash).toHaveCount(0)
+})
+
+test('a cable that hangs clear behind a cabinet is no collision, and one that runs through it is', async ({ page }) => {
+  const lampAt = (z: number) => JSON.stringify({ objects: { 'Cabinet 100×40': { at: [0, 0, 0], turn: 0 }, 'Lamp Ø20': { at: [0, 0.6, z], turn: 0 } }, groups: {} })
+  const project = await openProject(page, 'A cable', {
+    'scene.js': scene(`
+const material = new THREE.MeshStandardMaterial()
+const box = ([width, height, depth], [x, y, z]) => new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(x, y, z), material)
+
+const cabinet = box([1, 0.6, 0.4], [0, 0.3, 0])
+cabinet.name = 'Cabinet 100×40'
+const lamp = new THREE.Group()
+lamp.name = 'Lamp Ø20'
+lamp.add(box([0.2, 0.3, 0.2], [0, 0.15, 0]), box([0.005, 0.5, 0.005], [0, -0.2, -0.207]))
+export default new THREE.Group().add(cabinet, lamp)
+`),
+    'layout.json': lampAt(0.03),
+  })
+  await project.rendered()
+  const clash = page.locator('.clash')
+
+  await page.getByTestId('library').getByRole('button', { name: 'Lamp Ø20' }).click()
+  await expect(clash).toHaveText('Cabinet 100×40')
+  await project.edit('layout.json', lampAt(0))
+  await expect(clash).toHaveCount(0)
+})
+
+test('fixtures never report a collision: only furniture does', async ({ page }) => {
+  const project = await openProject(page, 'Fixtures', {
+    'scene.js': room.replace("const room = new", `const counter = piece('Kitchen counter', [1, 0.9, 0.6])
+counter.position.set(1.6, 0, 0)
+const room = new`).replace("  piece('Table", "  counter,\n  piece('Table"),
+    'layout.json': layoutOf(),
+  })
+  await project.rendered()
+  const middle = await centre(page)
+  const { x } = await stoolOnScreen(page)
+
+  await page.mouse.click(x, middle.y)
+  await expect(page.getByTestId('details')).toContainText('Kitchen counter')
+  await page.evaluate(() => new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(drawn)))))
+  await expect(page.locator('.clash')).toHaveCount(0)
+})
+
+test('a thin piece pushed into a wall stays where it is put', async ({ page }) => {
+  const project = await openProject(page, 'Thin piece', {
+    'scene.js': room.replaceAll(', 0.1], [0, -2.05]', ', 0.6], [0, -2.3]').replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  piece('Table 120×80', [1.2, 0.74, 0.8]),\n  piece('Board 60×4', [0.6, 0.8, 0.04]),"),
+    'layout.json': JSON.stringify({ objects: {
+      'Table 120×80': { at: [0, 0, 1], turn: 0 },
+      'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
+      'Board 60×4': { at: [-1, 0, -1.9], turn: 0 },
+    }, groups: {} }),
+  })
+  await project.rendered()
+  await page.getByTestId('library').getByRole('button', { name: 'Board 60×4' }).click()
+  const from = await middleOf(page.getByRole('button', { name: 'Move', exact: true }))
+
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y - 85, { steps: 40 })
+  await page.mouse.up()
+
+  await expect.poll(async () => (await project.layout()).objects['Board 60×4'].at[2]).toBeLessThan(-2.4)
+  expect((await project.layout()).objects['Board 60×4'].at[2]).toBeGreaterThan(-2.55)
+})
+
+test('in the plan a picture stays flat on the wall it is dragged along, and turns onto the next one', async ({ page }) => {
+  const project = await openProject(page, 'Picture in the plan', {
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Table"),
+    'layout.json': JSON.stringify({ objects: {
+      'Table 120×80': { at: [0, 0, 0], turn: 0 },
+      'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
+      'Print 100×70': { at: [0, 1.2, -1.981], turn: 0 },
+    }, groups: {} }),
+  })
+  await project.rendered()
+  const print = async () => (await project.layout()).objects['Print 100×70']
+  await page.getByTestId('library').getByRole('button', { name: 'Print 100×70' }).click()
+  await page.waitForTimeout(300)
+
+  const move = page.getByRole('button', { name: 'Move', exact: true })
+  await move.hover()
+  await drag(page, await middleOf(move), { x: -80, y: 12 })
+  await expect.poll(async () => (await print()).at[0]).toBeLessThan(-0.4)
+  expect(await print()).toMatchObject({ at: [expect.any(Number), 1.2, -1.981], turn: 0 })
+
+  await move.hover()
+  await drag(page, await middleOf(move), { x: -225, y: 150 })
+  await expect.poll(async () => (await print()).turn).toBe(90)
+  expect((await print()).at[0]).toBeCloseTo(-1.981, 3)
+})
+
+test('in the plan a picture stops at the corner instead of running into the next wall', async ({ page }) => {
+  const project = await openProject(page, 'Picture in the corner', {
+    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03]),\n  piece('Table"),
+    'layout.json': JSON.stringify({ objects: {
+      'Table 120×80': { at: [0, 0, 0], turn: 0 },
+      'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
+      'Print 100×70': { at: [-1.3, 1.2, -1.981], turn: 0 },
+    }, groups: {} }),
+  })
+  await project.rendered()
+  await page.getByTestId('library').getByRole('button', { name: 'Print 100×70' }).click()
+  const from = await middleOf(page.getByRole('button', { name: 'Move', exact: true }))
+
+  await drag(page, from, { x: -60, y: 0 })
+
+  await expect.poll(async () => (await project.layout()).objects['Print 100×70']).toEqual({ at: [-1.496, 1.2, -1.981], turn: 0 })
+  await expect(page.locator('.clash')).toHaveCount(0)
+})
+
+test('a piece dropped from the library onto a wall lands clear of it', async ({ page }) => {
+  const project = await openProject(page, 'Dropped on a wall', {
+    'scene.js': room,
+    'layout.json': layoutOf().replace('"at": [1.2, 0, 1.2], "turn": 0', '"stowed": true'),
+  })
+  await project.rendered()
+  const middle = await centre(page)
+  const perMetre = page.viewportSize()!.height / 2 / 2.1 / 1.22
+  const item = page.getByTestId('library').getByRole('button', { name: 'Stool 40×40' })
+  const from = await middleOf(item)
+  const wall = { x: middle.x - 2.04 * perMetre, y: middle.y + 1.2 * perMetre }
+
+  await drag(page, from, { x: wall.x - from.x, y: wall.y - from.y })
+
+  await expect.poll(async () => (await project.layout()).objects['Stool 40×40'].at?.[0]).toBeCloseTo(-1.796, 3)
+  await expect(page.locator('.clash')).toHaveCount(0)
+})

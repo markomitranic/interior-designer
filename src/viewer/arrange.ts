@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { placement, type Placement } from '../studio/layout'
 import { boxAround, isShown, ownBox } from './bounds'
+import { createHold, footprintOf, type Hold } from './hold'
 import type { Landing } from './landing'
 import { placementOf, put, tuple, type Pieces } from './pieces'
 
@@ -15,7 +16,7 @@ export type Guides = {
   turn: { x: number, y: number, degrees: number, snapped: boolean } | null
   height: { x: number, y: number, above: number } | null
   handles: { centre: THREE.Vector3Tuple, corners: THREE.Vector3Tuple[], plane: Plane } | null
-  doing: { action: Action, plane: Plane, fromHandle: boolean, held: boolean } | null
+  doing: { action: Action, plane: Plane, fromHandle: boolean, held: boolean, atWall: boolean } | null
 }
 
 type Start = { piece: THREE.Object3D, from: Placement }
@@ -28,6 +29,9 @@ type Gesture = {
   held: boolean
   track: Track
   slide: ReturnType<Landing['slide']>
+  hold: Hold
+  hung: boolean
+  atWall: boolean
   starts: Start[]
   ghosts: THREE.Vector3Tuple[][]
   grabbed: THREE.Vector3
@@ -67,6 +71,7 @@ const GAP = 0.05
 const LEDGE_REACH = 0.04
 const STEEPEST = 0.35
 const STEP = 0.05
+const PUSH_THROUGH = { pixels: 30, least: 0.08, most: 0.3 }
 
 const angleOf = (point: THREE.Vector3, pivot: THREE.Vector3) => Math.atan2(-(point.z - pivot.z), point.x - pivot.x)
 
@@ -116,9 +121,10 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function metresPerPixel(at: THREE.Vector3) {
-    if (isFlat()) return 0
-    const eye = camera().getWorldPosition(new THREE.Vector3())
-    return at.distanceTo(eye) * 2 * Math.tan(THREE.MathUtils.degToRad((camera() as THREE.PerspectiveCamera).fov) / 2) / canvas.clientHeight
+    const seen = camera()
+    if (seen instanceof THREE.OrthographicCamera) return (seen.top - seen.bottom) / seen.zoom / canvas.clientHeight
+    const eye = seen.getWorldPosition(new THREE.Vector3())
+    return at.distanceTo(eye) * 2 * Math.tan(THREE.MathUtils.degToRad((seen as THREE.PerspectiveCamera).fov) / 2) / canvas.clientHeight
   }
 
   function risePerPixel(at: THREE.Vector3) {
@@ -181,6 +187,9 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       held: false,
       track: trackFrom(grabbed, event.clientX, event.clientY),
       slide: !isFlat() && isHung() ? landing.slide(selected[0], event.clientX, event.clientY) : null,
+      hold: createHold(pieces, selected, THREE.MathUtils.clamp(metresPerPixel(grabbed) * PUSH_THROUGH.pixels, PUSH_THROUGH.least, PUSH_THROUGH.most)),
+      hung: isHung(),
+      atWall: false,
       starts: selected.map(piece => ({ piece, from: placementOf(piece) })),
       ghosts: selected.map(piece => outlineOf(piece, landing.hangs(piece))),
       grabbed,
@@ -226,14 +235,20 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     applyLift(gesture)
   }
 
-  function slideOrMove({ slide, track, starts, grabbed, fromHandle }: Gesture, { clientX, clientY }: PointerEvent) {
+  function slideOrMove(gesture: Gesture) {
+    const seenFrom = gesture.starts.map(({ piece }) => footprintOf(piece).centre)
+    follow(gesture)
+    gesture.atWall = gesture.snap && gesture.hold.settle(gesture.hung && isFlat(), seenFrom)
+  }
+
+  function follow({ slide, track, starts, grabbed, fromHandle, pointer }: Gesture) {
     if (slide) {
-      const spot = slide(clientX, clientY)
+      const spot = slide(pointer.x, pointer.y)
       if (spot) put(starts[0].piece, fromHandle ? { ...spot, at: [spot.at[0], starts[0].from.at[1], spot.at[2]] } : spot)
       return
     }
 
-    const point = track(clientX, clientY)
+    const point = track(pointer.x, pointer.y)
     if (!point) return
 
     const step = point.sub(grabbed)
@@ -265,7 +280,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     gesture.snap = !event.ctrlKey
     if (gesture.travel < DRAG_START) return
 
-    if (gesture.mode === 'move') slideOrMove(gesture, event)
+    if (gesture.mode === 'move') slideOrMove(gesture)
     else if (gesture.mode === 'lift') lift(gesture, event)
     else turn(gesture, event)
     changed()
@@ -300,12 +315,13 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   }
 
   function snap(event: KeyboardEvent) {
-    if (event.key !== 'Control' || !gesture || gesture.mode === 'move') return
+    if (event.key !== 'Control' || !gesture) return
 
     gesture.snap = event.type === 'keyup'
     if (gesture.travel < DRAG_START) return
 
     if (gesture.mode === 'turn') applyTurn(gesture)
+    else if (gesture.mode === 'move') slideOrMove(gesture)
     else applyLift(gesture)
     changed()
   }
@@ -317,7 +333,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
   window.addEventListener('keyup', snap)
 
   function wallsFrom(box: THREE.Box3) {
-    const walls = pieces.surfaces(({ userData }) => userData.wall === true && userData.solid === true)
+    const walls = pieces.surfaces(pieces.isSolidWall)
     const height = Math.min(box.min.y + RAY_HEIGHT, box.max.y)
     const centre = box.getCenter(new THREE.Vector3())
     const ray = new THREE.Raycaster()
@@ -365,7 +381,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       height: height(),
       handles: gesture ? null : { centre: tuple(around.getCenter(new THREE.Vector3())), corners: cornersOf(around), plane: isFlat() ? 'map' : isHung() ? 'wall' : 'floor' },
       doing: gesture && (gesture.held || gesture.travel >= DRAG_START)
-        ? { action: gesture.mode, plane: isFlat() ? 'map' : gesture.slide ? 'wall' : 'floor', fromHandle: gesture.fromHandle, held: gesture.held }
+        ? { action: gesture.mode, plane: isFlat() ? 'map' : gesture.slide ? 'wall' : 'floor', fromHandle: gesture.fromHandle, held: gesture.held, atWall: gesture.atWall }
         : null,
     }
   }
@@ -402,6 +418,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     select,
     claims,
     takeHandle,
+    movable: () => editable ? selected : [],
     isHolding: () => gesture?.held === true,
     grabs: (clientX: number, clientY: number) => grip(clientX, clientY) !== null,
     guides,

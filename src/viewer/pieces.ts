@@ -199,6 +199,8 @@ export function createPieces() {
     return meshes
   }
 
+  const isSolidWall = (mesh: THREE.Mesh) => mesh.userData.wall === true && mesh.userData.solid === true && !pieceOf(mesh)
+
   function stowed() {
     return Object.entries(layout).flatMap(([name, place]) => place.stowed ? originals.get(name)?.object ?? [] : [])
   }
@@ -210,6 +212,7 @@ export function createPieces() {
     items,
     namesIn,
     surfaces,
+    isSolidWall,
     stowed,
     isStanding: (object: THREE.Object3D) => standing.has(object),
     standing: (name: string) => copies.get(name) ?? (layout[name]?.stowed ? null : originals.get(name)?.object ?? null),

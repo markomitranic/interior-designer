@@ -24,7 +24,7 @@ const anywhere = [
 const arranging = [
   ['Drag', 'Move what you selected'],
   ['Right-drag', 'Turn it, or ⌥ drag'],
-  ['Ctrl', 'Turn or raise without snapping'],
+  ['Ctrl', 'Move, turn or raise without snapping'],
   ['Shift-click', 'Select more'],
   ['Double-click', 'One piece of a group'],
   ['⌘ D', 'Duplicate'],

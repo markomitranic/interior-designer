@@ -1,7 +1,10 @@
 import { N8AOPass } from 'n8ao'
 import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { createGlow } from './glow'
 import { createOutline } from './outline'
+
+type Marks = { objects: THREE.Object3D[], colour: string, clashes: THREE.Vector3[] }
 
 const look = {
   aoRadius: 0.9,
@@ -43,6 +46,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
   const output = new OutputPass()
   output.renderToScreen = !print
   const outline = print ? null : createOutline(renderer, scene)
+  const glow = print ? null : createGlow(renderer)
 
   function fitTo(width: number, height: number) {
     if (size.x === width && size.y === height) return
@@ -52,7 +56,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     outline?.setSize(width, height)
   }
 
-  function render(camera: THREE.Camera, highlighted: THREE.Object3D[] = []) {
+  function render(camera: THREE.Camera, marks?: Marks) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
     fitTo(x, y)
     aimAt(occlusion, camera)
@@ -61,7 +65,8 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     renderer.render(scene, camera)
     occlusion.render(renderer, shaded, exposed, 0, false)
     output.render(renderer, print ?? exposed, shaded, 0, false)
-    if (outline && highlighted.length) outline.render(camera, highlighted, exposed.depthTexture!)
+    if (marks?.clashes.length) glow?.render(camera, marks.clashes, exposed.depthTexture!)
+    if (marks?.objects.length) outline?.render(camera, marks.objects, exposed.depthTexture!, marks.colour)
     renderer.setRenderTarget(null)
   }
 
@@ -72,6 +77,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
     occlusion.dispose()
     output.dispose()
     outline?.dispose()
+    glow?.dispose()
   }
 
   return { render, restart: () => occlusion.firstFrame(), dispose }

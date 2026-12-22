@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import type { Placement } from '../studio/layout'
 import { boxAround, measuredBox } from './bounds'
+import { againstWall, createHold, GAP, type Hold } from './hold'
 import { floorOf, levelOf } from './levels'
 import { placementOf, put, tuple, type Pieces } from './pieces'
 import { isClippedAway } from './walls'
@@ -18,7 +19,6 @@ const DOWN = new THREE.Vector3(0, -1, 0)
 const UP = new THREE.Vector3(0, 1, 0)
 const THIN = 0.15
 const HANGS_ABOVE = 0.9
-const GAP = 0.004
 const FLAT_ENOUGH = 0.7
 const RUG = 0.05
 const TABLETOP = { across: 0.6, tall: 0.7 }
@@ -68,8 +68,7 @@ export function createLanding({ canvas, camera, pieces }: Options) {
 
   function hanging(piece: THREE.Object3D, wall: NonNullable<ReturnType<typeof onWall>>, height: number, aside = 0): Spot {
     const along = new THREE.Vector3().crossVectors(UP, wall.normal)
-    const at = wall.point.clone().addScaledVector(wall.normal, GAP - measuredBox(piece).min.z).addScaledVector(along, aside).setY(height)
-    return { at: tuple(at), turn: THREE.MathUtils.radToDeg(Math.atan2(wall.normal.x, wall.normal.z)), level: wall.level ?? 0 }
+    return { ...againstWall(piece, wall.point.clone().addScaledVector(along, aside).setY(height), wall.normal), level: wall.level ?? 0 }
   }
 
   function slide(piece: THREE.Object3D, clientX: number, clientY: number) {
@@ -144,12 +143,14 @@ export type Landing = ReturnType<typeof createLanding>
 
 type CarryOptions = {
   canvas: HTMLCanvasElement
+  pieces: Pieces
   landing: Landing
   invalidate: () => void
 }
 
-export function createCarry({ canvas, landing, invalidate }: CarryOptions) {
+export function createCarry({ canvas, pieces, landing, invalidate }: CarryOptions) {
   let end: ((dropped: boolean) => void) | null = null
+  let carried: THREE.Object3D | null = null
 
   function carry(piece: THREE.Object3D, home: THREE.Object3D, onEnd: (spot: Spot | null) => void) {
     end?.(false)
@@ -157,17 +158,24 @@ export function createCarry({ canvas, landing, invalidate }: CarryOptions) {
     delete piece.userData.level
 
     let land: ReturnType<Landing['dropping']> | null = null
+    let hold: Hold | null = null
+    let hung = false
     let spot: Spot | null = null
 
     const move = (event: PointerEvent) => {
+      if (!land) hung = landing.hangs(piece)
       land ??= landing.dropping(piece)
+      hold ??= createHold(pieces, [piece], Infinity)
       spot = event.target === canvas ? land(event.clientX, event.clientY) : null
       if (spot) {
         home.add(piece)
         put(piece, spot)
+        if (!event.ctrlKey) hold.settle(hung)
+        spot = { ...spot, ...placementOf(piece) }
       } else {
         piece.removeFromParent()
       }
+      carried = spot && piece
       invalidate()
     }
 
@@ -187,6 +195,7 @@ export function createCarry({ canvas, landing, invalidate }: CarryOptions) {
 
     end = dropped => {
       end = null
+      carried = null
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', drop)
       window.removeEventListener('pointercancel', giveUp)
@@ -197,5 +206,5 @@ export function createCarry({ canvas, landing, invalidate }: CarryOptions) {
     }
   }
 
-  return { carry, dispose: () => end?.(false) }
+  return { carry, carried: () => carried, dispose: () => end?.(false) }
 }

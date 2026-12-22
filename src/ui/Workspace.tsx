@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Opened } from '../folder/projects'
 import { createSession, isWritingInModel, type Session } from '../session/session'
 import { useStore } from '../session/store'
-import { Crosshair, Guides } from './Arranging'
+import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
 import { Drawing } from './Drawing'
 import { DemoNotice, useSaveDemo } from './SaveDemo'
@@ -66,6 +66,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   return (
     <div className={`overlays ${placing ? 'placing' : ''} ${planning ? 'planning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
+      {planning && <Clashes session={session} />}
       <TodoHere session={session} state={state} />
       {planning && <Crosshair session={session} />}
       {state.drawing && <Drawing session={session} />}

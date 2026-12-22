@@ -5,12 +5,15 @@ import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
 import { inBackdrop, isShown, onThePlot, ownBox, sizeOf } from './bounds'
+import { findContacts, type Contact } from './contacts'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createDimmer, emits, type Lights } from './dimmer'
 import { createFilm } from './film'
+import { CLASH } from './glow'
 import { findLevels, floorOf, followsLevel, isRoof, levelNames, levelOf, levelShows } from './levels'
 import { createCarry, createLanding } from './landing'
 import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
+import { SELECTED } from './outline'
 import { createPieces, copyPiece, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
@@ -155,7 +158,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const pieces = createPieces()
   const dimmer = createDimmer()
   const landing = createLanding({ canvas, camera, pieces })
-  const carrying = createCarry({ canvas, landing, invalidate })
+  const carrying = createCarry({ canvas, pieces, landing, invalidate })
   const arrange = createArrange({
     canvas,
     camera,
@@ -167,7 +170,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   })
 
   const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))
-  const edgeColour = new THREE.LineBasicMaterial({ color: '#2f6df6', depthTest: false, depthWrite: false, transparent: true })
+  const edgeColour = new THREE.LineBasicMaterial({ color: SELECTED, depthTest: false, depthWrite: false, transparent: true })
   const outlines: THREE.LineSegments[] = []
 
   function outlineFor(index: number) {
@@ -206,6 +209,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let choices: Choices = {}
   let wallMode: WallMode = 'cutaway'
   let highlighted: THREE.Object3D[] = []
+  let contacts: Contact[] = []
   let tracing = false
   const portraits = createPortraits({ renderer, environment: scene.environment, find: uncut, busy: () => tracing || arrange.isHolding() || performance.now() - shown.movedAt < PORTRAITS_WAIT_MS })
 
@@ -277,9 +281,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const camera = navigation.camera()
     camera.updateMatrixWorld()
 
+    const carried = carrying.carried()
     if (stale) {
       film.restart()
       recast()
+      contacts = navigation.isWalking() ? [] : findContacts(pieces, carried ? [carried] : arrange.movable())
+      edgeColour.color.set(contacts.length && !carried ? CLASH : SELECTED)
     }
     if (moved(camera) || stale) shown.settling = SETTLE_FRAMES
     stale = false
@@ -288,7 +295,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     shown.settling--
     clearView(camera)
     spares.balance()
-    film.render(camera, highlighted)
+    film.render(camera, {
+      objects: carried ? [carried] : highlighted,
+      colour: contacts.length ? CLASH : SELECTED,
+      clashes: contacts.flatMap(({ points }) => points),
+    })
   }
 
   function resize() {
@@ -670,6 +681,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     carry,
     portrait: portraits.portrait,
     guides: arrange.guides,
+    contacts: () => contacts,
     grabs: arrange.grabs,
     takeHandle: arrange.takeHandle,
     isHolding: arrange.isHolding,

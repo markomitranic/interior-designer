@@ -6,7 +6,7 @@ const OUTLINE_LAYER = 29
 const THICKNESS = 2
 const VISIBLE_OPACITY = 0.95
 const OCCLUDED_OPACITY = 0.3
-const COLOUR = '#2f6df6'
+export const SELECTED = '#2f6df6'
 
 const maskFragment = `
 float sceneDepth = texture2D(tSceneDepth, gl_FragCoord.xy / maskResolution).r;
@@ -67,14 +67,9 @@ void main() {
   float visible = totalWeight > 0.0 ? clamp(seenWeight / totalWeight, 0.0, 1.0) : 1.0;
   float opacity = mix(occludedOpacity, visibleOpacity, visible);
   gl_FragColor = vec4(color, coverage * opacity);
+  #include <colorspace_fragment>
 }
 `
-
-function srgbColour(hex: string) {
-  const rgb = { r: 0, g: 0, b: 0 }
-  new THREE.Color(hex).getRGB(rgb, THREE.SRGBColorSpace)
-  return new THREE.Vector3(rgb.r, rgb.g, rgb.b)
-}
 
 function planesOf(mesh: THREE.Mesh) {
   const planes: THREE.Plane[] = []
@@ -135,7 +130,7 @@ export function createOutline(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     uniforms: {
       tMask: { value: mask.texture },
       resolution: { value: new THREE.Vector2(1, 1) },
-      color: { value: srgbColour(COLOUR) },
+      color: { value: new THREE.Color(SELECTED) },
       thickness: { value: THICKNESS },
       visibleOpacity: { value: VISIBLE_OPACITY },
       occludedOpacity: { value: OCCLUDED_OPACITY },
@@ -163,7 +158,7 @@ export function createOutline(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     for (const mesh of meshes) mesh.layers.disable(OUTLINE_LAYER)
   }
 
-  function render(camera: THREE.Camera, targets: THREE.Object3D[], sceneDepth: THREE.Texture) {
+  function render(camera: THREE.Camera, targets: THREE.Object3D[], sceneDepth: THREE.Texture, colour: string) {
     const { plain, clipped } = visibleMeshes(targets)
     if (!plain.length && !clipped.size) return
 
@@ -192,6 +187,7 @@ export function createOutline(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     renderer.setClearColor(savedClear, savedAlpha)
 
     renderer.setRenderTarget(null)
+    composite.uniforms.color.value.set(colour)
     composite.uniforms.thickness.value = Math.min(THICKNESS * renderer.getPixelRatio(), 4)
     quad.render(renderer)
     renderer.autoClear = autoClear

@@ -59,6 +59,7 @@ type Drawn = {
 const MIN_LINE = 10
 const MIN_LABEL = 46
 const ASIDE = 20
+const CLASHES = 3
 const HANDLES = { width: 180, height: 44, below: 24, margin: 98 }
 
 const moves: Record<Plane, string> = {
@@ -95,8 +96,8 @@ function hints(action: Action, plane: Plane, fromHandle: boolean) {
   return plane === 'wall' && !fromHandle ? 'Move along the wall, up and down too' : moves[plane]
 }
 
-function hintFor({ action, plane, fromHandle, held }: NonNullable<ViewerGuides['doing']>) {
-  const how = hints(action, plane, fromHandle)
+function hintFor({ action, plane, fromHandle, held, atWall }: NonNullable<ViewerGuides['doing']>) {
+  const how = atWall ? 'Held at the wall. Keep dragging to get past it, or hold Ctrl' : hints(action, plane, fromHandle)
   return held ? `${how} · Click to put it down` : how
 }
 
@@ -121,39 +122,20 @@ function handlesAt(centre: Seen, corners: Seen[]): Point | null {
   }
 }
 
-export function Guides({ session, writing }: { session: Session, writing: boolean }) {
-  const [drawn, setDrawn] = useState<Drawn | null>(null)
+function useEachFrame<T>(session: Session, measure: (screen: (at: Vector3Tuple) => Seen) => T) {
+  const [drawn, setDrawn] = useState<T | null>(null)
+
+  const measuring = useRef(measure)
+  measuring.current = measure
 
   useEffect(() => {
     let last = ''
 
     return session.viewer.onFrame(() => {
-      const guides = session.viewer.guides()
-      const screen = (at: Vector3Tuple) => {
+      const next = measuring.current(at => {
         const { x, y, hidden } = session.viewer.toScreen(at)
         return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, hidden }
-      }
-
-      const handlesOf = (handles: ViewerGuides['handles']) => {
-        const at = handles && handlesAt(screen(handles.centre), handles.corners.map(screen))
-        return at && { ...at, plane: handles.plane }
-      }
-
-      const next: Drawn | null = guides && {
-        distances: guides.distances.flatMap(({ from, to, length }) => {
-          const start = screen(from)
-          const end = screen(to)
-          const span = Math.hypot(end.x - start.x, end.y - start.y)
-          if (span < MIN_LINE || start.hidden || end.hidden) return []
-          return [{ from: start, to: end, label: centimetres(length), at: labelAt(start, end) }]
-        }),
-        ghosts: guides.ghosts.map(corners => corners.map(screen)).filter(corners => !corners.some(({ hidden }) => hidden)),
-        handles: handlesOf(guides.handles),
-        hint: guides.doing && hintFor(guides.doing),
-        reading: guides.turn
-          ? { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees, !guides.turn.snapped) }
-          : guides.height && { x: guides.height.x, y: guides.height.y, label: `${centimetres(guides.height.above)} above the floor` },
-      }
+      })
 
       const key = JSON.stringify(next)
       if (key === last) return
@@ -161,6 +143,51 @@ export function Guides({ session, writing }: { session: Session, writing: boolea
       setDrawn(next)
     })
   }, [session])
+
+  return drawn
+}
+
+export function Clashes({ session }: { session: Session }) {
+  const clashes = useEachFrame(session, screen => session.viewer.contacts()
+    .slice(0, CLASHES)
+    .map(({ name, at }) => ({ ...screen(at), name }))
+    .filter(({ hidden }) => !hidden))
+
+  return (
+    <div className="guides" aria-hidden="true">
+      {clashes?.map(({ x, y, name }) => (
+        <span key={name} className="clash" style={{ transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 22px))` }}>
+          {name}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function Guides({ session, writing }: { session: Session, writing: boolean }) {
+  const drawn = useEachFrame(session, (screen): Drawn | null => {
+    const guides = session.viewer.guides()
+    const handlesOf = (handles: ViewerGuides['handles']) => {
+      const at = handles && handlesAt(screen(handles.centre), handles.corners.map(screen))
+      return at && { ...at, plane: handles.plane }
+    }
+
+    return guides && {
+      distances: guides.distances.flatMap(({ from, to, length }) => {
+        const start = screen(from)
+        const end = screen(to)
+        const span = Math.hypot(end.x - start.x, end.y - start.y)
+        if (span < MIN_LINE || start.hidden || end.hidden) return []
+        return [{ from: start, to: end, label: centimetres(length), at: labelAt(start, end) }]
+      }),
+      ghosts: guides.ghosts.map(corners => corners.map(screen)).filter(corners => !corners.some(({ hidden }) => hidden)),
+      handles: handlesOf(guides.handles),
+      hint: guides.doing && hintFor(guides.doing),
+      reading: guides.turn
+        ? { x: guides.turn.x, y: guides.turn.y, label: degrees(guides.turn.degrees, !guides.turn.snapped) }
+        : guides.height && { x: guides.height.x, y: guides.height.y, label: `${centimetres(guides.height.above)} above the floor` },
+    }
+  })
 
   if (!drawn) return null
 
