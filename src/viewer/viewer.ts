@@ -13,7 +13,7 @@ import { CLASH } from './glow'
 import type { FloorPlane } from './grid'
 import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
-import { createNavigation, EYE, FIELD_OF_VIEW, overviewCamera, planCamera } from './navigation'
+import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
 import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
@@ -27,7 +27,7 @@ import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
 import { createWalls, isCutAway, type WallMode } from './walls'
 
-export { EYE, FIELD_OF_VIEW }
+export { EYES, FIELD_OF_VIEW, TALL }
 
 export type { Arranged, Choices, Daylight, Decision, Item, WallMode }
 
@@ -767,8 +767,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setDaylight: stage.setDaylight,
     setLights,
     emits,
-    height: () => navigation.height() - floor(),
-    setHeight: (height: number) => navigation.setHeight(floor() + height),
+    height: () => (navigation.height() - floor()) / EYES,
+    setHeight: (height: number) => navigation.setHeight(floor() + height * EYES),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(house(), floor()),

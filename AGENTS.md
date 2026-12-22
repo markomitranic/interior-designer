@@ -2,6 +2,13 @@
 
 Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](public/llms.txt) before you touch the demo. That file is the guide every project gets as its `AGENTS.md`, and its standard is the bar for the demo in [`src/demo/`](src/demo) too: every new project starts as a copy of the demo, so whatever the demo gets away with, every agent after you will copy.
 
+## True to life
+
+**It is crucial, for this project and every other, that dimensions are accurate and true to life.** Every model is 1:1 with the real place: 1 unit is 1 metre, and nothing is scaled to look right.
+
+- Sizes come from a tape measure, a drawing, a maker's page or a photo solved against a known size, never from what looks about right.
+- Heights the app shows a person mean what they say. "Your height" is how tall the person is, and their eyes are at 93% of it ([`src/viewer/navigation.ts`](src/viewer/navigation.ts)).
+
 ## The demo
 
 - A named product is that exact product. Use the maker's own model (IKEA's rotera endpoint in `llms.txt`, Herman Miller's planning files converted with Blender) and load it through `src/demo/models.js`. Never swap in a lookalike, and never rename an object to hide a swap. When no model exists, build it from the maker's measured drawings and photos, and say what you couldn't match.

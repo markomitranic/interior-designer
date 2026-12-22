@@ -260,8 +260,8 @@ async function middleOf(page: Page, project: Project, look: { from: number[], at
   return middleOfPicture(page, project, 'look-1.png')
 }
 
-for (const [start, [x, z]] of Object.entries({ 'leaving the floor plan': [0, -1.58], 'resetting the camera': [-0.59, -1.46] })) {
-  test(`zooming all the way in after ${start} puts you 175 cm above the floor, however deep the foundations go`, async ({ page }) => {
+for (const [start, [x, z]] of Object.entries({ 'leaving the floor plan': [0, -1.47], 'resetting the camera': [-0.55, -1.36] })) {
+  test(`zooming all the way in after ${start} puts your eyes where someone 175 cm tall has them, however deep the foundations go`, async ({ page }) => {
     const project = await openProject(page, 'Eye height', {
       'scene.js': scene(`
 const block = (name, size, at, color) => {
@@ -273,7 +273,7 @@ const block = (name, size, at, color) => {
 
 export default new THREE.Group().add(
   block('Foundations', [12, 3, 12], [0, -1.5, 0], '#00ff00'),
-  block('Where someone 175 cm tall looks', [0.5, 0.01, 0.5], [${x}, 0.005, ${z}], '#ff0000'),
+  block('Where someone 175 cm tall looks', [0.15, 0.01, 0.15], [${x}, 0.005, ${z}], '#ff0000'),
 )
 `),
     })

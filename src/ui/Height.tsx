@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { Session } from '../session/session'
-import { EYE } from '../viewer/viewer'
+import { EYES, TALL } from '../viewer/viewer'
 import './Height.css'
 
 const TOP = 300
@@ -18,9 +18,9 @@ export function Height({ session }: { session: Session }) {
   return (
     <div className="height" title="Double-click for 175 cm">
       {marks.map(mark => (
-        <i key={mark} className={mark === EYE * 100 ? 'eye' : undefined} style={{ '--near': Math.exp(-(((mark - placed) / NEAR) ** 2)) } as CSSProperties} />
+        <i key={mark} className={mark === TALL * 100 ? 'eye' : undefined} style={{ '--near': Math.exp(-(((mark - placed) / NEAR) ** 2)) } as CSSProperties} />
       ))}
-      <output style={{ top: `${(1 - placed / TOP) * 100}%` }}>{height} cm</output>
+      <output style={{ top: `${(1 - placed / TOP) * 100}%` }}>{height} cm tall<small>eyes at {Math.round(height * EYES)} cm</small></output>
       <input
         type="range"
         aria-label="Your height"
@@ -29,7 +29,7 @@ export function Height({ session }: { session: Session }) {
         max={TOP}
         step={5}
         onChange={event => session.viewer.setHeight(event.target.valueAsNumber / 100)}
-        onDoubleClick={() => session.viewer.setHeight(EYE)}
+        onDoubleClick={() => session.viewer.setHeight(TALL)}
         onPointerUp={event => event.currentTarget.blur()}
       />
     </div>

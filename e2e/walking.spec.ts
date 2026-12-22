@@ -185,7 +185,7 @@ test('from above, View shows the roof whatever the walls are set to, and Edit ta
 
   expect(await green()).toBe(false)
   await enter(page)
-  await expect(page.locator('.height output')).not.toHaveText('175 cm')
+  await expect(page.locator('.height output')).not.toContainText('175 cm tall')
   expect(await green()).toBe(true)
 
   await leave(page)
@@ -220,7 +220,7 @@ test('going into View lets go of what was selected', async ({ page }) => {
   await expect(page.getByTestId('details')).toHaveCount(0)
 })
 
-test('the height slider starts at 175 cm, and lowering it puts you under what you were looking over', async ({ page }) => {
+test('the height slider starts at 175 cm tall, and lowering it puts you under what you were looking over', async ({ page }) => {
   const project = await openProject(page, 'Height', {
     'scene.js': scene(`
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
@@ -244,7 +244,7 @@ export default new THREE.Group().add(floor, shelf)
   }).toPass({ timeout: 8_000 })
 
   await height.fill('50')
-  await expect(page.getByText('50 cm', { exact: true })).toBeVisible()
+  await expect(page.locator('.height output')).toHaveText('50 cm talleyes at 47 cm')
   await expect(async () => {
     const { red, green } = await middleOfPicture(page, project, 'view.png')
     expect(red).toBeGreaterThan(green + 60)
