@@ -18,12 +18,13 @@ import { createPieces, copyPiece, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
 import './raycast'
-import { measureTo, visiblePart, type Measured } from './ruler'
+import { lineOf, measureTo, visiblePart, type Anchor, type End, type Keys, type Measured, type Reading, type Tape } from './ruler'
+import { snapTo } from './snap'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
-import { createWalls, isClippedAway, type WallMode } from './walls'
+import { createWalls, isCutAway, type WallMode } from './walls'
 
 export { EYE, FIELD_OF_VIEW }
 
@@ -386,15 +387,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.toFloor(floor())
   }
 
-  function hitAt(clientX: number, clientY: number) {
-    if (!model) return null
-
+  function hitAt(clientX: number, clientY: number, objects = model ? onThePlot(model) : []) {
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(pointerOf(canvas, clientX, clientY), navigation.camera())
 
     return raycaster
-      .intersectObjects(onThePlot(model), false)
-      .find(candidate => !isClippedAway(candidate)) ?? null
+      .intersectObjects(objects, false)
+      .find(({ object, point }) => !isCutAway(object, point)) ?? null
   }
 
   function pick(clientX: number, clientY: number) {
@@ -409,10 +408,38 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return { object: named, point: metres(hit.point) }
   }
 
-  function measure(clientX: number, clientY: number, from: THREE.Vector3Tuple | null, straight: boolean) {
-    const hit = hitAt(clientX, clientY)
+  function endAt(at: THREE.Vector3Tuple, object: THREE.Object3D): End {
+    const piece = pieces.pieceOf(object)
+    const name = piece && pieces.nameOf(piece)
+    const offset = name && offsetIn(name, at)
+    return { at, ...(offset && { on: { object: name, offset } }) }
+  }
+
+  function measure(clientX: number, clientY: number, from: End | null, { shiftKey, ctrlKey }: Keys): Reading | null {
+    if (!model) return null
+
+    const objects = onThePlot(model)
+    const cast = (x: number, y: number) => hitAt(x, y, objects)
+    const caught = ctrlKey ? null : snapTo(clientX, clientY, { canvas, camera: navigation.camera(), pieces, cast })
+    const hit = caught ?? cast(clientX, clientY)
     if (!hit) return null
-    return metres(from ? measureTo(new THREE.Vector3(...from), hit.point, navigation.isFlat(), straight) : hit.point)
+
+    const { to, axis } = from ? measureTo(new THREE.Vector3(...from.at), hit.point, navigation.isFlat(), shiftKey) : { to: hit.point }
+    return { end: endAt(metres(to), hit.object), axis, caught: caught && { kind: caught.kind, at: metres(caught.point) } }
+  }
+
+  function heldAt(at: THREE.Vector3Tuple, on: Anchor | undefined, floor: number) {
+    if (!on) return floor === level ? at : null
+
+    const piece = pieces.standing(on.object)
+    if (!piece || !isShown(piece) || (levelOf(piece) ?? 0) !== level) return null
+    return metres(piece.localToWorld(new THREE.Vector3(...on.offset)))
+  }
+
+  function tapeLine(tape: Tape) {
+    const from = heldAt(tape.from, tape.fromOn, tape.level)
+    const to = heldAt(tape.to, tape.toOn, tape.level)
+    return from && to && lineOf(tape, { from, to })
   }
 
   function describe(object: THREE.Object3D): Described {
@@ -720,6 +747,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     isWalking: navigation.isWalking,
     pick,
     measure,
+    tapeLine,
     goTo,
     isRoof,
     isUnderRoof,

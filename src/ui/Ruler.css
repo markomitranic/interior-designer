@@ -40,8 +40,8 @@
 
 .ruler-start {
   position: absolute;
-  top: -4px;
-  left: -4px;
+  top: 0;
+  left: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -49,10 +49,25 @@
   box-shadow: 0 0 0 1.5px #fff;
 }
 
+.ruler-caught {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--enamel);
+  box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff;
+}
+
+.ruler-caught.edge {
+  border-radius: 50%;
+}
+
 .overlays.measuring .pin {
   pointer-events: none;
 }
 
 .placing-hint span {
+  white-space: nowrap;
   color: var(--muted);
 }

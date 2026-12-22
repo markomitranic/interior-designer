@@ -15,7 +15,7 @@ const anywhere = [
   ['C', 'Walls down, cut, up, or with the roof'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],
-  ['M', 'Measure, ⇧ for a straight line'],
+  ['M', 'Measure. ⇧ keeps it straight, Ctrl stops snapping'],
   ['P', 'Edit or View'],
   ['B', 'Hide the sidebar'],
   ['H', 'History'],

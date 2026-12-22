@@ -281,7 +281,7 @@ After each edit, wait until `.studio/status.json` is newer than your edit, then 
 - `.studio/overview.png`: the whole model from above at an angle, always from the same direction, with the walls the way the person has them set.
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.
 - `.studio/selection.json`: the object the person last clicked, and the exact point on it.
-- `.studio/measurements.json`: the tapes the person has left in the model to measure something, each `from` one point `to` another in metres, on floor `level`. The app writes it; don't edit it.
+- `.studio/measurements.json`: the tapes the person has left in the model to measure something, each `from` one point `to` another in metres, on floor `level`. `fromOn` and `toOn` name the piece an end sits on: that end moves with the piece, so `from` and `to` say only where it was when placed. The app writes it; don't edit it.
 - `layout.json`: where the person has put the pieces. Read it again before you change it.
 
 ### Close-ups

@@ -1,8 +1,8 @@
 import { Ruler as RulerIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { Session } from '../session/session'
-import { lengthOf, type Measured, type Ruler as RulerState } from '../viewer/ruler'
-import { Distances, distanceOnScreen } from './Distances'
+import { lengthOf, type End, type Reading, type Ruler as RulerState } from '../viewer/ruler'
+import { centredOn, Distances, distanceOnScreen } from './Distances'
 import { useEachFrame } from './useEachFrame'
 import './Ruler.css'
 
@@ -18,60 +18,67 @@ export function RulerButton({ session, measuring }: { session: Session, measurin
 export function Ruler({ session, ruler: { from } }: { session: Session, ruler: RulerState }) {
   return (
     <>
-      {from && <Stretching key={from.join()} session={session} from={from} />}
+      <Live key={from?.at.join()} session={session} from={from} />
       <div className="placing-hint glass">
-        {from ? <>Click where it ends <span><kbd>⇧</kbd> Straight</span></> : 'Click where to measure from'}
+        {from ? 'Click where it ends' : 'Click where to measure from'}
+        {from && <span><kbd>⇧</kbd> Straight</span>}
+        <span><kbd>Ctrl</kbd> No snapping</span>
         <kbd>Esc</kbd>
       </div>
     </>
   )
 }
 
-function Stretching({ session, from }: { session: Session, from: Measured['from'] }) {
-  const pointer = useRef({ x: 0, y: 0, onStage: false, straight: false })
-  const to = useRef<Measured['to'] | null>(from)
+function Live({ session, from }: { session: Session, from: End | null }) {
+  const pointer = useRef({ clientX: 0, clientY: 0, shiftKey: false, ctrlKey: false, onStage: false })
+  const reading = useRef<Reading | null>(null)
   const stale = useRef(false)
 
   useEffect(() => {
-    const follow = ({ clientX, clientY, target, shiftKey }: PointerEvent) => {
-      pointer.current = { x: clientX, y: clientY, onStage: target instanceof HTMLCanvasElement, straight: shiftKey }
+    const follow = ({ clientX, clientY, shiftKey, ctrlKey, target }: PointerEvent) => {
+      pointer.current = { clientX, clientY, shiftKey, ctrlKey, onStage: target instanceof HTMLCanvasElement }
       stale.current = true
     }
 
-    const straighten = ({ key, type }: KeyboardEvent) => {
-      if (key !== 'Shift') return
-      pointer.current.straight = type === 'keydown'
+    const switchKeys = ({ shiftKey, ctrlKey }: KeyboardEvent) => {
+      Object.assign(pointer.current, { shiftKey, ctrlKey })
       stale.current = true
     }
 
     const stopFollowing = session.viewer.onCameraChange(() => { stale.current = true })
     window.addEventListener('pointermove', follow)
-    window.addEventListener('keydown', straighten)
-    window.addEventListener('keyup', straighten)
+    window.addEventListener('keydown', switchKeys)
+    window.addEventListener('keyup', switchKeys)
     return () => {
       stopFollowing()
       window.removeEventListener('pointermove', follow)
-      window.removeEventListener('keydown', straighten)
-      window.removeEventListener('keyup', straighten)
+      window.removeEventListener('keydown', switchKeys)
+      window.removeEventListener('keyup', switchKeys)
     }
   }, [session])
 
   const drawn = useEachFrame(session, screen => {
-    const { x, y, onStage, straight } = pointer.current
-    if (stale.current) to.current = onStage ? session.viewer.measure(x, y, from, straight) : null
+    const { clientX, clientY, onStage, ...keys } = pointer.current
+    if (stale.current) reading.current = onStage ? session.viewer.measure(clientX, clientY, from, keys) : null
     stale.current = false
 
-    const line = to.current && { from, to: to.current }
-    return { distances: line ? distanceOnScreen(session.viewer, line, lengthOf(line), 0) : [], start: screen(from) }
+    const now = reading.current
+    const line = from && now && { from: from.at, to: now.end.at }
+    return {
+      distances: line ? distanceOnScreen(session.viewer, line, lengthOf(line), 0) : [],
+      start: from && screen(from.at),
+      caught: now?.caught ? { ...screen(now.caught.at), kind: now.caught.kind } : null,
+    }
   })
 
   if (!drawn) return null
-  const { distances, start } = drawn
+  const { distances, start, caught } = drawn
 
   return (
     <div className="guides ruler" role="group" aria-label="New measurement">
       <Distances distances={distances} />
-      {!start.hidden && <span className="ruler-start" style={{ transform: `translate3d(${start.x}px, ${start.y}px, 0)` }} />}
+      {start && !start.hidden && <span className="ruler-start" style={centredOn(start)} />}
+      {caught && !caught.hidden && <span className={`ruler-caught ${caught.kind}`} style={centredOn(caught)} />}
     </div>
   )
 }

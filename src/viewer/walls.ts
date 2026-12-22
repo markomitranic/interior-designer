@@ -181,8 +181,8 @@ export function createWalls(model: THREE.Object3D, recast: () => void) {
   return { count: walls.length, survey, raise, update, forTracing, dispose }
 }
 
-export function isClippedAway(hit: THREE.Intersection) {
-  const material = (hit.object as THREE.Mesh).material
+export function isCutAway(object: THREE.Object3D, point: THREE.Vector3) {
+  const material = (object as THREE.Mesh).material
   const first = Array.isArray(material) ? material[0] : material
-  return first?.clippingPlanes?.some(plane => plane.distanceToPoint(hit.point) < 0) ?? false
+  return first?.clippingPlanes?.some(plane => plane.distanceToPoint(point) < 0) ?? false
 }

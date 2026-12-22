@@ -8,12 +8,12 @@ import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapsh
 import { readChoices, writeChoices } from '../studio/choices'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
 import { deleteTodo, isNote, markDone, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
-import { readTapes, writeTapes, type Tape } from '../studio/tapes'
+import { readTapes, writeTapes } from '../studio/tapes'
 import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { createViewer, FIELD_OF_VIEW, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
-import { lengthOf, type Ruler } from '../viewer/ruler'
+import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
 export type Selection = Described & { point: Vector3Tuple, brightness: number | null }
@@ -517,20 +517,23 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const addTape = (tape: Tape) => setTapes([...store.get().tapes, tape])
 
-  function measure({ from }: Ruler, clientX: number, clientY: number, straight: boolean) {
-    const point = viewer.measure(clientX, clientY, from, straight)
-    if (!point) return
-    if (!from) return store.set({ ruler: { from: point } })
-    if (lengthOf({ from, to: point }) < SHORTEST_TAPE) return
+  function measure({ from }: Ruler, clientX: number, clientY: number, keys: Keys) {
+    const reading = viewer.measure(clientX, clientY, from, keys)
+    if (!reading) return
 
-    addTape({ id: crypto.randomUUID(), from, to: point, level: store.get().level })
+    const { end, axis } = reading
+    if (!from) return store.set({ ruler: { from: end } })
+    if (lengthOf({ from: from.at, to: end.at }) < SHORTEST_TAPE) return
+
+    const onOnePiece = from.on !== undefined && from.on.object === end.on?.object
+    addTape({ id: crypto.randomUUID(), level: store.get().level, from: from.at, to: end.at, fromOn: from.on, toOn: end.on, axis: onOnePiece ? undefined : axis })
     store.set({ ruler: { from: null } })
   }
 
-  function click(clientX: number, clientY: number, shift: boolean) {
+  function click({ clientX, clientY, shiftKey: shift, ctrlKey }: PointerEvent) {
     const { ruler, tape } = store.get()
     if (tape) store.set({ tape: null })
-    if (ruler) return measure(ruler, clientX, clientY, shift)
+    if (ruler) return measure(ruler, clientX, clientY, { shiftKey: shift, ctrlKey })
 
     const hit = viewer.pick(clientX, clientY)
 
@@ -644,7 +647,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const clicked = pressed && event.button === 0 && travel <= CLICK_SLOP
     pressed = false
     if (!clicked) return
-    click(event.clientX, event.clientY, event.shiftKey)
+    click(event)
   }
 
   function focus(event: MouseEvent) {

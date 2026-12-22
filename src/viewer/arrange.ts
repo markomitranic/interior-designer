@@ -5,6 +5,7 @@ import { boxAround, isShown, ownBox } from './bounds'
 import { createHold, footprintOf, type Hold } from './hold'
 import type { Landing } from './landing'
 import { placementOf, put, tuple, type Pieces } from './pieces'
+import { metresPerPixel } from './scale'
 
 export type Action = 'move' | 'lift' | 'turn'
 
@@ -120,18 +121,11 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
     return front && selected.includes(front) ? found.point : null
   }
 
-  function metresPerPixel(at: THREE.Vector3) {
-    const seen = camera()
-    if (seen instanceof THREE.OrthographicCamera) return (seen.top - seen.bottom) / seen.zoom / canvas.clientHeight
-    const eye = seen.getWorldPosition(new THREE.Vector3())
-    return at.distanceTo(eye) * 2 * Math.tan(THREE.MathUtils.degToRad((seen as THREE.PerspectiveCamera).fov) / 2) / canvas.clientHeight
-  }
-
   function risePerPixel(at: THREE.Vector3) {
     if (isFlat()) return 0
     const raised = at.clone().setY(at.y + STEP).project(camera())
     const pixels = (raised.y - at.clone().project(camera()).y) * canvas.clientHeight / 2
-    return STEP / Math.max(pixels, STEEPEST * STEP / metresPerPixel(at))
+    return STEP / Math.max(pixels, STEEPEST * STEP / metresPerPixel(camera(), canvas, at))
   }
 
   function trackFrom(grabbed: THREE.Vector3, startX: number, startY: number): Track {
@@ -145,7 +139,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       }
     }
 
-    const perPixel = metresPerPixel(grabbed)
+    const perPixel = metresPerPixel(camera(), canvas, grabbed)
     const right = new THREE.Vector3().setFromMatrixColumn(camera().matrixWorld, 0).setY(0).normalize()
     const ahead = new THREE.Vector3().crossVectors(UP, right)
     return (clientX, clientY) => grabbed.clone()
@@ -187,7 +181,7 @@ export function createArrange({ canvas, camera, pieces, landing, hit, invalidate
       held: false,
       track: trackFrom(grabbed, event.clientX, event.clientY),
       slide: !isFlat() && isHung() ? landing.slide(selected[0], event.clientX, event.clientY) : null,
-      hold: createHold(pieces, selected, THREE.MathUtils.clamp(metresPerPixel(grabbed) * PUSH_THROUGH.pixels, PUSH_THROUGH.least, PUSH_THROUGH.most)),
+      hold: createHold(pieces, selected, THREE.MathUtils.clamp(metresPerPixel(camera(), canvas, grabbed) * PUSH_THROUGH.pixels, PUSH_THROUGH.least, PUSH_THROUGH.most)),
       hung: isHung(),
       atWall: false,
       starts: selected.map(piece => ({ piece, from: placementOf(piece) })),

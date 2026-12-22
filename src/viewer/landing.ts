@@ -5,7 +5,7 @@ import { boxAround, measuredBox } from './bounds'
 import { againstWall, createHold, GAP, type Hold } from './hold'
 import { floorOf, levelOf } from './levels'
 import { placementOf, put, tuple, type Pieces } from './pieces'
-import { isClippedAway } from './walls'
+import { isCutAway } from './walls'
 
 type Options = {
   canvas: HTMLCanvasElement
@@ -57,7 +57,7 @@ export function createLanding({ canvas, camera, pieces }: Options) {
   }
 
   function onWall(ray: THREE.Raycaster, surfaces: THREE.Object3D[]) {
-    const hit = ray.intersectObjects(surfaces, false).find(candidate => !isClippedAway(candidate))
+    const hit = ray.intersectObjects(surfaces, false).find(({ object, point }) => !isCutAway(object, point))
     if (!hit) return null
 
     const normal = normalOf(hit)
@@ -97,7 +97,7 @@ export function createLanding({ canvas, camera, pieces }: Options) {
     }
 
     return (hit: THREE.Intersection) => {
-      if (isClippedAway(hit) || seeThrough(hit.object as THREE.Mesh) || Math.abs(normalOf(hit).y) < FLAT_ENOUGH) return false
+      if (isCutAway(hit.object, hit.point) || seeThrough(hit.object as THREE.Mesh) || Math.abs(normalOf(hit).y) < FLAT_ENOUGH) return false
       const other = pieces.pieceOf(hit.object)
       return !other || small || isLow(other)
     }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { folder, note, openProject, scene, togglePlan } from './folder'
+import { folder, note, openProject, scene, togglePlan, type Files } from './folder'
 
 const spots = {
   'scene.js': scene(`
@@ -17,10 +17,12 @@ export default new THREE.Group().add(
 `),
 }
 
+const movable = { ...spots, 'layout.json': JSON.stringify({ objects: { Table: { at: [1, 0.5, -2], turn: 0 } }, groups: {} }) }
+
 const ON_THE_FLOOR = 'To-do 1'
 const ON_THE_TABLE = 'To-do 2'
 
-async function openSpots(page: Page, name: string, files = spots) {
+async function openSpots(page: Page, name: string, files: Files = spots) {
   const project = await openProject(page, name, files)
   await project.rendered()
   await project.fill(note('a', 'On the floor', { at: [-2, 0, 2], object: 'Floor' }))
@@ -38,6 +40,17 @@ async function pointAt(page: Page, pin: string) {
 async function clickAt(page: Page, pin: string) {
   const { x, y } = await pointAt(page, pin)
   await page.mouse.click(x, y)
+}
+
+async function planOf(page: Page) {
+  const floor = await pointAt(page, ON_THE_FLOOR)
+  const table = await pointAt(page, ON_THE_TABLE)
+  const metre = (table.x - floor.x) / 3
+  return { metre, at: (x: number, z: number) => ({ x: table.x + (x - 1) * metre, y: table.y + (z + 2) * metre }) }
+}
+
+async function clickBeside(page: Page, { x, y }: { x: number, y: number }, right: number, down: number) {
+  await page.mouse.click(x + right, y + down)
 }
 
 const labels = (page: Page) => page.getByRole('group', { name: /measurement/i }).getByText(/^\d+ cm$/)
@@ -76,6 +89,107 @@ test('in 3D the ruler measures heights too', async ({ page }) => {
   await clickAt(page, ON_THE_FLOOR)
   await clickAt(page, ON_THE_TABLE)
   await expectLength(page, 510)
+})
+
+test('the ruler catches corners and edges near the pointer, and Ctrl lets go of them', async ({ page }) => {
+  await openSpots(page, 'Catching corners')
+  const { at } = await planOf(page)
+
+  await page.keyboard.press('m')
+  await clickBeside(page, at(0.5, -2.5), -5, -4)
+  await clickBeside(page, at(1.5, -2.5), 5, -4)
+  await expect(labels(page)).toHaveText(['100 cm'])
+
+  await clickBeside(page, at(0.5, -1.8), -4, 0)
+  await page.keyboard.down('Shift')
+  await clickBeside(page, at(1.5, -1.8), 4, 0)
+  await page.keyboard.up('Shift')
+  await expect(labels(page)).toHaveText(['100 cm', '100 cm'])
+
+  await page.keyboard.down('Control')
+  await clickBeside(page, at(0.5, -1.5), -5, 5)
+  await clickBeside(page, at(1.5, -1.5), 5, 5)
+  await page.keyboard.up('Control')
+  await expect(labels(page)).toHaveCount(3)
+  expect((await measured(page))[2]).toBeGreaterThan(105)
+})
+
+test('in 3D the ruler catches the corners of a piece with rounded edges', async ({ page }) => {
+  await openSpots(page, 'Catching corners in 3D', {
+    'scene.js': `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'\n${spots['scene.js'].replace('THREE.BoxGeometry(...size)', 'RoundedBoxGeometry(...size, 4, 0.01)')}`,
+  })
+  await page.keyboard.press('m')
+  const { at } = await planOf(page)
+  await clickBeside(page, at(0.5, -1.5), -4, 4)
+  await clickBeside(page, at(1.5, -1.5), 4, 4)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  await togglePlan(page)
+  await expect(labels(page)).toHaveText(['100 cm'])
+  const ends = await page.getByRole('group', { name: 'Measurements' }).locator('line').first().evaluate((line: SVGLineElement) => {
+    const { left, top } = line.ownerSVGElement!.getBoundingClientRect()
+    return [
+      { x: left + line.x1.baseVal.value, y: top + line.y1.baseVal.value },
+      { x: left + line.x2.baseVal.value, y: top + line.y2.baseVal.value },
+    ]
+  })
+
+  await page.keyboard.press('m')
+  await clickBeside(page, ends[0], 3, -4)
+  await clickBeside(page, ends[1], -3, -4)
+  await expect(labels(page)).toHaveText(['100 cm', '100 cm'])
+})
+
+test('a tape moves along with the furniture it was placed on', async ({ page }) => {
+  const project = await openSpots(page, 'Moving a measured table', movable)
+  const { at, metre } = await planOf(page)
+
+  await page.keyboard.press('m')
+  await clickAt(page, ON_THE_FLOOR)
+  await clickAt(page, ON_THE_TABLE)
+  await clickBeside(page, at(0.5, -2.5), -3, -3)
+  await clickBeside(page, at(1.5, -2.5), 3, -3)
+  await expect(labels(page)).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  const grip = at(1.3, -1.7)
+  await page.mouse.click(grip.x, grip.y)
+  await page.mouse.move(grip.x, grip.y)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + metre, grip.y, { steps: 12 })
+  await expect.poll(async () => Math.abs((await measured(page))[0] - 566)).toBeLessThanOrEqual(6)
+  expect((await measured(page))[1]).toBe(100)
+  await page.mouse.up()
+
+  await expect.poll(async () => (await project.layout()).objects.Table.at[0]).toBeGreaterThan(1.9)
+  await page.reload()
+  await expect.poll(async () => Math.abs((await measured(page))[0] - 566)).toBeLessThanOrEqual(6)
+})
+
+test('a straight tape stays straight when its furniture moves sideways', async ({ page }) => {
+  await openSpots(page, 'Staying straight', movable)
+  const { at, metre } = await planOf(page)
+
+  await page.keyboard.press('m')
+  await page.keyboard.down('Shift')
+  await clickBeside(page, at(1.2, 1), 0, 0)
+  await clickBeside(page, at(1.2, -1.5), 0, 3)
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expectLength(page, 250)
+  const before = (await labels(page).boundingBox())!
+
+  const grip = at(0.8, -2.2)
+  await page.mouse.click(grip.x, grip.y)
+  await page.mouse.move(grip.x, grip.y)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + metre, grip.y, { steps: 12 })
+  await expect.poll(async () => (await labels(page).boundingBox())!.x - before.x).toBeGreaterThan(metre * 0.9)
+  await expectLength(page, 250)
+  await page.mouse.up()
 })
 
 test('a tape stays after the ruler is put away and the project reopens, but not in View', async ({ page }) => {

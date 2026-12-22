@@ -1,7 +1,6 @@
 import { X } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
-import type { Tape } from '../studio/tapes'
-import { lengthOf } from '../viewer/ruler'
+import { lengthOf, type Tape } from '../viewer/ruler'
 import { centredOn, distanceOnScreen, Lines } from './Distances'
 import { toast } from './toast'
 import { useEachFrame } from './useEachFrame'
@@ -12,11 +11,17 @@ export function removeTape(session: Session, tape: Tape) {
   toast('Measurement removed', { action: { label: 'Undo', run: () => session.addTape(tape) } })
 }
 
-export function Tapes({ session, state: { tapes, tape: open, level, walls, inside } }: { session: Session, state: SessionState }) {
+export function Tapes({ session, state: { tapes, tape: open, walls, inside } }: { session: Session, state: SessionState }) {
   const { viewer } = session
   const roofed = walls === 'roof' && !inside
-  const showing = tapes.filter(tape => tape.level === level && !(roofed && (viewer.isUnderRoof(tape.from) || viewer.isUnderRoof(tape.to))))
-  const drawn = useEachFrame(session, () => showing.flatMap(tape => distanceOnScreen(viewer, tape, lengthOf(tape), 0).map(distance => ({ ...distance, tape }))))
+  const showing = !roofed ? tapes : tapes.filter(tape => {
+    const line = viewer.tapeLine(tape)
+    return line && !viewer.isUnderRoof(line.from) && !viewer.isUnderRoof(line.to)
+  })
+  const drawn = useEachFrame(session, () => showing.flatMap(tape => {
+    const line = viewer.tapeLine(tape)
+    return line ? distanceOnScreen(viewer, line, lengthOf(line), 0).map(distance => ({ ...distance, tape })) : []
+  }))
 
   if (!drawn) return null
 
