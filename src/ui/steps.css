@@ -58,6 +58,13 @@
   text-wrap: pretty;
 }
 
+.chat .ai {
+  justify-self: start;
+  border-radius: 1.2em 1.2em 1.2em 0.3em;
+  background: #fdfdfb;
+  color: #22301d;
+}
+
 .story-walk {
   position: relative;
   height: 100%;

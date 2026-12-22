@@ -48,6 +48,21 @@ test('adding the first project explains the setup before asking for a folder, an
   await expect(page.getByRole('banner')).toContainText('Cellar')
 })
 
+test('scrolling through step 2 brings its three pictures past one after the other', async ({ page }) => {
+  await page.goto('/')
+  const pictures = [/now dark green/, /A flat from above/, /painted sage green/].map(name => page.getByRole('img', { name }))
+  const scrollTo = (share: number) => page.locator('.tour').evaluate((tour, share) => {
+    const page = document.querySelector('.welcome')!
+    page.scrollTo({ top: page.scrollTop + tour.getBoundingClientRect().top + share * (tour.clientHeight - innerHeight), behavior: 'instant' })
+  }, share)
+
+  for (const [index, share] of [0.18, 0.58, 1].entries()) {
+    await scrollTo(share)
+    await expect(pictures[index]).toBeInViewport({ ratio: 0.9 })
+    for (const other of pictures.filter(picture => picture !== pictures[index])) await expect(other).not.toBeInViewport()
+  }
+})
+
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
   const project = await openProject(page, 'Studio')
   await project.rendered()
@@ -72,7 +87,7 @@ test('a project this browser has not opened before asks for trust first', async 
   await expect(page.getByRole('dialog')).toContainText('Only open projects you made yourself')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Design your home with your AI.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Give your own AI a 3D playground.' })).toBeVisible()
 
   await addFirstProject(page)
   await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
@@ -173,7 +188,7 @@ test('the last project opens again after a reload, and switching goes back to th
   await expect(page.getByRole('button', { name: /^Bedroom/ })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Design your home with your AI.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Give your own AI a 3D playground.' })).toBeVisible()
 })
 
 test('the demo room is the one main button in sight on a laptop, without scrolling', async ({ page }) => {

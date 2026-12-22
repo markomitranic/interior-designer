@@ -9,6 +9,7 @@ import rhododendron from './garden/rhododendron.webp'
 import sitting from './garden/sitting.webp'
 import { Stones, type Stone } from './Stones'
 import { story } from './steps'
+import { Tour } from './Tour'
 import './Storyline.css'
 
 const across: Stone[] = [
@@ -57,12 +58,16 @@ export function Storyline({ children }: { children: ReactNode }) {
       <ol>
         {story.map((step, index) => (
           <li key={step.title}>
-            <div className="step-picture">{step.picture}</div>
-            <div className="story-text">
-              <h3><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h3>
-              <p>{step.text}</p>
-              {step.more}
-            </div>
+            {step.scenes ? <Tour number={index + 1} title={step.title} text={step.text} scenes={step.scenes} /> : (
+              <>
+                <div className="step-picture">{step.picture}</div>
+                <div className="story-text">
+                  <h3><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h3>
+                  <p>{step.text}</p>
+                  {step.more}
+                </div>
+              </>
+            )}
             <Stones stones={index === story.length - 1 ? home : across} width={440} height={176} />
             <div className="planted" aria-hidden="true">{planted[index]}</div>
           </li>

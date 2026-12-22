@@ -108,6 +108,12 @@
   text-wrap: pretty;
 }
 
+.facts {
+  margin: 16px 0 0;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
 .welcome .button {
   height: 50px;
   padding: 0 22px;

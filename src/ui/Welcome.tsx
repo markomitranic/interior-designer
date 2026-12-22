@@ -129,15 +129,16 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
           </picture>
           <Stones stones={fromTheDoor} width={1440} height={960} />
 
-          <h1>Design your home <br />with your AI.</h1>
+          <h1>Give your own AI <br />a 3D playground.</h1>
 
           <div className="welcome-start">
             <p className="lede">
-              Your project is stored on your computer, and your AI can interact with it and freely build it.
-              No subscriptions and no sign-ups. Just talk to your own Claude Code, Codex, Cursor or Cowork.
+              Design your home with the AI you already use. Tell it about your rooms and your furniture, and it builds them.
+              Then walk inside, move things around and ask for more.
             </p>
 
             {demo}
+            <p className="facts">Free, open source, no subscription, saved on your computer.</p>
 
             {canPick ? (
               <section className="projects" aria-label="Your projects">
