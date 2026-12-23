@@ -1,3 +1,9 @@
+@property --fill {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 .bench {
   position: relative;
   z-index: 1;
@@ -11,6 +17,7 @@
   position: relative;
 }
 
+.bench-garden,
 .bench-steps {
   display: none;
 }
@@ -23,6 +30,35 @@
 @media (min-height: 640px), (min-width: 901px) and (min-height: 500px) {
   .bench-track {
     height: 320svh;
+    view-timeline: --bench;
+  }
+
+  .bench-garden {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .bench .stones.trail {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+
+  @supports (animation-timeline: view()) {
+    .bench-tabs button {
+      animation: fill linear both;
+      animation-timeline: --bench;
+      animation-range: contain calc(var(--tab) * 25%) contain calc((var(--tab) + 1) * 25%);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .trail image {
+        animation: lay-stone linear both;
+        animation-timeline: --bench;
+        animation-range: cover calc(var(--down) * 76.2% + 0.5%) cover calc(var(--down) * 76.2% + 3%);
+      }
+    }
   }
 
   .bench-steps {
@@ -34,10 +70,12 @@
   .bench-pin {
     position: sticky;
     top: 0;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     height: 100svh;
+    padding-bottom: 84px;
   }
 
   .bench-content {
@@ -60,20 +98,23 @@
 .bench-tabs button {
   height: 46px;
   padding: 0 20px;
+  border: 4px solid transparent;
   border-radius: 7px 7px 0 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.24) var(--fill), transparent 0) padding-box;
   font-size: 17px;
   font-weight: 700;
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
 }
 
 .bench-tabs button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.16);
 }
 
 .bench-tabs button[aria-pressed='true'] {
-  background: var(--fence);
-  color: #123a78;
+  background-color: transparent;
+  background-image: linear-gradient(90deg, #fff var(--fill), #123a78 0), linear-gradient(90deg, #124a9c var(--fill), transparent 0), linear-gradient(var(--fence), var(--fence));
+  background-clip: text, padding-box, border-box;
+  color: transparent;
 }
 
 .bench-board {
@@ -164,10 +205,62 @@
   margin: 18px auto 6px;
 }
 
-.prop-birch {
-  right: calc(var(--metre) * -4.8);
-  top: -40px;
+.bench-garden {
+  --edge: min(-20px, calc((1120px - 100vw) / 2));
+}
+
+.passing-birch {
+  right: max(calc(var(--metre) * -4.6), calc(var(--edge) - var(--metre) * 2.4));
+  top: 9%;
   width: calc(var(--metre) * 5.3);
+}
+
+.passing-fountain {
+  left: calc(var(--metre) * -1.75);
+  top: 27%;
+  width: calc(var(--metre) * 1.32);
+}
+
+.passing-box {
+  left: calc(var(--metre) * -0.95);
+  top: 33%;
+  width: calc(var(--metre) * 0.69);
+}
+
+.passing-bicycle {
+  right: max(calc(var(--metre) * -1.7), var(--edge));
+  top: 36%;
+  width: calc(var(--metre) * 2.35);
+}
+
+.passing-rhododendron {
+  left: calc(var(--metre) * -2.4);
+  top: 48%;
+  width: calc(var(--metre) * 2.25);
+}
+
+.passing-hydrangea {
+  right: max(calc(var(--metre) * -1.5), var(--edge));
+  top: 51%;
+  width: calc(var(--metre) * 1.65);
+}
+
+.passing-sitting {
+  right: max(calc(var(--metre) * -1.5), var(--edge));
+  top: 65%;
+  width: calc(var(--metre) * 1.76);
+}
+
+.passing-apple {
+  left: calc(var(--metre) * -4);
+  top: 68%;
+  width: calc(var(--metre) * 4.5);
+}
+
+.passing-shrub {
+  right: max(calc(var(--metre) * -1.9), var(--edge));
+  top: 84%;
+  width: calc(var(--metre) * 2.25);
 }
 
 @container (max-width: 760px) {
@@ -177,6 +270,10 @@
 
   .bench .section-head p {
     display: none;
+  }
+
+  .bench .stones.trail {
+    translate: 40%;
   }
 
   .bench-tabs {
@@ -235,11 +332,19 @@
     padding: 40px 24px 0;
   }
 
+  .bench .stones {
+    width: 65%;
+  }
+}
+
+@media (max-width: 600px) {
   .bench-pin {
     padding-bottom: 12px;
   }
+}
 
-  .bench .stones {
-    width: 65%;
+@keyframes fill {
+  to {
+    --fill: 100%;
   }
 }

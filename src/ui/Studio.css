@@ -110,10 +110,10 @@
   width: calc(var(--metre) * 1.65);
 }
 
-.prop-bicycle {
+.prop-sitting {
   right: calc(var(--metre) * -2.4);
   bottom: 10px;
-  width: calc(var(--metre) * 2.35);
+  width: calc(var(--metre) * 1.76);
 }
 
 @media (max-width: 900px) {

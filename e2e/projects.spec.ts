@@ -88,6 +88,39 @@ for (const size of [{ width: 1440, height: 800 }, { width: 390, height: 700 }]) 
   })
 }
 
+test('the tabs fill up one after the other while you scroll through the examples', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.goto('/')
+  const fills = () => page.locator('.bench-tabs button').evaluateAll(tabs => tabs.map(tab => Math.round(parseFloat(getComputedStyle(tab).getPropertyValue('--fill')))))
+  await expect.poll(fills).toEqual([0, 0, 0, 0])
+
+  await page.locator('.bench-track').evaluate(track => track.scrollIntoView({ behavior: 'instant' }))
+  await page.locator('.welcome').evaluate(welcome => welcome.scrollBy({ top: innerHeight * 0.55 * 1.5, behavior: 'instant' }))
+  await expect.poll(fills).toEqual([100, 50, 0, 0])
+})
+
+test('Keep scrolling stays at the bottom left after the hero, until the projects', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.goto('/')
+  const cue = page.getByRole('button', { name: 'Keep scrolling' })
+  await expect(cue).toBeHidden()
+
+  await page.locator('.bench-track').evaluate(track => track.scrollIntoView({ behavior: 'instant' }))
+  await expect(cue).toBeInViewport({ ratio: 1 })
+  const { x, y } = (await cue.boundingBox())!
+  expect(x).toBeLessThan(40)
+  expect(y).toBeGreaterThan(700)
+
+  for (const name of ['Furnish', 'Get advice', 'Present']) {
+    await cue.click()
+    await expect(page.getByRole('group', { name: 'Examples' }).getByRole('button', { pressed: true })).toHaveText(name)
+    await page.waitForTimeout(700)
+  }
+
+  await page.locator('#start').evaluate(start => start.scrollIntoView({ behavior: 'instant', block: 'start' }))
+  await expect(cue).toBeHidden()
+})
+
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
   const project = await openProject(page, 'Studio')
   await project.rendered()

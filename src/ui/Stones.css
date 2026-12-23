@@ -15,6 +15,20 @@
   }
 }
 
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .path {
+      view-timeline: --path;
+    }
+
+    .path .stones image {
+      animation: lay-stone linear both;
+      animation-timeline: --path;
+      animation-range: cover calc(6% + var(--stone) * 7%) cover calc(16% + var(--stone) * 7%);
+    }
+  }
+}
+
 @keyframes lay-stone {
   from {
     opacity: 0;

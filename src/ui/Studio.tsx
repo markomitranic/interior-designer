@@ -1,7 +1,7 @@
 import { Layers, MessageSquarePlus, Move, Scissors } from 'lucide-react'
-import bicycle from './garden/bicycle.webp'
 import hydrangea from './garden/hydrangea.webp'
 import rhododendron from './garden/rhododendron.webp'
+import sitting from './garden/sitting.webp'
 import { Stones, type Stone } from './Stones'
 import plan from './story/plan.webp'
 import { StoryWalk } from './StoryWalk'
@@ -48,7 +48,7 @@ export function Studio() {
       <div className="studio-stage">
         <img className="garden-prop prop-rhodo" src={rhododendron} alt="" aria-hidden="true" />
         <img className="garden-prop prop-hydrangea" src={hydrangea} alt="" aria-hidden="true" />
-        <img className="garden-prop prop-bicycle" src={bicycle} alt="" aria-hidden="true" />
+        <img className="garden-prop prop-sitting" src={sitting} alt="" aria-hidden="true" />
 
         <div className="studio-frames">
           <figure className="studio-card">
@@ -83,7 +83,7 @@ export function Studio() {
         </ul>
       </div>
 
-      <Stones stones={onward} width={440} height={150} />
+      <div className="path"><Stones stones={onward} width={440} height={150} /></div>
     </section>
   )
 }

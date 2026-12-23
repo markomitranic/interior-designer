@@ -1,5 +1,5 @@
 import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import type { Folder } from '../folder/files'
 import { agentFilesIn, canPick, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
@@ -41,6 +41,10 @@ const toTheGate: Stone[] = [
   [212, 114, 12],
   [226, 160, -6],
 ]
+
+function scrollOn(event: MouseEvent<HTMLButtonElement>) {
+  event.currentTarget.closest('.welcome')?.scrollBy({ top: innerHeight * 0.6 })
+}
 
 export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   const [recents, setRecents] = useState<Recent[]>([])
@@ -135,23 +139,25 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
           </picture>
           <Stones stones={fromTheDoor} width={1440} height={960} />
 
-          <h1>Design interiors in 3D <br />with your own AI.</h1>
-
-          <div className="welcome-start">
-            <p className="lede">
-              Free CAD app, for the rest of us. <br />
-              Feed your Claude photos, floor plans and links, and it will build custom models for you.
-            </p>
-            <a className="button primary" href="#examples">
-              Keep scrolling
-              <ArrowDown size={20} strokeWidth={2.5} />
-            </a>
+          <div className="painted">
+            <h1>Design interiors in 3D <br />with your own AI.</h1>
+            <p>Free CAD for the rest of us.</p>
           </div>
+
+          <a className="button primary" href="#examples">
+            Keep scrolling
+            <ArrowDown size={20} strokeWidth={2.5} />
+          </a>
         </section>
 
-        <Bench />
-
-        <Studio />
+        <div className="showing">
+          <Bench />
+          <Studio />
+          <button className="button primary keep-scrolling" onClick={scrollOn}>
+            Keep scrolling
+            <ArrowDown size={20} strokeWidth={2.5} />
+          </button>
+        </div>
 
         <section className="start-section" id="start" aria-labelledby="start-title">
           <div className="section-head">
@@ -180,27 +186,29 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
               {canPick ? (
                 <section className="projects" aria-label="Projects">
-                  <h3>{recents.length ? 'Recent projects' : 'Your own project'}</h3>
-                  <ul className="project-list">
-                    {recents.map(recent => (
-                      <li key={recent.id}>
-                        <button className="project" onClick={() => reopen(recent)} disabled={busy}>
-                          <FolderIcon size={18} />
-                          <span className="project-name">{recent.name}</span>
-                          <span className="project-note">{ago(recent.openedAt)}</span>
-                        </button>
-                        <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
-                          <X size={14} />
-                        </button>
-                      </li>
-                    ))}
-                    <li>
-                      <button className="project add" onClick={add} disabled={busy}>
-                        <FolderPlus size={18} />
-                        <span className="project-name">Add a project</span>
-                      </button>
-                    </li>
-                  </ul>
+                  {recents.length > 0 && (
+                    <>
+                      <h3>Recent projects</h3>
+                      <ul className="project-list">
+                        {recents.map(recent => (
+                          <li key={recent.id}>
+                            <button className="project" onClick={() => reopen(recent)} disabled={busy}>
+                              <FolderIcon size={18} />
+                              <span className="project-name">{recent.name}</span>
+                              <span className="project-note">{ago(recent.openedAt)}</span>
+                            </button>
+                            <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
+                              <X size={14} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <button className="button secondary" onClick={add} disabled={busy}>
+                    <FolderPlus size={20} />
+                    Add a project
+                  </button>
                   <ul className="project-notes">
                     <li>Pick any empty folder.</li>
                     <li>Open the same folder in Claude, Codex or any other AI.</li>
@@ -217,7 +225,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             </div>
           </div>
 
-          <div className="garden-end">
+          <div className="garden-end path">
             <img className="garden-prop prop-apple" src={apple} alt="" aria-hidden="true" />
             <Stones stones={toTheGate} width={440} height={190} />
           </div>

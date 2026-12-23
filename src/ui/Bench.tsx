@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Compare } from './Compare'
+import apple from './garden/apple.webp'
+import bicycle from './garden/bicycle.webp'
 import birch from './garden/birch.webp'
+import box from './garden/box.webp'
+import fountain from './garden/fountain.webp'
+import hydrangea from './garden/hydrangea.webp'
+import rhododendron from './garden/rhododendron.webp'
+import sitting from './garden/sitting.webp'
 import { showcase } from './scenes'
-import { Stones, type Stone } from './Stones'
+import { Stones, Trail, type Stone } from './Stones'
 import './Bench.css'
 
 const onward: Stone[] = [
@@ -39,6 +46,19 @@ export function Bench() {
           {showcase.map(({ title }) => <div key={title} />)}
         </div>
 
+        <div className="bench-garden" aria-hidden="true">
+          <Trail />
+          <img className="garden-prop passing-birch" src={birch} alt="" />
+          <img className="garden-prop passing-fountain" src={fountain} alt="" />
+          <img className="garden-prop passing-box" src={box} alt="" />
+          <img className="garden-prop passing-bicycle" src={bicycle} alt="" />
+          <img className="garden-prop passing-rhododendron" src={rhododendron} alt="" />
+          <img className="garden-prop passing-hydrangea" src={hydrangea} alt="" />
+          <img className="garden-prop passing-sitting" src={sitting} alt="" />
+          <img className="garden-prop passing-apple" src={apple} alt="" />
+          <img className="garden-prop passing-shrub" src={rhododendron} alt="" />
+        </div>
+
         <div className="bench-pin">
           <div className="bench-content">
             <div className="section-head">
@@ -47,11 +67,15 @@ export function Bench() {
             </div>
 
             <div className="bench-stage">
-              <img className="garden-prop prop-birch" src={birch} alt="" aria-hidden="true" />
-
               <div className="bench-tabs" role="group" aria-label="Examples">
                 {showcase.map(({ title }, current) => (
-                  <button key={title} type="button" aria-pressed={current === index} onClick={() => choose(current)}>
+                  <button
+                    key={title}
+                    type="button"
+                    style={{ '--tab': current } as CSSProperties}
+                    aria-pressed={current === index}
+                    onClick={() => choose(current)}
+                  >
                     {title}
                   </button>
                 ))}
@@ -77,7 +101,7 @@ export function Bench() {
         </div>
       </div>
 
-      <Stones stones={onward} width={440} height={150} />
+      <div className="path"><Stones stones={onward} width={440} height={150} /></div>
     </section>
   )
 }
