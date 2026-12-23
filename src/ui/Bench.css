@@ -5,7 +5,44 @@
   margin: 0 auto;
   padding: 6px 40px 0;
   container-type: inline-size;
-  scroll-margin-top: 32px;
+}
+
+.bench-track {
+  position: relative;
+}
+
+.bench-steps {
+  display: none;
+}
+
+.bench-steps div {
+  height: 55svh;
+  scroll-margin-top: -25svh;
+}
+
+@media (min-height: 640px), (min-width: 901px) and (min-height: 500px) {
+  .bench-track {
+    height: 320svh;
+  }
+
+  .bench-steps {
+    position: absolute;
+    inset: 0 0 auto;
+    display: block;
+  }
+
+  .bench-pin {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100svh;
+  }
+
+  .bench-content {
+    margin-block: auto;
+  }
 }
 
 .bench-stage {
@@ -43,13 +80,23 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 3.6fr 7.4fr;
-  grid-template-rows: auto 1fr;
   padding: 10px;
   border-radius: 0 6px 6px 6px;
   background: var(--fence);
   box-shadow: var(--cast);
   color: #22301d;
+}
+
+.bench-scene {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: 3.6fr 7.4fr;
+  grid-template-rows: auto 1fr;
+  visibility: hidden;
+}
+
+.bench-scene.current {
+  visibility: visible;
 }
 
 .bench-board :focus-visible {
@@ -69,13 +116,18 @@
   color: #37482f;
 }
 
-.ask-request blockquote {
+.ask-request blockquote,
+.ask-request p {
   margin: 8px 0 0;
   font-size: 21.5px;
   font-weight: 700;
   line-height: 1.28;
   letter-spacing: -0.015em;
   text-wrap: pretty;
+}
+
+.ask-request blockquote {
+  font-style: italic;
 }
 
 .ask-request img {
@@ -119,27 +171,33 @@
 }
 
 @container (max-width: 760px) {
+  .bench .section-head {
+    margin-bottom: 14px;
+  }
+
+  .bench .section-head p {
+    display: none;
+  }
+
   .bench-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    gap: 0;
   }
 
   .bench-tabs button {
+    flex: auto;
     height: 42px;
-    padding: 0 12px;
-    border-radius: 6px;
-    font-size: 15.5px;
-    text-align: left;
+    padding: 0 6px;
+    font-size: 15px;
   }
 
   .bench-board {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto;
-    min-height: 470px;
-    margin-top: 8px;
     padding: 7px;
-    border-radius: 6px;
+    border-radius: 0 0 6px 6px;
+  }
+
+  .bench-scene {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
   }
 
   .ask-request {
@@ -148,14 +206,15 @@
     padding: 12px 10px 14px;
   }
 
-  .ask-request blockquote {
+  .ask-request blockquote,
+  .ask-request p {
     font-size: 19px;
   }
 
   .ask-request img {
-    width: 76px;
-    height: 76px;
-    margin-top: 12px;
+    width: 52px;
+    height: 52px;
+    margin-top: 8px;
   }
 
   .bench-visual {
@@ -174,6 +233,10 @@
 @media (max-width: 900px) {
   .bench {
     padding: 40px 24px 0;
+  }
+
+  .bench-pin {
+    padding-bottom: 12px;
   }
 
   .bench .stones {

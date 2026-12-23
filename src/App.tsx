@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { startServing } from './bridge/serve'
 import { hasPermission } from './folder/files'
 import { resumeProject, type Opened } from './folder/projects'
-import { lastRecent, leaveLast } from './folder/recents'
+import { closeInThisTab, openInThisTab } from './folder/recents'
 import { Toasts } from './ui/toast'
 import { Welcome } from './ui/Welcome'
 
@@ -12,13 +12,17 @@ const Workspace = lazy(() => workspace.then(module => ({ default: module.Workspa
 
 type Boot = { state: 'starting' } | { state: 'ready', resumed: Opened | null } | { state: 'failed', message: string }
 
+const isRefresh = () => performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload')
+
 async function boot(): Promise<Boot> {
   await startServing()
 
-  const last = await lastRecent().catch(() => null)
-  if (!last || !await hasPermission(last.handle).catch(() => false)) return { state: 'ready', resumed: null }
+  if (!isRefresh()) closeInThisTab()
 
-  const resumed = await resumeProject(last.handle).catch(() => null)
+  const open = await openInThisTab().catch(() => null)
+  if (!open || !await hasPermission(open.handle).catch(() => false)) return { state: 'ready', resumed: null }
+
+  const resumed = await resumeProject(open.handle).catch(() => null)
   return { state: 'ready', resumed }
 }
 
@@ -48,8 +52,8 @@ export function App() {
     )
   }
 
-  async function leave() {
-    await leaveLast()
+  function leave() {
+    closeInThisTab()
     setOpened(null)
   }
 

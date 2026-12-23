@@ -51,13 +51,14 @@ test('adding the first project explains the setup before asking for a folder, an
 test('switching examples on the homepage board updates the prompt and before/after comparison', async ({ page }) => {
   await page.goto('/')
   const board = page.locator('.bench')
-  await expect(board.getByRole('button', { name: 'Renovate' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(board).toContainText('Close the kitchen door')
+  await expect(board.getByRole('button', { name: 'Floor plan' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(board.getByText('bad photo of my floor plan')).toBeVisible()
 
   await board.getByRole('button', { name: 'Furnish' }).click()
   await expect(board.getByRole('button', { name: 'Furnish' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(board).toContainText('grandma’s pillow')
-  await expect(board.getByRole('img', { name: /dark green IKEA Söderhamn/ })).toBeVisible()
+  await expect(board.getByText('it has grandma’s pillow on it')).toBeVisible()
+  await expect(board.getByText('bad photo of my floor plan')).toBeHidden()
+  await expect(board.getByRole('img', { name: /beige IKEA Söderhamn/ })).toBeVisible()
 
   const slider = board.getByRole('slider', { name: 'Compare before and after' })
   await expect(slider).toHaveValue('24')
@@ -67,6 +68,25 @@ test('switching examples on the homepage board updates the prompt and before/aft
   await board.getByRole('button', { name: 'Present' }).click()
   await expect(board.getByRole('img', { name: /photorealistic living room/ })).toBeVisible()
 })
+
+for (const size of [{ width: 1440, height: 800 }, { width: 390, height: 700 }]) {
+  test(`scrolling steps through every example while the board stays in view, at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await page.goto('/')
+    const tabs = page.getByRole('group', { name: 'Examples' })
+    const steps = page.locator('.bench-steps > div')
+
+    for (const [index, name] of ['Floor plan', 'Furnish', 'Get advice', 'Present'].entries()) {
+      await steps.nth(index).evaluate(step => step.scrollIntoView({ behavior: 'instant' }))
+      await expect(tabs.getByRole('button', { pressed: true })).toHaveText(name)
+      await expect(tabs).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('.bench-board')).toBeInViewport({ ratio: 1 })
+    }
+
+    await page.getByRole('heading', { name: 'Work directly in the model' }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('heading', { name: 'Work directly in the model' })).toBeInViewport()
+  })
+}
 
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
   const project = await openProject(page, 'Studio')
@@ -183,7 +203,19 @@ test('opening someone else\'s folder names the settings for AI tools it carries'
   await expect(files).toHaveText(['.claude', 'GEMINI.md', 'furniture/CLAUDE.md'])
 })
 
-test('the last project opens again after a reload, and switching goes back to the start', async ({ page }) => {
+test('visiting the app always starts on the homepage, with the last project one click away', async ({ page }) => {
+  await openProject(page, 'Bedroom')
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Design interiors in 3D with your own AI.' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Design interiors in 3D with your own AI.' })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Bedroom/ }).click()
+  await expect(page.getByRole('banner')).toContainText('Bedroom')
+})
+
+test('refreshing the tab keeps the open project, and switching goes back to the start', async ({ page }) => {
   await openProject(page, 'Bedroom')
   await page.reload()
   await expect(page.getByTestId('status')).toBeVisible()

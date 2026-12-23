@@ -23,7 +23,6 @@ test('two projects can be open side by side in two tabs', async ({ page, context
 
   const tab = await context.newPage()
   await tab.goto('/')
-  await tab.getByRole('button', { name: 'Switch project' }).click()
   const second = folder(tab, 'Second')
   await second.fill({ ...manifest, 'scene.js': boxAt(5) })
   await second.offerToPicker()

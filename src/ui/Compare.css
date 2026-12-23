@@ -14,7 +14,7 @@
   background: var(--sunken);
 }
 
-.compare.revealing {
+.current .compare.revealing {
   animation: reveal 1.05s var(--ease) 0.2s backwards;
 }
 

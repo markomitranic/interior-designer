@@ -1,17 +1,16 @@
 import adviceAfter from './story/advice-after.webp'
 import adviceBefore from './story/advice-before.webp'
+import beigeSofa from './story/beige-sofa.webp'
 import cushion from './story/cushion.webp'
-import greenSofa from './story/green-sofa.webp'
+import paperPlan from './story/paper-plan.webp'
 import photo from './story/photo.webp'
+import planBuilt from './story/plan-built.webp'
 import render from './story/render.webp'
-import wallsAfter from './story/walls-after.webp'
-import wallsBefore from './story/walls-before.webp'
 import whiteSofa from './story/white-sofa.webp'
 
 export type ShowcaseScene = {
   title: string
   label: string
-  ask: string
   photo?: string
   photoAlt?: string
   did: string
@@ -19,35 +18,35 @@ export type ShowcaseScene = {
   after: string
   alt: string
   rest: number
-}
+} & ({ quote: string, action?: never } | { action: string, quote?: never })
 
 export const showcase: ShowcaseScene[] = [
   {
-    title: 'Renovate',
-    label: 'You ask your AI',
-    ask: 'Close the kitchen door, open the hallway wall, and add a breakfast bar.',
-    did: 'Write, draw, send links or photos. Your AI has full freedom.',
-    before: wallsBefore,
-    after: wallsAfter,
-    alt: 'A flat from above: the hallway opens straight into the living room with a clear sightline to the balcony and a bar with three stools',
-    rest: 0,
+    title: 'Floor plan',
+    label: '3D AI playground',
+    quote: 'Here’s a bad photo of my floor plan. Can you build it, power outlets and all?',
+    did: 'It reads the sizes off your plan and builds them in 3D. No plan? Photos or a video, plus one measured wall, get you close.',
+    before: paperPlan,
+    after: planBuilt,
+    alt: 'The same flat standing up in 3D on top of its paper floor plan, with every wall, door and power outlet where the plan has it',
+    rest: 46,
   },
   {
     title: 'Furnish',
     label: 'You ask your AI',
-    ask: 'Swap in a green IKEA Söderhamn, with my grandma’s pillow on it.',
+    quote: 'My IKEA Söderhamn is beige. Oh, and it has grandma’s pillow on it, here is a photo.',
     photo: cushion,
     photoAlt: 'Reference photo of a hand-crocheted cushion',
     did: 'A single photo of your grandma’s pillow is enough for the AI to make it.',
     before: whiteSofa,
-    after: greenSofa,
-    alt: 'The living room sofa, now a dark green IKEA Söderhamn with the crocheted cushion modelled from a photo',
+    after: beigeSofa,
+    alt: 'The living room sofa, now a beige IKEA Söderhamn with the crocheted cushion modelled from a photo',
     rest: 24,
   },
   {
     title: 'Get advice',
-    label: 'You ask your AI',
-    ask: 'Something feels off in here. What would you change?',
+    label: 'Brainstorm together',
+    quote: 'Something feels off in here. What would you change?',
     did: 'You’ve got full freedom to move things around. But your AI is also a Feng Shui expert that knows Neufert by heart!',
     before: adviceBefore,
     after: adviceAfter,
@@ -57,7 +56,7 @@ export const showcase: ShowcaseScene[] = [
   {
     title: 'Present',
     label: 'In the app',
-    ask: 'Walk the model in 3D, and export a render.',
+    action: 'Walk the model in 3D, and export a render.',
     did: 'Feed it to any image AI, like Google’s or OpenAI’s, and it will turn it into a photorealistic rendering for you, accurate to all details!',
     before: render,
     after: photo,

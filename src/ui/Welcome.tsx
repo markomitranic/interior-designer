@@ -124,7 +124,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             <span>Interior <br />Designer</span>
           </span>
 
-          {recents.length > 0 && <a className="projects-link" href="#start">Your projects</a>}
+          {recents.length > 0 && <a className="projects-link" href="#start">Recent projects</a>}
         </header>
 
         <section className="welcome-scene">
@@ -139,7 +139,8 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
 
           <div className="welcome-start">
             <p className="lede">
-              A free design app. Feed your Claude photos, floor plans and links, and it will build custom models for you.
+              Free CAD app, for the rest of us. <br />
+              Feed your Claude photos, floor plans and links, and it will build custom models for you.
             </p>
             <a className="button primary" href="#examples">
               Keep scrolling
@@ -162,7 +163,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             <dl className="trust-points">
               <div>
                 <dt>Why a folder?</dt>
-                <dd>It’s the workbench you share with your AI. It builds the files, this page shows them.</dd>
+                <dd>We have no server. Your folder is a private playground you share with your own AI.</dd>
               </div>
               <div>
                 <dt>What can this page see?</dt>
@@ -170,7 +171,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
               </div>
               <div>
                 <dt>Does anything leave my computer?</dt>
-                <dd>This page uploads nothing. Only what you type in the IKEA search goes to IKEA, and your AI app has its own privacy terms.</dd>
+                <dd>We do not track, nor store anything. There are no servers. The page is purely in-browser. You use your own AI.</dd>
               </div>
             </dl>
 
@@ -178,9 +179,9 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
               {demo}
 
               {canPick ? (
-                <section className="projects" aria-label="Your projects">
-                  <h3>Your projects</h3>
-                  <ul>
+                <section className="projects" aria-label="Projects">
+                  <h3>{recents.length ? 'Recent projects' : 'Your own project'}</h3>
+                  <ul className="project-list">
                     {recents.map(recent => (
                       <li key={recent.id}>
                         <button className="project" onClick={() => reopen(recent)} disabled={busy}>
@@ -200,7 +201,11 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
                       </button>
                     </li>
                   </ul>
-                  <p>Pick an empty folder and it starts with a sample room. Then open the same folder in Claude, Codex or Cursor, and say what you want.</p>
+                  <ul className="project-notes">
+                    <li>Pick any empty folder.</li>
+                    <li>Open the same folder in Claude, Codex or any other AI.</li>
+                    <li>All changes are instantly saved.</li>
+                  </ul>
                 </section>
               ) : (
                 <p className="unsupported">

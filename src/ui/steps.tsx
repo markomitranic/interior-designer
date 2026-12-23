@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Prompt } from './Prompt'
 import { LISTEN_PROMPT, PHOTO_PROMPT } from './prompts'
-import greenSofa from './story/green-sofa.webp'
+import beigeSofa from './story/beige-sofa.webp'
 import house from './story/house.webp'
 import photo from './story/photo.webp'
 import render from './story/render.webp'
@@ -24,7 +24,7 @@ export const setup: Step[] = [
     picture: (
       <div className="before-after">
         <img src={whiteSofa} alt="" />
-        <img src={greenSofa} alt="The sofa in the house, now a dark green IKEA Söderhamn with a crocheted cushion modelled from a photo" />
+        <img src={beigeSofa} alt="The sofa in the house, now a beige IKEA Söderhamn with a crocheted cushion modelled from a photo" />
       </div>
     ),
   },

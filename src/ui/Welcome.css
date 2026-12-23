@@ -234,21 +234,24 @@
   font-weight: 700;
 }
 
-.projects ul {
+.project-list {
   margin: 0 -10px;
   padding: 0;
   list-style: none;
 }
 
-.projects > p {
-  margin: 12px 0 0;
+.project-notes {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding-left: 18px;
   font-size: 15.5px;
   line-height: 1.45;
   color: #37482f;
   text-wrap: pretty;
 }
 
-.projects li {
+.project-list li {
   position: relative;
   display: flex;
   align-items: center;
@@ -307,12 +310,12 @@
   color: #22301d;
 }
 
-.projects li:hover .forget,
+.project-list li:hover .forget,
 .forget:focus-visible {
   opacity: 1;
 }
 
-.projects li:has(.forget):hover .project-note {
+.project-list li:has(.forget):hover .project-note {
   opacity: 0;
 }
 

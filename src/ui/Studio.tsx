@@ -1,4 +1,4 @@
-import { Layers, MessageSquarePlus, Move, SlidersHorizontal } from 'lucide-react'
+import { Layers, MessageSquarePlus, Move, Scissors } from 'lucide-react'
 import bicycle from './garden/bicycle.webp'
 import hydrangea from './garden/hydrangea.webp'
 import rhododendron from './garden/rhododendron.webp'
@@ -21,6 +21,11 @@ const capabilities = [
     text: 'A Sims-like camera gets the walls out of the way while you design.',
   },
   {
+    icon: Scissors,
+    title: 'Tailor made',
+    text: 'No 3D library to dig through. Your AI creates custom models from your photos.',
+  },
+  {
     icon: Move,
     title: 'Move and rearrange',
     text: 'Add, remove, drag, rotate, group or set pieces aside.',
@@ -29,11 +34,6 @@ const capabilities = [
     icon: MessageSquarePlus,
     title: 'Pinned notes',
     text: 'Write and draw directly on the model to talk to your AI.',
-  },
-  {
-    icon: SlidersHorizontal,
-    title: 'Layout options',
-    text: 'Ask your AI for advice and suggestions.',
   },
 ]
 
