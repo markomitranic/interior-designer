@@ -185,6 +185,7 @@ function Working(props: ItemProps) {
         <Check size={15} />
       </button>
 
+      {!isOpen && todo.doing && <p className="todo-doing" role="status">{todo.doing}</p>}
       {isOpen && <Thread session={session} todo={todo} />}
     </li>
   )

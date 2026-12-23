@@ -16,7 +16,7 @@ export type Message = { file: string, number: number, author: 'you' | 'ai', text
 
 export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive' | 'done'
 
-export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, kept: string }
+export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, doing: string, kept: string }
 
 export type Draft = { text: string, attachments: Attachment[], view: Blob | null }
 
@@ -59,9 +59,10 @@ async function readTodo(note: Folder): Promise<Todo> {
   const working = claim !== null && claim.lastModified > answeredAt
   const state = names.includes('done') ? 'done' : names.includes('inactive') ? 'inactive' : messages.at(-1)?.author === 'ai' ? 'answered' : working ? 'working' : 'waiting'
 
+  const doing = state === 'working' ? (await claim?.text().catch(() => '') ?? '').trim() : ''
   const kept = state === 'done' ? (await readText(note, 'done').catch(() => '')).trim() : ''
 
-  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, kept }
+  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, doing, kept }
 }
 
 async function readAll(folder: Folder) {

@@ -24,6 +24,7 @@ while :; do
     [ -s "$note$last" ] || continue
 
     touch "${note}working"
+    echo "${last%%-*}" > .studio/heard
     echo "The person is waiting for an answer in $note"
     [ -e "${note}pin.json" ] && echo "--- pin.json" && cat "${note}pin.json"
     for message in $(messages "$note"); do
@@ -31,7 +32,7 @@ while :; do
       cat "$note$message"
     done
     echo "---"
-    echo "Do what the last message asks. The person may write more while you work, so run 'ls $note' before every change and once more before you answer. A newer you-message counts more than the older ones: read it and change course right away, without finishing what it cancels. A 'done' file, or a folder that is gone, means it isn't needed anymore: stop, put back anything half finished and run this script again."
+    echo "Do what the last message asks. When a slow step starts or your plan changes, run 'sh .studio/say \"what you are doing, in a few words\"'. The person sees it in the app, and you hear what they wrote in the meantime, or that the to-do isn't needed anymore. Run it without words before every change and once more before you answer, to hear only that."
     id=${note#notes/}
     echo "The person doesn't see your chat. Your answer in this folder is the only way to reach them, also with a question. When they should choose between options they can see in the model, build those as a decision that belongs to this to-do: decide('Name', { ... }, { todo: '${id%/}' })."
     echo "Answer everything they wrote in one file, numbered one after the last message you read. That is $note$((${last%%-*} + 1))-ai.md if nothing new came in. Then run this script again."

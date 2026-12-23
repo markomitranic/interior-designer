@@ -37,7 +37,7 @@ export function Thread({ session, todo }: { session: Session, todo: Todo }) {
           <small>{message.author === 'ai' ? 'Your AI · ' : ''}{ago(message.sentAt)}</small>
         </li>
       ))}
-      {todo.state === 'working' && <li className="ai thinking" role="status"><p>Working on it<i /><i /><i /></p></li>}
+      {todo.state === 'working' && <li className="ai thinking" role="status"><p>{todo.doing || 'Working on it'}<i /><i /><i /></p></li>}
     </ol>
   )
 }

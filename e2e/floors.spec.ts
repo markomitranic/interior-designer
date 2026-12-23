@@ -70,7 +70,7 @@ test('on an upper floor, everything below it turns greyish', async ({ page }) =>
 
   await page.getByRole('button', { name: '1st' }).click()
   await expect.poll(garden).toBeLessThan(green / 2)
-  expect(await upstairs()).toBeGreaterThan(60)
+  await expect.poll(upstairs).toBeGreaterThan(60)
 
   await page.getByRole('button', { name: 'Ground' }).click()
   await expect.poll(garden).toBeGreaterThan(green * 0.9)

@@ -1,6 +1,7 @@
 import { writeTapes } from '../studio/tapes'
 import { removeEntry, writeFile, type Folder } from './files'
 import listen from './listen.sh?raw'
+import say from './say.sh?raw'
 
 const sources = import.meta.glob<string>('../demo/**/*.{js,json,md}', { query: '?raw', import: 'default', eager: true })
 const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true })
@@ -31,4 +32,5 @@ export async function resetGuide(folder: Folder) {
   await writeFile(folder, 'AGENTS.md', await response.text())
   await writeFile(folder, 'CLAUDE.md', '@AGENTS.md\n')
   await writeFile(folder, '.studio/listen', listen)
+  await writeFile(folder, '.studio/say', say)
 }

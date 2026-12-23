@@ -52,6 +52,8 @@ test('a to-do pinned on the model becomes a conversation with the agent', async 
   await project.write(`${folder}/working`, '')
   await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(working(page)).toHaveText(/Make this 180 cm wide.*Working/)
+  await project.write(`${folder}/working`, 'Looking up the frame sizes\n')
+  await expect(working(page)).toHaveText(/Looking up the frame sizes/)
 
   await project.write(`${folder}/2-ai.md`, 'It is 180 cm wide now. Oak or walnut?')
   await expect(working(page)).toHaveCount(0)

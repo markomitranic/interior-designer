@@ -59,7 +59,7 @@ export function Pins({ session, state, demo }: { session: Session, state: Sessio
             ) : !open && (
               <div className="pin-card glass">
                 <p>{summary(todo.messages.at(-1)!)}</p>
-                <small>{[labels[todo.state], ago(todo.messages.at(-1)!.sentAt)].join(' · ')}</small>
+                <small>{[todo.doing || labels[todo.state], ago(todo.messages.at(-1)!.sentAt)].join(' · ')}</small>
               </div>
             )}
           </Pin>
