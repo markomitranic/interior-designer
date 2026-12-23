@@ -27,7 +27,7 @@ import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
 import { createWalls, isCutAway, type WallMode } from './walls'
 
-export { EYES, FIELD_OF_VIEW, TALL }
+export { FIELD_OF_VIEW, TALL }
 
 export type { Arranged, Choices, Daylight, Decision, Item, WallMode }
 
@@ -164,7 +164,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const printed = new THREE.WebGLRenderTarget(1, 1)
   const darkroom = createFilm(renderer, scene, printed)
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
-  const navigation = createNavigation(canvas, event => arrange.claims(event))
+  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const dimmer = createDimmer()
@@ -404,10 +404,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     aside = createAside(next, everything, recast)
     reveal()
     fit(everything)
-    navigation.setCeiling(ceilingOf(next, storeys.at(-1)!.line))
+    navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
     return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged }
+  }
+
+  function changeFloor(line: number) {
+    level = storeys.find(storey => storey.line === line)!.level
+    reveal()
   }
 
   function setLevel(next: number) {
@@ -767,8 +772,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setDaylight: stage.setDaylight,
     setLights,
     emits,
-    height: () => (navigation.height() - floor()) / EYES,
-    setHeight: (height: number) => navigation.setHeight(floor() + height * EYES),
+    level: () => level,
+    height: (from = level) => (navigation.height() - storeyOn(from).line) / EYES,
+    setHeight: (height: number, from = level) => navigation.setHeight(storeyOn(from).line + height * EYES),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(house(), floor()),

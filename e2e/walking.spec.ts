@@ -185,7 +185,7 @@ test('from above, View shows the roof whatever the walls are set to, and Edit ta
 
   expect(await green()).toBe(false)
   await enter(page)
-  await expect(page.locator('.height output')).not.toContainText('175 cm tall')
+  await expect(page.locator('.height output')).not.toHaveText('175 cm')
   expect(await green()).toBe(true)
 
   await leave(page)
@@ -243,15 +243,23 @@ export default new THREE.Group().add(floor, shelf)
     expect(green).toBeGreaterThan(red + 60)
   }).toPass({ timeout: 8_000 })
 
+  const like = (creature: string) => expect(page.getByRole('img', { name: creature, exact: true })).toBeVisible()
+  await like('Woman')
+  await height.fill('200')
+  await like('Man')
+  await height.fill('30')
+  await like('Corgi')
+
   await height.fill('50')
-  await expect(page.locator('.height output')).toHaveText('50 cm talleyes at 47 cm')
+  await expect(page.locator('.height output')).toHaveText('50 cm')
+  await expect(page.locator('.height output img')).toHaveCount(0)
   await expect(async () => {
     const { red, green } = await middleOfPicture(page, project, 'view.png')
     expect(red).toBeGreaterThan(green + 60)
   }).toPass({ timeout: 8_000 })
 })
 
-test('nobody goes lower than 15 cm above the floor, with the slider or with the keys', async ({ page }) => {
+test('nobody gets shorter than 15 cm, with the slider or with the keys', async ({ page }) => {
   const project = await openProject(page, 'Low', { 'scene.js': room })
   await project.rendered()
   await enter(page)
@@ -259,12 +267,12 @@ test('nobody goes lower than 15 cm above the floor, with the slider or with the 
   const height = page.getByRole('slider', { name: 'Your height' })
 
   await height.fill('0')
-  await expect(height).toHaveValue('15')
+  await expect(page.locator('.height output')).toHaveText('15 cm')
 
   await height.fill('50')
   await expect(height).toHaveValue('50')
   await page.locator('body').press('ArrowDown', { delay: 1000 })
-  await expect(height).toHaveValue('15')
+  await expect(page.locator('.height output')).toHaveText('15 cm')
   await page.locator('body').press('ArrowUp', { delay: 500 })
   await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThan(50)
 })
@@ -281,4 +289,68 @@ test('N while walking pins a to-do on what you are looking at', async ({ page })
   const [id] = await project.list('notes')
   await expect.poll(() => project.read(`notes/${id}/1-you.md`)).toBe('Paint this white\n')
   expect(JSON.parse((await project.read(`notes/${id}/pin.json`))!)).toEqual(expect.objectContaining({ object: 'Inner wall' }))
+})
+
+const twoStoreys = scene(`
+const slab = (name, level, top) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 12).translate(0, top - 0.15, 0), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.userData.level = level
+  return mesh
+}
+
+const roof = slab('Roof', 1, 5.3)
+roof.userData.roof = true
+export default new THREE.Group().add(slab('Garden', 0, 0), slab('First floor', 1, 2.6), roof)
+`)
+
+const on = (page: Page, name: string) => expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+const readHeight = async (page: Page) => parseFloat((await page.locator('.height output').textContent())!)
+
+test('rising past the next floor takes you there, and sinking through it takes you back down to the ground', async ({ page }) => {
+  const hold = async (key: string, reached: (height: number) => boolean) => {
+    await page.keyboard.down(key)
+    await expect.poll(async () => reached(await readHeight(page)), { intervals: [50] }).toBe(true)
+    await page.keyboard.up(key)
+  }
+
+  await openInView(page, 'Climbing', twoStoreys)
+  await hold('ArrowUp', height => height < 150)
+  await hold('ArrowUp', height => height > 350)
+  await hold('ArrowDown', height => height < 200)
+  await leave(page)
+  await on(page, '1st')
+
+  await hold('ArrowDown', height => height > 220)
+  await on(page, 'Ground')
+  await hold('ArrowDown', height => height === 15)
+  await on(page, 'Ground')
+})
+
+test('one drag of the height scale goes up a floor and back, and counts from the new floor once you let go', async ({ page }) => {
+  await openInView(page, 'Dragging up', twoStoreys)
+  await leave(page)
+  const scale = (await page.getByRole('slider', { name: 'Your height' }).boundingBox())!
+  const [x, top, bottom] = [scale.x + 10, scale.y + 6, scale.y + scale.height - 6]
+  const start = scale.y + scale.height * 0.42
+
+  await page.mouse.move(x, start)
+  await page.mouse.down()
+  await page.mouse.move(x, top - 30, { steps: 8 })
+  await on(page, '1st')
+  expect(await readHeight(page)).toBe(300)
+  await page.mouse.move(x, start, { steps: 8 })
+  await on(page, 'Ground')
+  await page.mouse.move(x, top - 30, { steps: 8 })
+  await page.mouse.up()
+  await on(page, '1st')
+  await expect.poll(() => readHeight(page)).toBe(20)
+
+  await page.mouse.move(x, start)
+  await page.mouse.down()
+  await page.mouse.move(x, bottom + 30, { steps: 8 })
+  await page.mouse.up()
+  await on(page, 'Ground')
+  await expect.poll(() => readHeight(page)).toBeGreaterThan(250)
 })

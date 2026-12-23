@@ -228,6 +228,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const before = store.get()
     if (mode !== before.mode) switchedAt = performance.now()
     if (flat !== before.flat || mode !== before.mode) viewer.refresh()
+    if (viewer.level() !== before.level) standOn(viewer.level())
     if (inside !== before.inside || mode !== before.mode || flat !== before.flat || wantFlat !== before.wantFlat) {
       store.set({ inside, mode, flat, wantFlat })
     }
@@ -719,9 +720,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function setLevel(level: number) {
     viewer.setLevel(level)
-    store.set({ level })
     if (store.get().walls === 'roof') setWalls('cutaway')
+  }
 
+  function standOn(level: number) {
+    store.set({ level })
     const { selected } = store.get()
     const stays = selected.filter(name => (viewer.levelOf(viewer.findByName(name)!) ?? 0) === level)
     if (stays.length < selected.length) select(stays)
