@@ -1,7 +1,9 @@
+import { Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import poster from './story/walk.webp'
 import walk from './story/walk.mp4'
 import { WalkingKeys } from './Walking'
+import './StoryWalk.css'
 
 const NOTHING: string[] = []
 
@@ -17,10 +19,11 @@ const heldAt = (time: number) => presses.find(({ from, to }) => time >= from && 
 export function StoryWalk() {
   const video = useRef<HTMLVideoElement>(null)
   const [held, setHeld] = useState(NOTHING)
+  const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
     const player = video.current
-    if (!player || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!player) return
 
     const followKeys = (_: number, { mediaTime }: VideoFrameCallbackMetadata) => {
       setHeld(heldAt(mediaTime))
@@ -29,7 +32,7 @@ export function StoryWalk() {
     let frame = player.requestVideoFrameCallback(followKeys)
 
     const onScreen = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) player.play().catch(() => {})
+      if (entry.isIntersecting && !paused) player.play().catch(() => {})
       else player.pause()
     })
     onScreen.observe(player)
@@ -38,7 +41,19 @@ export function StoryWalk() {
       onScreen.disconnect()
       player.cancelVideoFrameCallback(frame)
     }
-  }, [])
+  }, [paused])
+
+  function toggle() {
+    const player = video.current
+    if (!player) return
+    if (paused) {
+      setPaused(false)
+      player.play().catch(() => {})
+    } else {
+      setPaused(true)
+      player.pause()
+    }
+  }
 
   return (
     <div className="story-walk">
@@ -46,6 +61,9 @@ export function StoryWalk() {
       <div className="walk-controls">
         <WalkingKeys held={held} />
       </div>
+      <button type="button" className="walk-toggle" onClick={toggle} aria-label={paused ? 'Play walkthrough' : 'Pause walkthrough'}>
+        {paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}
+      </button>
     </div>
   )
 }

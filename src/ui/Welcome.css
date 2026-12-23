@@ -1,5 +1,5 @@
 .welcome {
-  --metre: clamp(64px, min(6.25vw, 10vh), 104px);
+  --metre: clamp(56px, min(6.25vw, 9.2vh), 104px);
   --fence: #fdfdfb;
   --cast: 12px 9px 18px rgba(14, 34, 6, 0.42), 2px 2px 3px rgba(14, 34, 6, 0.4);
   --turf: linear-gradient(rgba(34, 84, 30, 0.42), rgba(34, 84, 30, 0.42));
@@ -33,29 +33,67 @@
   outline-width: 3px;
 }
 
+.section-head {
+  margin: 0 0 24px;
+}
+
+.section-head h2 {
+  margin: 0 0 8px;
+  font-size: clamp(30px, 3.2vw, 40px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.section-head p {
+  max-width: 780px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.94);
+  text-wrap: pretty;
+}
+
+.garden-prop {
+  position: absolute;
+  filter: var(--dusk);
+  pointer-events: none;
+}
+
 .welcome-top {
   position: absolute;
   top: 28px;
   left: max(28px, calc(50% - var(--metre) * 8 + 40px));
+  right: max(28px, calc(50% - var(--metre) * 8 + 40px));
   z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.welcome-top .plate {
-  --rim: 3px;
-  width: auto;
-  height: auto;
-  padding: 13px 20px 14px;
-  border-radius: 7px;
-  font-size: 21px;
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+}
+
+.logo img {
+  width: 64px;
+  filter: drop-shadow(3px 3px 2px rgba(14, 34, 6, 0.5));
 }
 
 .welcome-scene {
   position: relative;
   width: calc(var(--metre) * 16);
   max-width: 100%;
-  min-height: calc(var(--metre) * 10.7);
+  min-height: calc(var(--metre) * 10.9);
   margin: 0 auto;
-  padding: calc(var(--metre) * 7.75) 40px 0 calc(var(--metre) * 0.72);
+  padding: calc(var(--metre) * 7.6) 40px 0;
 }
 
 .house {
@@ -67,8 +105,8 @@
 
 .old-birch {
   position: absolute;
-  top: calc(var(--metre) * -1.5);
-  left: calc(var(--metre) * -1.4);
+  top: calc(var(--metre) * -1.9);
+  left: calc(var(--metre) * -3.2);
   width: calc(var(--metre) * 7.5);
   filter: var(--dusk);
 }
@@ -82,11 +120,11 @@
 
 .welcome h1 {
   position: absolute;
-  top: calc(var(--metre) * 4.6);
+  top: calc(var(--metre) * 4.5);
   left: calc(var(--metre) * 1.5);
   width: max-content;
   margin: 0;
-  font-size: calc(var(--metre) * 1.08);
+  font-size: calc(var(--metre) * 1.05);
   font-weight: 700;
   line-height: 0.94;
   letter-spacing: -0.035em;
@@ -98,28 +136,23 @@
 
 .welcome-start {
   position: relative;
-  max-width: min(540px, calc(var(--metre) * 6.1));
+  max-width: 440px;
 }
 
 .lede {
-  max-width: 430px;
-  margin: 0 0 22px;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-
-.facts {
-  margin: 16px 0 0;
-  font-weight: 700;
+  margin: 0 0 20px;
+  font-size: 20px;
+  line-height: 1.4;
   text-wrap: balance;
 }
 
 .welcome .button {
-  height: 50px;
-  padding: 0 22px;
+  height: 48px;
+  padding: 0 20px;
   border-radius: 8px;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
+  text-decoration: none;
 }
 
 .welcome .button.primary {
@@ -150,30 +183,13 @@
   font-size: 16px;
 }
 
-.welcome .scroll-cue {
-  position: fixed;
-  bottom: 28px;
-  left: 50%;
-  z-index: 10;
-  translate: -50%;
-  white-space: nowrap;
-  transition: background 0.15s, box-shadow 0.15s, opacity 0.25s var(--ease), translate 0.25s var(--ease), visibility 0s linear 0s;
-}
-
-.welcome .scroll-cue.done {
-  opacity: 0;
-  translate: -50% 12px;
-  visibility: hidden;
-  pointer-events: none;
-  transition: background 0.15s, box-shadow 0.15s, opacity 0.25s var(--ease), translate 0.25s var(--ease), visibility 0s linear 0.25s;
-}
-
 .unsupported {
-  margin: 26px 0 0;
+  margin: 18px 0 0;
   padding: 14px 16px;
   border-radius: 8px;
-  background: var(--fence);
+  background: rgba(34, 66, 20, 0.08);
   color: #22301d;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -182,21 +198,39 @@
 }
 
 .problem {
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   padding: 12px 16px;
   border-radius: 8px;
   background: var(--fence);
-  color: #a92c18;
+  color: #8f2010;
   font-weight: 700;
 }
 
-.projects {
-  margin-top: 26px;
+.door-card .problem {
+  background: rgba(207, 67, 45, 0.12);
 }
 
-.projects h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
+.projects-link {
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.projects-link:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.projects {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1.5px solid rgba(34, 66, 20, 0.18);
+}
+
+.projects h3 {
+  margin: 0 0 6px;
+  font-size: 17.5px;
   font-weight: 700;
 }
 
@@ -206,30 +240,43 @@
   list-style: none;
 }
 
+.projects > p {
+  margin: 12px 0 0;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: #37482f;
+  text-wrap: pretty;
+}
+
 .projects li {
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .project {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 9px;
   min-width: 0;
-  height: 40px;
-  padding: 0 44px 0 10px;
+  height: 44px;
+  padding: 0 10px;
   border-radius: 8px;
   text-align: left;
 }
 
 .project:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(34, 66, 20, 0.08);
 }
 
 .project svg {
   flex: none;
+}
+
+.project.add {
+  color: #123a78;
 }
 
 .project-name {
@@ -238,24 +285,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 15.5px;
   font-weight: 700;
 }
 
 .project-note {
-  font-size: 15px;
+  font-size: 13.5px;
+  color: #37482f;
   white-space: nowrap;
 }
 
 .projects .forget {
   position: absolute;
-  right: 8px;
+  right: 6px;
   opacity: 0;
-  color: #fff;
+  color: #22301d;
 }
 
 .projects .forget:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: rgba(34, 66, 20, 0.12);
+  color: #22301d;
 }
 
 .projects li:hover .forget,
@@ -265,6 +314,74 @@
 
 .projects li:has(.forget):hover .project-note {
   opacity: 0;
+}
+
+.start-section {
+  position: relative;
+  z-index: 1;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 16px 40px 0;
+  scroll-margin-top: 24px;
+}
+
+.start-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 44px;
+  align-items: start;
+}
+
+.trust-points {
+  display: grid;
+  gap: 22px;
+  margin: 6px 0 0;
+}
+
+.trust-points dt {
+  margin: 0 0 5px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.trust-points dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+  text-wrap: pretty;
+}
+
+.door-card {
+  padding: 24px 26px;
+  border-radius: 6px;
+  background: var(--fence);
+  box-shadow: var(--cast);
+  color: #22301d;
+}
+
+.door-card :focus-visible {
+  outline-color: #124a9c;
+}
+
+.garden-end {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin-top: 18px;
+}
+
+.garden-end .stones {
+  width: min(380px, 42%);
+}
+
+.prop-apple {
+  left: calc(var(--metre) * -4.2);
+  top: calc(-120px - var(--metre) * 1.3);
+  width: calc(var(--metre) * 4.5);
 }
 
 .street {
@@ -306,35 +423,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .welcome-scene .stones image {
     animation: lay-stone 0.45s var(--ease) both;
-    animation-delay: calc(0.3s + var(--stone) * 0.09s);
+    animation-delay: calc(0.3s + var(--stone) * 0.08s);
   }
 
   .welcome {
     scroll-behavior: smooth;
-  }
-
-  .welcome .scroll-cue {
-    animation: fade 0.5s ease-out 0.8s backwards, beckon 2.4s ease-in-out 1.6s infinite;
-  }
-
-  .welcome .scroll-cue span {
-    animation: fade 0.2s ease-out;
-  }
-}
-
-@keyframes beckon {
-  0%, 55%, 100% {
-    transform: none;
-  }
-
-  75% {
-    transform: translateY(12px);
-  }
-}
-
-@media (max-width: 600px) {
-  .welcome .scroll-cue {
-    display: none;
   }
 }
 
@@ -344,32 +437,58 @@
   }
 
   .welcome-top {
-    left: 20px;
-    top: 20px;
+    inset: 20px 20px auto;
   }
 
   .welcome-scene {
     width: 100%;
     min-height: 0;
-    padding: 92vw 24px 0;
+    padding: min(92vw, 620px) 24px 0;
   }
 
   .house {
     top: 84px;
     left: -3vw;
-    width: 122vw;
+    width: min(122vw, 800px);
   }
 
   .old-birch,
-  .welcome-scene .stones {
+  .welcome-scene .stones,
+  .garden-prop {
     display: none;
   }
 
   .welcome h1 {
     position: static;
-    height: 50vw;
-    margin-left: 7vw;
-    font-size: 12.4vw;
+    height: min(36vw, 240px);
+    margin-left: 6vw;
+    font-size: min(9.4vw, 66px);
+  }
+
+  .welcome-start {
+    max-width: none;
+  }
+
+  .lede {
+    font-size: 18px;
+  }
+
+  .start-section {
+    padding: 36px 24px 0;
+  }
+
+  .start-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .door-card {
+    order: -1;
+    padding: 20px 18px;
+  }
+
+  .garden-end .stones {
+    width: 70%;
   }
 
   .street a {

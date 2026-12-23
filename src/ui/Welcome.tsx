@@ -1,21 +1,22 @@
 import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Folder } from '../folder/files'
 import { agentFilesIn, canPick, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
+import { Bench } from './Bench'
 import { Dialog } from './Dialog'
+import apple from './garden/apple.webp'
 import oldBirch from './garden/birch-old.webp'
 import eveningHouse from './garden/house-evening.webp'
 import house from './garden/house.webp'
 import street from './garden/street.webp'
 import { Intro } from './Intro'
 import { Stones, type Stone } from './Stones'
-import { Storyline } from './Storyline'
+import { Studio } from './Studio'
 import { ago } from './time'
 import './Welcome.css'
 
 type Asking = { folder: Folder, agentFiles: string[] } | null
-type Cue = 'intro' | 'more' | 'done'
 
 const fromTheDoor: Stone[] = [
   [1392, 560, -10],
@@ -32,59 +33,25 @@ const fromTheDoor: Stone[] = [
   [778, 844, 6],
   [728, 878, -8],
   [684, 916, 12],
-  [648, 958, -6],
-  [656, 1004, 10],
-  [640, 1050, -8],
-  [654, 1096, 6],
-  [640, 1142, -10],
-  [652, 1188, 8],
-  [638, 1234, -6],
-  [650, 1280, 12],
+]
+
+const toTheGate: Stone[] = [
+  [214, 22, 6],
+  [226, 68, -10],
+  [212, 114, 12],
+  [226, 160, -6],
 ]
 
 export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
-  const welcome = useRef<HTMLElement>(null)
   const [recents, setRecents] = useState<Recent[]>([])
   const [introducing, setIntroducing] = useState(false)
   const [asking, setAsking] = useState<Asking>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
-  const [cue, setCue] = useState<Cue>('intro')
 
   useEffect(() => {
     listProjects().then(setRecents)
   }, [])
-
-  useEffect(() => {
-    const page = welcome.current
-    if (!page) return
-
-    const update = () => {
-      const storyline = page.querySelector('#how-it-works')
-      const end = page.querySelector('.storyline-end')
-      const { top, bottom, height } = page.getBoundingClientRect()
-      const atEnd = (end && end.getBoundingClientRect().top <= bottom)
-        || page.scrollTop + page.clientHeight >= page.scrollHeight - 2
-      if (atEnd) setCue('done')
-      else if (page.scrollTop > 0 && storyline && storyline.getBoundingClientRect().top <= top + height * 0.5) setCue('more')
-      else setCue('intro')
-    }
-
-    update()
-    page.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update, { passive: true })
-    return () => {
-      page.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [])
-
-  function followCue() {
-    const page = welcome.current
-    if (!page) return
-    if (cue === 'intro') page.querySelector('#how-it-works')?.scrollIntoView()
-    else page.scrollBy({ top: page.clientHeight * 0.85 })
-  }
 
   async function attempt(action: () => Promise<Opened | null>) {
     setProblem('')
@@ -149,81 +116,107 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   )
 
   return (
-    <main className="welcome" ref={welcome}>
+    <main className="welcome">
       <div className="garden">
         <header className="welcome-top">
-          <span className="plate">Interior Designer</span>
+          <span className="logo">
+            <img src="/favicon.svg" alt="" />
+            <span>Interior <br />Designer</span>
+          </span>
+
+          {recents.length > 0 && <a className="projects-link" href="#start">Your projects</a>}
         </header>
 
         <section className="welcome-scene">
           <img className="old-birch" src={oldBirch} alt="" />
           <picture>
             <source srcSet={eveningHouse} media="(prefers-color-scheme: dark)" />
-            <img className="house" src={house} alt="The demo house from above with its roof off: a white sofa, a wall of books, a dining table and a deck" />
+            <img className="house" src={house} alt="The sample house from above with its roof off: a white sofa, a wall of books, a dining table and a deck" />
           </picture>
           <Stones stones={fromTheDoor} width={1440} height={960} />
 
-          <h1>Give your own AI <br />a 3D playground.</h1>
+          <h1>Design interiors in 3D <br />with your own AI.</h1>
 
           <div className="welcome-start">
             <p className="lede">
-              Design your home with the AI you already use. Tell it about your rooms and your furniture, and it builds them.
-              Then walk inside, move things around and ask for more.
+              A free design app. Feed your Claude photos, floor plans and links, and it will build custom models for you.
             </p>
-
-            {demo}
-            <p className="facts">Free, open source, no subscription, saved on your computer.</p>
-
-            {canPick ? (
-              <section className="projects" aria-label="Your projects">
-                <h2>Your projects</h2>
-                <ul>
-                  {recents.slice(0, 6).map(recent => (
-                    <li key={recent.id}>
-                      <button className="project" onClick={() => reopen(recent)} disabled={busy}>
-                        <FolderIcon size={17} />
-                        <span className="project-name">{recent.name}</span>
-                        <span className="project-note">{ago(recent.openedAt)}</span>
-                      </button>
-                      <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
-                        <X size={14} />
-                      </button>
-                    </li>
-                  ))}
-                  <li>
-                    <button className="project" onClick={add} disabled={busy}>
-                      <FolderPlus size={17} />
-                      <span className="project-name">Add a project</span>
-                      <span className="project-note">New or existing folder</span>
-                    </button>
-                  </li>
-                </ul>
-              </section>
-            ) : (
-              <p className="unsupported">
-                Projects live in folders on your computer, which this browser can't open yet. Use Chrome, Edge or Arc.
-                In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
-              </p>
-            )}
-
-            {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
+            <a className="button primary" href="#examples">
+              Keep scrolling
+              <ArrowDown size={20} strokeWidth={2.5} />
+            </a>
           </div>
-
-          <button
-            type="button"
-            className={`button secondary scroll-cue${cue === 'done' ? ' done' : ''}`}
-            onClick={followCue}
-            aria-hidden={cue === 'done' || undefined}
-            tabIndex={cue === 'done' ? -1 : undefined}
-          >
-            <span key={cue === 'intro' ? 'intro' : 'more'}>
-              {cue === 'intro' ? 'See how it works' : 'Keep scrolling'}
-            </span>
-            <ArrowDown size={20} strokeWidth={2.5} />
-          </button>
         </section>
 
-        <Storyline>{demo}</Storyline>
+        <Bench />
+
+        <Studio />
+
+        <section className="start-section" id="start" aria-labelledby="start-title">
+          <div className="section-head">
+            <h2 id="start-title">Try the demo, or start your own project</h2>
+            <p>The demo is just a toy project. A real project needs to be a folder on your disk.</p>
+          </div>
+
+          <div className="start-grid">
+            <dl className="trust-points">
+              <div>
+                <dt>Why a folder?</dt>
+                <dd>It’s the workbench you share with your AI. It builds the files, this page shows them.</dd>
+              </div>
+              <div>
+                <dt>What can this page see?</dt>
+                <dd>Only the folder you pick, nothing else on your disk.</dd>
+              </div>
+              <div>
+                <dt>Does anything leave my computer?</dt>
+                <dd>This page uploads nothing. Only what you type in the IKEA search goes to IKEA, and your AI app has its own privacy terms.</dd>
+              </div>
+            </dl>
+
+            <div className="door-card">
+              {demo}
+
+              {canPick ? (
+                <section className="projects" aria-label="Your projects">
+                  <h3>Your projects</h3>
+                  <ul>
+                    {recents.map(recent => (
+                      <li key={recent.id}>
+                        <button className="project" onClick={() => reopen(recent)} disabled={busy}>
+                          <FolderIcon size={18} />
+                          <span className="project-name">{recent.name}</span>
+                          <span className="project-note">{ago(recent.openedAt)}</span>
+                        </button>
+                        <button className="icon-button small forget" onClick={() => forget(recent)} aria-label={`Remove ${recent.name} from the list`}>
+                          <X size={14} />
+                        </button>
+                      </li>
+                    ))}
+                    <li>
+                      <button className="project add" onClick={add} disabled={busy}>
+                        <FolderPlus size={18} />
+                        <span className="project-name">Add a project</span>
+                      </button>
+                    </li>
+                  </ul>
+                  <p>Pick an empty folder and it starts with a sample room. Then open the same folder in Claude, Codex or Cursor, and say what you want.</p>
+                </section>
+              ) : (
+                <p className="unsupported">
+                  Your own projects need Chrome, Edge or Arc. In Brave, turn on <code>brave://flags/#file-system-access-api</code> first.
+                </p>
+              )}
+
+              {problem && <p className="problem" role="alert" ref={node => node?.scrollIntoView({ block: 'nearest' })}>{problem}</p>}
+            </div>
+          </div>
+
+          <div className="garden-end">
+            <img className="garden-prop prop-apple" src={apple} alt="" aria-hidden="true" />
+            <Stones stones={toTheGate} width={440} height={190} />
+          </div>
+        </section>
 
         <footer className="street">
           <img src={street} alt="" />

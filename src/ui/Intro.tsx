@@ -26,6 +26,7 @@ export function Intro({ onChoose, onClose }: Props) {
         <div className="intro-text" aria-live="polite">
           <h2 id="intro-title"><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h2>
           <p className="dialog-body">{step.text}</p>
+          {step.more}
         </div>
 
         <div className="dialog-actions">

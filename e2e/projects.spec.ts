@@ -48,54 +48,24 @@ test('adding the first project explains the setup before asking for a folder, an
   await expect(page.getByRole('banner')).toContainText('Cellar')
 })
 
-test('scrolling through step 2 brings its three pictures past one after the other', async ({ page }) => {
+test('switching examples on the homepage board updates the prompt and before/after comparison', async ({ page }) => {
   await page.goto('/')
-  const pictures = [/now dark green/, /A flat from above/, /painted sage green/].map(name => page.getByRole('img', { name }))
-  const scrollTo = (share: number) => page.locator('.tour').evaluate((tour, share) => {
-    const page = document.querySelector('.welcome')!
-    page.scrollTo({ top: page.scrollTop + tour.getBoundingClientRect().top + share * (tour.clientHeight - innerHeight), behavior: 'instant' })
-  }, share)
+  const board = page.locator('.bench')
+  await expect(board.getByRole('button', { name: 'Renovate' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(board).toContainText('Close the kitchen door')
 
-  for (const [index, share] of [0.18, 0.58, 1].entries()) {
-    await scrollTo(share)
-    await expect(pictures[index]).toBeInViewport({ ratio: 0.9 })
-    for (const other of pictures.filter(picture => picture !== pictures[index])) await expect(other).not.toBeInViewport()
-  }
-})
+  await board.getByRole('button', { name: 'Furnish' }).click()
+  await expect(board.getByRole('button', { name: 'Furnish' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(board).toContainText('grandma’s pillow')
+  await expect(board.getByRole('img', { name: /dark green IKEA Söderhamn/ })).toBeVisible()
 
-test('the scroll cue follows the screen, turns into Keep scrolling below the fold, and hides at the bottom', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
+  const slider = board.getByRole('slider', { name: 'Compare before and after' })
+  await expect(slider).toHaveValue('24')
+  await slider.fill('75')
+  await expect(slider).toHaveValue('75')
 
-  const cue = page.locator('.scroll-cue')
-  const scrollTo = (top: number) => page.locator('.welcome').evaluate((el, top) => el.scrollTo({ top, behavior: 'instant' }), top)
-
-  await expect(cue).toBeVisible()
-  await expect(cue).toHaveText('See how it works')
-  const start = (await cue.boundingBox())!
-
-  await scrollTo(150)
-  await expect(cue).toHaveText('See how it works')
-  const nudged = (await cue.boundingBox())!
-  expect(Math.abs(nudged.y - start.y)).toBeLessThanOrEqual(16)
-
-  await cue.click()
-  await expect(cue).toHaveText('Keep scrolling')
-  const belowFold = (await cue.boundingBox())!
-  expect(Math.abs(belowFold.y - start.y)).toBeLessThanOrEqual(16)
-
-  const beforeClick = await page.locator('.welcome').evaluate(el => el.scrollTop)
-  await cue.click()
-  await expect.poll(() => page.locator('.welcome').evaluate(el => el.scrollTop)).toBeGreaterThan(beforeClick + 200)
-  await expect(cue).toHaveText('Keep scrolling')
-
-  const bottom = await page.locator('.welcome').evaluate(el => el.scrollHeight)
-  await scrollTo(bottom)
-  await expect(cue).toBeHidden()
-
-  await scrollTo(0)
-  await expect(cue).toBeVisible()
-  await expect(cue).toHaveText('See how it works')
+  await board.getByRole('button', { name: 'Present' }).click()
+  await expect(board.getByRole('img', { name: /photorealistic living room/ })).toBeVisible()
 })
 
 test('a project keeps the agent\'s changes to the sample room when it opens again', async ({ page }) => {
@@ -122,7 +92,7 @@ test('a project this browser has not opened before asks for trust first', async 
   await expect(page.getByRole('dialog')).toContainText('Only open projects you made yourself')
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Give your own AI a 3D playground.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Design interiors in 3D with your own AI.' })).toBeVisible()
 
   await addFirstProject(page)
   await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
@@ -223,14 +193,19 @@ test('the last project opens again after a reload, and switching goes back to th
   await expect(page.getByRole('button', { name: /^Bedroom/ })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Give your own AI a 3D playground.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Design interiors in 3D with your own AI.' })).toBeVisible()
 })
 
-test('the demo room is the one main button in sight on a laptop, without scrolling', async ({ page }) => {
+test('the hero has one button, which scrolls on to the examples', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 760 })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Try the demo room' }).first()).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('.welcome-start .button.primary')).toHaveCount(1)
+  const hero = page.locator('.welcome-scene')
+  await expect(hero.getByRole('button')).toHaveCount(0)
+  await expect(hero.getByRole('link')).toHaveCount(1)
+
+  await hero.getByRole('link', { name: 'Keep scrolling' }).click()
+  await expect(page.getByRole('heading', { name: 'Ask for it, and your AI builds it' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('group', { name: 'Examples' })).toBeInViewport({ ratio: 1 })
 })
 
 test('the demo room stays out of the recent projects, since it has its own button', async ({ page }) => {

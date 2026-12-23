@@ -1,0 +1,147 @@
+.studio-section {
+  position: relative;
+  z-index: 1;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 16px 40px 0;
+}
+
+.studio-stage {
+  position: relative;
+}
+
+.studio-frames {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+.studio-card {
+  margin: 0;
+}
+
+.studio-picture {
+  aspect-ratio: 8 / 5;
+  overflow: clip;
+  border: 9px solid var(--fence);
+  border-radius: 5px;
+  background: var(--sunken);
+  box-shadow: var(--cast);
+  container-type: inline-size;
+}
+
+.studio-picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-card figcaption {
+  margin-top: 14px;
+}
+
+.studio-card strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.studio-card span {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.92);
+  text-wrap: pretty;
+}
+
+.studio-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 26px;
+  margin: 34px 0 0;
+  padding: 26px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  list-style: none;
+}
+
+.studio-list li svg {
+  display: block;
+  margin-bottom: 8px;
+  opacity: 0.92;
+}
+
+.studio-list h3 {
+  margin: 0 0 4px;
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.studio-list p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.9);
+  text-wrap: pretty;
+}
+
+.studio-section .stones {
+  display: block;
+  width: min(360px, 42%);
+  margin: 24px auto 6px;
+}
+
+.prop-rhodo {
+  left: calc(var(--metre) * -2.6);
+  top: -30px;
+  width: calc(var(--metre) * 2.25);
+}
+
+.prop-hydrangea {
+  left: calc(var(--metre) * -1.4);
+  top: 90px;
+  width: calc(var(--metre) * 1.65);
+}
+
+.prop-bicycle {
+  right: calc(var(--metre) * -2.4);
+  bottom: 10px;
+  width: calc(var(--metre) * 2.35);
+}
+
+@media (max-width: 900px) {
+  .studio-section {
+    padding: 36px 24px 0;
+  }
+
+  .studio-frames {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .studio-picture {
+    border-width: 7px;
+  }
+
+  .studio-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .studio-section .stones {
+    width: 65%;
+  }
+}
+
+@media (max-width: 520px) {
+  .studio-list {
+    grid-template-columns: 1fr;
+  }
+}

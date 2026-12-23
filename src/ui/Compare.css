@@ -1,0 +1,115 @@
+@property --split {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 50;
+}
+
+.compare {
+  --at: calc(22px + (100% - 44px) * var(--split) / 100);
+
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: clip;
+  border-radius: 2px;
+  background: var(--sunken);
+}
+
+.compare.revealing {
+  animation: reveal 1.05s var(--ease) 0.2s backwards;
+}
+
+.compare img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+
+.compare img + img {
+  clip-path: inset(0 0 0 var(--at));
+}
+
+.compare-tag {
+  position: absolute;
+  bottom: 12px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(16, 26, 14, 0.76);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
+.compare-tag.before {
+  left: 14px;
+  opacity: clamp(0, (var(--split) - 8) / 6, 1);
+}
+
+.compare-tag.after {
+  right: 14px;
+  opacity: clamp(0, (92 - var(--split)) / 6, 1);
+}
+
+.compare input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.compare input::-webkit-slider-thumb {
+  width: 44px;
+  height: 100%;
+}
+
+.compare-handle {
+  position: absolute;
+  inset-block: 0;
+  left: var(--at);
+  z-index: 1;
+  width: 3px;
+  translate: -50%;
+  background: var(--fence);
+  box-shadow: 0 0 8px rgba(14, 34, 6, 0.48);
+  pointer-events: none;
+}
+
+.compare-handle::after {
+  content: '‹ ›';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--fence);
+  color: #123a78;
+  font: 700 19px/1 var(--sign);
+  box-shadow: 0 2px 8px rgba(14, 34, 6, 0.45);
+}
+
+.compare input:focus-visible + .compare-handle::after {
+  outline: 3px solid var(--enamel);
+  outline-offset: 2px;
+}
+
+@keyframes reveal {
+  from {
+    --split: 100;
+  }
+}
