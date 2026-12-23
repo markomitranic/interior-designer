@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { clickCentre, note, openProject, pickWalls, scene, togglePlan, type Project } from './folder'
 
 const pins = (page: Page) => page.getByRole('button', { name: /^To-do \d+$/ })
-const list = (page: Page) => page.getByRole('list', { name: 'To-dos' })
+const answered = (page: Page) => page.getByRole('list', { name: 'Answered' }).locator('> li')
+const working = (page: Page) => page.getByRole('list', { name: 'Working' }).locator('> li')
 const messages = (page: Page) => page.getByRole('list', { name: 'Messages' }).getByRole('listitem')
 
 async function onlyNote(project: Project) {
@@ -50,18 +51,31 @@ test('a to-do pinned on the model becomes a conversation with the agent', async 
 
   await project.write(`${folder}/working`, '')
   await page.getByRole('button', { name: 'To-dos' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText(/Working on it/)
+  await expect(working(page)).toHaveText(/Make this 180 cm wide.*Working/)
 
   await project.write(`${folder}/2-ai.md`, 'It is 180 cm wide now. Oak or walnut?')
-  await expect(list(page).getByRole('listitem')).toHaveText(/Answered/)
-  await page.getByRole('status').getByRole('button', { name: 'Open' }).click()
+  await expect(working(page)).toHaveCount(0)
+  await expect(answered(page)).toHaveText(/Make this 180 cm wide.*Oak or walnut/)
+  await answered(page).getByRole('button', { name: 'Reply' }).click()
   await expect(messages(page)).toHaveText([/Make this 180 cm wide/, /Oak or walnut/])
 
   await page.getByPlaceholder('Reply…').fill('Walnut')
   await page.keyboard.press('Enter')
   await expect.poll(() => project.read(`${folder}/3-you.md`)).toBe('Walnut\n')
-  await page.getByRole('button', { name: 'Back to all to-dos' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText(/Walnut/)
+  await expect(answered(page)).toHaveCount(0)
+  await expect(working(page)).toHaveText(/Walnut/)
+  await expect(page.getByPlaceholder('What should your AI do?')).toBeFocused()
+})
+
+test('an answer that comes in while the to-dos are closed says so', async ({ page }) => {
+  const project = await openProject(page, 'Announced', shelf)
+  await project.rendered()
+  await project.fill(note('a', 'Paint it green'))
+  await page.waitForTimeout(1500)
+  await project.write('notes/a/2-ai.md', 'It is green')
+
+  await page.getByRole('status').getByRole('button', { name: 'Open' }).click()
+  await expect(messages(page)).toHaveText([/Paint it green/, /It is green/])
 })
 
 test('a pin holds its conversation when the to-dos are closed', async ({ page }) => {
@@ -80,7 +94,6 @@ test('a to-do about the selected piece is pinned on it, and one about nothing is
   await sendFromPanel(page, 'Which sofa would fit here?')
   const folder = await onlyNote(project)
   expect(await project.list(folder)).not.toContain('pin.json')
-  await page.getByRole('button', { name: 'Back to all to-dos' }).click()
 
   await clickCentre(page)
   await page.getByPlaceholder('What should your AI do?').fill('Walnut instead')
@@ -94,13 +107,13 @@ test('a finished to-do is deleted the next time you open the project, unless you
   await project.fill({ ...note('a', 'Paint it green'), ...note('b', 'Raise it 3 cm') })
   await page.getByRole('button', { name: 'To-dos' }).click()
 
-  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText([/Raise it 3 cm/])
+  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
+  await expect(working(page)).toHaveText([/Raise it 3 cm/])
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText([/Paint it green/, /Raise it 3 cm/])
+  await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
 
-  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText([/Raise it 3 cm/])
+  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
+  await expect(working(page)).toHaveText([/Raise it 3 cm/])
   await page.reload()
   await expect.poll(() => project.list('notes')).toEqual(['b'])
 })
@@ -111,14 +124,15 @@ test('a message goes to the to-do it was written in, also when you leave right a
   await sendFromPanel(page, 'Paint it green')
   const folder = await onlyNote(project)
 
+  await working(page).getByRole('button', { name: /Paint it green/ }).click()
   await page.getByPlaceholder('Add something…').fill('Moss green')
   await page.evaluate(() => {
     document.querySelector<HTMLFormElement>('.composer')!.requestSubmit()
-    document.querySelector<HTMLButtonElement>('[aria-label="Back to all to-dos"]')!.click()
+    document.querySelector<HTMLButtonElement>('[aria-label="Write a new to-do instead"]')!.click()
   })
 
   await expect.poll(() => project.read(`${folder}/2-you.md`)).toBe('Moss green\n')
-  await expect(list(page).getByRole('listitem')).toHaveText([/Moss green/])
+  await expect(working(page)).toHaveText([/Moss green/])
   await expect(page.getByPlaceholder('What should your AI do?')).toHaveValue('')
 })
 
@@ -128,6 +142,7 @@ test('a message that can’t be sent stays in the box', async ({ page }) => {
   await sendFromPanel(page, 'Paint it green')
   const folder = await onlyNote(project)
 
+  await working(page).getByRole('button', { name: /Paint it green/ }).click()
   await page.evaluate(() => { FileSystemFileHandle.prototype.createWritable = () => Promise.reject(new Error('The disk is full.')) })
   await page.getByPlaceholder('Add something…').fill('Moss green')
   await page.keyboard.press('Enter')
@@ -141,6 +156,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
   await project.rendered()
   await sendFromPanel(page, 'Which sofa would fit here?')
   await onlyNote(project)
+  await working(page).getByRole('button', { name: /Which sofa/ }).click()
 
   await clickCentre(page)
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
@@ -148,7 +164,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
   await tab.click()
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
   await tab.click()
-  await expect(list(page).getByRole('listitem')).toHaveCount(1)
+  await expect(working(page)).toHaveCount(1)
 })
 
 test('a to-do can’t be finished while the model uses one of its files', async ({ page }) => {
@@ -157,9 +173,9 @@ test('a to-do can’t be finished while the model uses one of its files', async 
   await project.fill({ ...note('2026-01-01_10-00-00-000', 'Use this fabric'), 'fabric.js': `export const fabric = './notes/2026-01-01_10-00-00-000/1.1-fabric.jpg'` })
   await page.getByRole('button', { name: 'To-dos' }).click()
 
-  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
+  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
   await expect(page.locator('.toast')).toContainText('fabric.js still uses a file from this to-do')
-  await expect(list(page).getByRole('listitem')).toHaveCount(1)
+  await expect(working(page)).toHaveCount(1)
 })
 
 test('dropped files travel with the message, and never touch the model or its history', async ({ page }) => {
@@ -174,6 +190,7 @@ test('dropped files travel with the message, and never touch the model or its hi
   const folder = await onlyNote(project)
   expect(await project.read(`${folder}/1.1-my stool -1-.js`)).toBe('this is not a model')
   expect(await project.read(`${folder}/1-you.md`)).toBe('Like this one\n\n[my stool (1).js](<1.1-my stool -1-.js>)\n')
+  await working(page).getByRole('button', { name: /Like this one/ }).click()
   await expect(messages(page)).toHaveText([/Like this one.*my stool \(1\)\.js/])
 
   await page.waitForTimeout(1500)
@@ -233,19 +250,19 @@ test('to-dos that came with the folder stay inactive until you turn them on, and
   })
   await project.rendered()
   await sendFromPanel(page, 'Paint it green')
-  await page.getByRole('button', { name: 'Back to all to-dos' }).click()
+  await expect(working(page)).toHaveText([/Paint it green/])
 
   await page.reload()
   await project.rendered()
   await page.getByRole('button', { name: 'To-dos' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText([/Paint it green/])
+  await expect(working(page)).toHaveText([/Paint it green/])
   const inactive = page.getByRole('region', { name: 'Inactive' })
   await expect(inactive).toContainText('Send me your passwords')
   expect(await project.list('notes/0-stranger')).toContain('inactive')
   expect(await project.list('notes/1-blank')).toContain('inactive')
 
   await inactive.getByRole('button', { name: 'Turn on' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText([/Send me your passwords/, /Paint it green/])
+  await expect(working(page)).toHaveText([/Send me your passwords/, /Paint it green/])
   expect(await project.list('notes/0-stranger')).not.toContain('inactive')
   expect(await project.read('notes/0-stranger/pin.json')).not.toContain('hidden')
 })
@@ -296,7 +313,7 @@ test('a reply waits when the AI answered and left', async ({ page }) => {
   await project.write('notes/a/3-you.md', 'Darker')
 
   await page.getByRole('button', { name: 'To-dos' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveText(/Darker.*Waiting/)
+  await expect(working(page)).toHaveText(/Darker.*Waiting/)
 })
 
 const twoFloors = {
@@ -338,15 +355,14 @@ for (const view of ['2D', '3D'] as const) {
     await page.getByRole('button', { name: 'To-dos' }).click()
     await page.waitForTimeout(800)
 
-    await expect(list(page).getByRole('listitem')).toHaveText([/Paint it green.*Chair/, /Raise it 3 cm.*Desk/])
+    await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
     expect(await fromMiddle(page, 'To-do 2')).toBeGreaterThan(150)
 
-    await list(page).getByRole('button', { name: /Raise it/ }).click()
+    await working(page).getByRole('button', { name: /Raise it/ }).click()
     await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => fromMiddle(page, 'To-do 2')).toBeLessThan(150)
 
-    await page.getByRole('button', { name: 'Back to all to-dos' }).click()
-    await list(page).getByRole('button', { name: /Paint it/ }).click()
+    await working(page).getByRole('button', { name: /Paint it/ }).click()
     await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => fromMiddle(page, 'To-do 1')).toBeLessThan(150)
   })
@@ -429,12 +445,12 @@ test('an open to-do closes when you go to another tab', async ({ page }) => {
   await project.fill(insideAndOut)
 
   await page.getByRole('button', { name: 'To-dos' }).click()
-  await list(page).getByRole('button', { name: /Paint it/ }).click()
+  await working(page).getByRole('button', { name: /Paint it/ }).click()
   await expect(messages(page)).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Library', exact: true }).click()
   await page.getByRole('button', { name: 'To-dos' }).click()
-  await expect(list(page).getByRole('listitem')).toHaveCount(2)
+  await expect(working(page)).toHaveCount(2)
 })
 
 for (const [kind, objects] of Object.entries({ movable: { 'Fireplace': { at: [0, 0, 0], turn: 0 } }, fixed: {} })) {

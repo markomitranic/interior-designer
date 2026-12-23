@@ -1,8 +1,6 @@
 import { FileText } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import type { Session, SessionState } from '../session/session'
+import type { Session } from '../session/session'
 import type { Message, Todo } from '../studio/todos'
-import { Composer } from './Composer'
 import { ago } from './time'
 import { useSentFile } from './useSentFile'
 import './Thread.css'
@@ -30,32 +28,21 @@ export const summary = ({ text }: Message) => {
   return words || files.map(({ label }) => label).join(', ')
 }
 
-export function Thread({ session, state, todo, onClose }: { session: Session, state: SessionState, todo: Todo, onClose: () => void }) {
-  const list = useRef<HTMLOListElement>(null)
-  const count = todo.messages.length
-
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [todo.id, count, todo.state])
-
+export function Thread({ session, todo }: { session: Session, todo: Todo }) {
   return (
-    <div className="thread">
-      <ol ref={list} aria-label="Messages">
-        {todo.messages.map(message => (
-          <li key={message.file} className={message.author}>
-            <Bubble session={session} todo={todo.id} message={message} />
-            <small>{message.author === 'ai' ? 'Your AI · ' : ''}{ago(message.sentAt)}</small>
-          </li>
-        ))}
-        {todo.state === 'working' && <li className="ai thinking" role="status"><p>Working on it<i /><i /><i /></p></li>}
-      </ol>
-
-      <Composer session={session} state={state} placeholder={todo.state === 'answered' ? 'Reply…' : 'Add something…'} onCancel={onClose} />
-    </div>
+    <ol className="thread" aria-label="Messages">
+      {todo.messages.map(message => (
+        <li key={message.file} className={message.author}>
+          <Bubble session={session} todo={todo.id} message={message} />
+          <small>{message.author === 'ai' ? 'Your AI · ' : ''}{ago(message.sentAt)}</small>
+        </li>
+      ))}
+      {todo.state === 'working' && <li className="ai thinking" role="status"><p>Working on it<i /><i /><i /></p></li>}
+    </ol>
   )
 }
 
-function Bubble({ session, todo, message }: { session: Session, todo: string, message: Message }) {
+export function Bubble({ session, todo, message }: { session: Session, todo: string, message: Message }) {
   const { words, files } = read(message.text)
 
   return (
@@ -72,7 +59,7 @@ function Sent({ session, todo, file: { label, name } }: { session: Session, todo
 
   return (
     <a className="thread-picture" href={url} target="_blank" rel="noreferrer" title={label}>
-      <img src={url} alt={label} draggable={false} onLoad={event => event.currentTarget.closest('ol')?.scrollTo({ top: event.currentTarget.closest('ol')!.scrollHeight })} />
+      <img src={url} alt={label} draggable={false} />
     </a>
   )
 }

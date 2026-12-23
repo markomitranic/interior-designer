@@ -1,21 +1,10 @@
 .thread {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.thread ol {
-  display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 12px;
-  min-height: 0;
   margin: 0;
-  padding: 6px 14px 14px;
-  overflow-y: auto;
+  padding: 0;
   list-style: none;
-  scrollbar-width: thin;
 }
 
 .thread li {
@@ -120,8 +109,4 @@
   30% {
     opacity: 1;
   }
-}
-
-.thread > .composer {
-  margin: 0 10px 10px;
 }

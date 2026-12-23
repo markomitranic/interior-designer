@@ -32,6 +32,8 @@ while :; do
     done
     echo "---"
     echo "Do what the last message asks. The person may write more while you work, so run 'ls $note' before every change and once more before you answer. A newer you-message counts more than the older ones: read it and change course right away, without finishing what it cancels. A 'done' file, or a folder that is gone, means it isn't needed anymore: stop, put back anything half finished and run this script again."
+    id=${note#notes/}
+    echo "The person doesn't see your chat. Your answer in this folder is the only way to reach them, also with a question. When they should choose between options they can see in the model, build those as a decision that belongs to this to-do: decide('Name', { ... }, { todo: '${id%/}' })."
     echo "Answer everything they wrote in one file, numbered one after the last message you read. That is $note$((${last%%-*} + 1))-ai.md if nothing new came in. Then run this script again."
     exit 0
   done

@@ -1,6 +1,6 @@
 import type { Object3D, Vector3Tuple } from 'three'
 import { watch } from '../bridge/watch'
-import { readFile, type Folder } from '../folder/files'
+import { readFile, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene, type Log } from '../runtime/load'
@@ -8,9 +8,9 @@ import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapsh
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
-import { deleteTodo, isNote, markDone, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
+import { activeIn, deleteTodo, isNote, markDone, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
-import { writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
+import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { holders } from '../viewer/held'
@@ -26,11 +26,11 @@ export type Mode = 'edit' | 'view'
 
 export type Tool = 'pan' | 'select' | 'measure' | 'note'
 
-export type Panel = 'library' | 'camera' | 'todo' | 'decide' | 'help'
+export type Panel = 'library' | 'camera' | 'todo' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 
-export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string }
+export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }
 
 export type Compose = { text: string, attachments: Attachment[] }
 
@@ -61,6 +61,7 @@ export type SessionState = {
   groupable: boolean
   movable: boolean
   todos: Todo[]
+  settled: Todo[]
   talk: Talk
   composing: Record<string, Compose>
   drawing: boolean
@@ -92,11 +93,18 @@ export const openTodoIn = ({ talk }: SessionState) => talk.at === 'todo' ? talk.
 
 export const pointedAt = ({ talk, selection, selected }: SessionState) => talk.at === 'list' && selected.length === 1 ? selection : null
 
+export const looseIn = ({ decisions, todos }: Pick<SessionState, 'decisions' | 'todos'>) => decisions.filter(({ todo }) => !activeIn(todos).some(({ id }) => id === todo))
+
 export const inTodoPanel = ({ panel, sidebarOpen, preview }: SessionState) => panel === 'todo' && sidebarOpen && !preview
 
 export const isWritingInModel = (state: SessionState) => state.talk.at === 'spot' || (state.talk.at === 'todo' && !inTodoPanel(state))
 
-const boxOf = (state: SessionState) => openTodoIn(state) ?? (state.talk.at === 'product' ? state.talk.product.number : 'new')
+function boxOf({ talk }: SessionState) {
+  if (talk.at === 'todo') return talk.id
+  if (talk.at === 'product') return talk.product.number
+  if (talk.at === 'decision') return `decision ${talk.name}`
+  return 'new'
+}
 
 export const composedIn = (state: SessionState) => state.composing[boxOf(state)] ?? nothing
 
@@ -108,6 +116,7 @@ export function canSend(state: SessionState) {
 function worded(talk: Talk, text: string) {
   if (talk.at === 'piece') return `${NEW_PIECE}${text}`
   if (talk.at === 'product') return `${requestFor(talk.product)}\n\n${text}`
+  if (talk.at === 'decision') return `About the decision “${talk.name}”: ${text}`
   return text
 }
 
@@ -132,7 +141,7 @@ function toggled(selected: string[], members: string[]) {
   return [...selected, ...members.filter(name => !selected.includes(name))]
 }
 
-type Loaded = { logs: Log[], levels: number[], decisions: Decision[] }
+type Loaded = { logs: Log[], levels: number[], decisions: Decision[], served: Set<string> }
 
 export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
@@ -162,6 +171,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     groupable: false,
     movable: false,
     todos: [],
+    settled: [],
     talk: LIST,
     composing: {},
     drawing: false,
@@ -181,7 +191,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let written = ''
   let past: Layout[] = []
   let future: Layout[] = []
-  let loaded: Loaded = { logs: [], levels: [], decisions: [] }
+  let loaded: Loaded = { logs: [], levels: [], decisions: [], served: new Set() }
   let findings: Arranged = { unplaced: [], guessed: {} }
   let folding = false
   let disposed = false
@@ -244,13 +254,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let reading = 0
 
   async function refreshTodos() {
-    if (demo) return
-
     const current = ++reading
-    const todos = await readTodos(folder)
+    const { todos, settled } = await readTodos(folder)
     if (disposed || current !== reading) return
 
-    store.set(({ talk }) => ({ todos, talk: talk.at === 'todo' && !todos.some(({ id }) => id === talk.id) ? LIST : talk }))
+    store.set(({ talk }) => ({ todos, settled, talk: talk.at === 'todo' && !todos.some(({ id }) => id === talk.id) ? LIST : talk }))
     await refreshPresence()
   }
 
@@ -263,12 +271,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const presence: Presence = working
       ? now - Math.max(working.startedAt ?? 0, changedAt) > QUIET_AFTER ? 'quiet' : 'working'
-      : now - heartbeat < HEARTBEAT_FRESH || now - answeredAt < BETWEEN_TODOS ? 'listening' : 'away'
+      : now - heartbeat < HEARTBEAT_FRESH || (heartbeat > 0 && now - answeredAt < BETWEEN_TODOS) ? 'listening' : 'away'
 
     if (!disposed && presence !== store.get().presence) store.set({ presence })
   }
 
-  refreshTodos()
+  const todosReady = refreshTodos()
   const checking = setInterval(refreshPresence, PRESENCE_MS)
 
   const groupOf = (name: string) => Object.keys(layout.groups).find(group => layout.groups[group].includes(name)) ?? null
@@ -443,6 +451,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     return [...missing, { level: 'warn', text: `userData.heldBy is missing or isn’t one of ${holders.map(holder => `'${holder}'`).join(', ')}, so the app guessed. Set the right one in the code of each piece: ${guesses.join(', ')}.` }]
   }
 
+  const looseLogs = () => looseIn({ decisions: loaded.decisions, todos: store.get().todos }).map(({ name }): Log =>
+    ({ level: 'warn', text: `The decision “${name}” belongs to no open to-do. Give it the folder name of the to-do it answers, decide('${name}', { … }, { todo: '…' }), or build one option without decide.` }))
+
   async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
     store.set({ building: true })
     try {
@@ -455,7 +466,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   async function build(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
     const result = await loadScene(root, fallback)
     const read = await readLayout(root)
-    await choicesReady
+    await Promise.all([choicesReady, todosReady])
     if (disposed) return null
 
     const fail = async (error: SceneError) => {
@@ -472,7 +483,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     findings = shown.arranged
     reselect()
 
-    store.set({
+    store.set(({ talk, todos }) => ({
       error: null,
       updatedAt: Date.now(),
       preview,
@@ -481,7 +492,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       level: shown.level,
       decisions: shown.decisions,
       choices: chosenIn(shown.decisions, saved),
-    })
+      talk: talk.at === 'decision' && !looseIn({ decisions: shown.decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
+    }))
 
     return { ...result, levels: shown.levels, decisions: shown.decisions }
   }
@@ -496,7 +508,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       return
     }
 
-    loaded = { logs: result.logs, levels: result.levels, decisions: result.decisions }
+    loaded = { logs: result.logs, levels: result.levels, decisions: result.decisions, served: result.served }
     await record(sources, false)
   }
 
@@ -525,7 +537,15 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ history })
 
     await writePhotos(folder, viewer)
-    await writeStatus(folder, { ok: true, ...loaded, logs: [...loaded.logs, ...arrangedLogs(findings)], objects: viewer.inventory(), storage: viewer.stored() })
+    const { served, ...reported } = loaded
+    await writeStatus(folder, {
+      ok: true,
+      ...reported,
+      logs: [...loaded.logs, ...arrangedLogs(findings), ...looseLogs()],
+      objects: viewer.inventory(),
+      storage: viewer.stored(),
+      unused: await unusedIn(folder, served),
+    })
   }
 
   function choose(decision: string, option: string) {
@@ -629,16 +649,14 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       const photo = talk.at === 'product' ? await photoFileOf(talk.product) : null
       const attachments = [...photo ? [{ file: photo, label: 'IKEA’s photo' }] : [], ...composed.attachments]
       const message = { text: worded(talk, text), attachments, view: await photograph }
-      const staysPut = talk.at === 'spot' || talk.at === 'product'
-      let next = staysPut ? LIST : talk
+      const next = talk.at === 'todo' && !inTodoPanel(state) ? talk : LIST
 
       if (talk.at === 'todo') {
-        const open = (await readTodos(folder)).find(({ id }) => id === talk.id)
+        const open = (await readTodos(folder)).todos.find(({ id }) => id === talk.id)
         if (!open) throw new Error('This to-do isn’t in the folder anymore.')
         await sendMessage(folder, open, message)
       } else {
-        const id = await startTodo(folder, spot, message)
-        if (!staysPut) next = { at: 'todo', id }
+        await startTodo(folder, spot, message)
       }
 
       await refreshTodos()
@@ -649,13 +667,35 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     return problem
   }
 
-  async function completeTodo(id: string) {
-    const sources = await readSources(folder)
-    const user = sources.find(([, text]) => text.includes(pathOf(id, '')))
+  async function settle(todo: string | null, decisions: Decision[]) {
+    const { accept } = await import('../studio/accept')
+    const { choices } = store.get()
+    const before = await readSources(folder)
+    const after = decisions.reduce((sources, { name }) => accept(sources, name, choices[name]), before)
+    const user = todo && after.find(([, text]) => text.includes(pathOf(todo, '')))
     if (user) throw new Error(`${user[0]} still uses a file from this to-do. Ask your AI to copy it into the project first.`)
 
-    await markDone(folder, id)
+    const edits = after.flatMap(([path, text], index) => text === before[index][1] ? [] : [{ path, text, was: before[index][1] }])
+    const gone = decisions.flatMap(({ name }) => viewer.piecesLeftOut(name, choices[name]))
+    const standing = layout
+
+    for (const { path, text } of edits) await writeFile(folder, path, text)
+    if (gone.length) setLayout(without(layout, gone))
+    if (edits.length) store.set({ changed: true })
+    if (todo) await markDone(folder, todo, decisions.map(({ name }) => choices[name]).join(', '))
     await refreshTodos()
+    const arranged = layout
+
+    return async () => {
+      const now = new Map(await readSources(folder))
+      const isUntouched = edits.every(({ path, text }) => now.get(path) === text) && (!gone.length || layout === arranged)
+      if (!isUntouched) throw new Error('The model has changed since. Go back to an earlier version in History.')
+
+      if (gone.length) setLayout(standing)
+      for (const { path, was } of edits) await writeFile(folder, path, was)
+      if (todo) await unmarkDone(folder, todo)
+      await refreshTodos()
+    }
   }
 
   function showFloorOf(object: Object3D) {
@@ -804,7 +844,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function setPanel(panel: Panel) {
-    store.set(({ talk }) => ({ panel, talk: talk.at === 'todo' || talk.at === 'piece' || talk.at === 'product' ? LIST : talk }))
+    store.set(({ talk }) => ({ panel, talk: ['todo', 'decision', 'piece', 'product'].includes(talk.at) ? LIST : talk }))
   }
 
   function openSidebar(sidebarOpen: boolean) {
@@ -870,15 +910,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       viewer.setChoices(option ? { ...saved, [decision]: option } : saved)
     },
     choose,
-    accept: async (decision: string) => {
-      const { acceptOption } = await import('../studio/accept')
-      const kept = store.get().choices[decision]
-      const gone = viewer.piecesLeftOut(decision, kept)
-
-      await acceptOption(folder, decision, kept)
-      if (gone.length) setLayout(without(layout, gone))
-      store.set({ changed: true })
-    },
     setMode,
     setTool,
     setPanning,
@@ -916,6 +947,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     },
 
     goToTodo,
+    openDecision: (name: string) => store.set({ talk: { at: 'decision', name } }),
     openTodo: (id: string) => store.set({ talk: { at: 'todo', id } }),
     write: (text: string) => compose({ text }),
     attach(attachments: Attachment[]) {
@@ -941,11 +973,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       store.set({ talk: { at: 'product', product } })
     },
     send,
-    completeTodo: (id: string) => attempt(() => completeTodo(id)),
-    reopenTodo: (id: string) => attempt(async () => {
-      await unmarkDone(folder, id)
-      await refreshTodos()
-    }),
+    async settle(todo: string | null, decisions: Decision[]) {
+      let undo = async () => {}
+      const problem = await attempt(async () => { undo = await settle(todo, decisions) })
+      return { problem, undo: () => attempt(undo) }
+    },
     deleteTodo: (id: string) => attempt(async () => {
       await deleteTodo(folder, id)
       await refreshTodos()

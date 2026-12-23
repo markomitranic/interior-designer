@@ -1,25 +1,18 @@
-import { Camera, CircleHelp, LibraryBig, ListTodo, Split } from 'lucide-react'
-import { useEffect } from 'react'
-import type { Panel, Session, SessionState } from '../session/session'
+import { Camera, CircleHelp, LibraryBig, ListTodo } from 'lucide-react'
+import { looseIn, type Panel, type Session, type SessionState } from '../session/session'
+import { activeIn } from '../studio/todos'
 import { CameraPanel } from './CameraPanel'
-import { Decisions } from './Decisions'
 import { Help } from './Help'
 import { Library } from './Library'
-import { DemoCurtain, type Saving } from './SaveDemo'
-import { activeIn, Todos } from './Todos'
+import { Todos } from './Todos'
 import './Sidebar.css'
 
-type Props = { session: Session, state: SessionState, name: string, saving: Saving | null, showingHistory: boolean, toggleHistory: () => void }
+type Props = { session: Session, state: SessionState, name: string, demo: boolean, showingHistory: boolean, toggleHistory: () => void }
 
-export function Sidebar({ session, state, name, saving, showingHistory, toggleHistory }: Props) {
-  const { panel, sidebarOpen: open, decisions } = state
+export function Sidebar({ session, state, name, demo, showingHistory, toggleHistory }: Props) {
+  const { panel, sidebarOpen: open } = state
   const todos = activeIn(state.todos)
-  const answered = todos.filter(todo => todo.state === 'answered').length
-  const undecided = decisions.length
-
-  useEffect(() => {
-    if (panel === 'decide' && !undecided) session.setPanel('library')
-  }, [session, panel, undecided])
+  const unsettled = todos.filter(todo => todo.state === 'answered').length + looseIn(state).length
 
   const tab = (to: Panel, tip: string) => ({
     'aria-pressed': panel === to,
@@ -39,18 +32,11 @@ export function Sidebar({ session, state, name, saving, showingHistory, toggleHi
           <Camera size={15} />
           Camera
         </button>
-        <button {...tab('todo', answered ? `${answered} answered` : 'Ask your AI for something')}>
+        <button {...tab('todo', unsettled ? `${unsettled} waiting for you` : 'Ask your AI for something')}>
           <ListTodo size={15} />
           To-dos
-          {todos.length > 0 && <span className={`plate tab-count ${answered ? 'answered' : ''}`} aria-hidden="true">{answered || todos.length}</span>}
+          {(unsettled || todos.length) > 0 && <span className={`plate tab-count ${unsettled ? 'answered' : ''}`} aria-hidden="true">{unsettled || todos.length}</span>}
         </button>
-        {undecided > 0 && (
-          <button {...tab('decide', 'Compare the options that are still open')}>
-            <Split size={15} />
-            Decisions
-            <span className="plate tab-count" aria-hidden="true">{undecided}</span>
-          </button>
-        )}
       </nav>
 
       <div className="tabs last">
@@ -63,8 +49,7 @@ export function Sidebar({ session, state, name, saving, showingHistory, toggleHi
       <div className="sidebar-inside glass" inert={!open}>
         {panel === 'library' && <Library session={session} state={state} />}
         {panel === 'camera' && <CameraPanel session={session} state={state} name={name} />}
-        {panel === 'todo' && (saving ? <DemoCurtain saving={saving} /> : <Todos session={session} state={state} />)}
-        {panel === 'decide' && <Decisions session={session} state={state} />}
+        {panel === 'todo' && <Todos session={session} state={state} demo={demo} />}
         {panel === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
       </div>
     </aside>

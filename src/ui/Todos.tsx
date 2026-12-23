@@ -1,111 +1,229 @@
-import { ArrowLeft, Check, Copy, MapPinPlus, RotateCcw, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, MapPinPlus, Reply, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { openTodoIn, pointedAt, type Presence, type Session, type SessionState } from '../session/session'
-import type { Todo, TodoState } from '../studio/todos'
+import { inTodoPanel, looseIn, openTodoIn, pointedAt, type Presence, type Session, type SessionState } from '../session/session'
+import { activeIn, type Todo, type TodoState } from '../studio/todos'
+import type { Decision } from '../viewer/viewer'
+import { AnswerBox, askedIn, settle, SettleButton } from './AnswerBox'
 import { Composer } from './Composer'
 import { LISTEN_PROMPT } from './prompts'
-import { summary, Thread } from './Thread'
-import { ago } from './time'
+import { DemoReply } from './SaveDemo'
+import { Bubble, Thread } from './Thread'
 import { toast } from './toast'
 import './Todos.css'
 
-export const activeIn = (todos: Todo[]) => todos.filter(({ state }) => state !== 'inactive')
+export const labels: Record<TodoState, string> = { waiting: 'Waiting', working: 'Working', answered: 'Answered', inactive: 'Inactive', done: 'Done' }
 
-export const labels: Record<TodoState, string> = { waiting: 'Waiting', working: 'Working on it', answered: 'Answered', inactive: 'Inactive', done: 'Done' }
+export const decisionsOf = ({ id }: Todo, { decisions }: SessionState) => decisions.filter(({ todo }) => todo === id)
+
+const saidLast = ({ messages }: Todo) => messages.at(-1)!
 
 async function orSay(trying: Promise<string | null>) {
   const problem = await trying
   if (problem) toast(problem, { failed: true })
 }
 
-export async function completeTodo(session: Session, id: string) {
-  const problem = await session.completeTodo(id)
-  if (problem) return toast(problem, { failed: true })
-
-  toast('To-do done', { action: { label: 'Undo', run: () => orSay(session.reopenTodo(id)) } })
-}
-
 export function useAnswers(session: Session, state: SessionState) {
   const { todos } = state
   const open = openTodoIn(state)
+  const watching = inTodoPanel(state)
   const seen = useRef<Map<string, TodoState>>(new Map())
 
   useEffect(() => {
     const active = activeIn(todos)
     const answered = active.find(({ id, state }) => state === 'answered' && id !== open && ['waiting', 'working'].includes(seen.current.get(id) ?? ''))
     seen.current = new Map(todos.map(({ id, state }) => [id, state]))
-    if (!answered) return
+    if (!answered || watching) return
 
     toast(`Your AI answered to-do ${active.indexOf(answered) + 1}`, { action: { label: 'Open', run: () => session.showTodo(answered) } })
-  }, [session, todos, open])
+  }, [session, todos, open, watching])
 }
 
-export function Todos({ session, state }: { session: Session, state: SessionState }) {
-  const { todos, talk } = state
-  const piece = pointedAt(state)
-  const active = activeIn(todos)
+type Numbered = { todo: Todo, number: number }
+
+export function Todos({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
+  const { todos, settled, talk } = state
+  const list = useRef<HTMLDivElement>(null)
+  const numbered: Numbered[] = activeIn(todos).map((todo, index) => ({ todo, number: index + 1 }))
+  const answered = numbered.filter(({ todo }) => todo.state === 'answered').sort((a, b) => saidLast(b.todo).sentAt - saidLast(a.todo).sentAt)
+  const working = numbered.filter(({ todo }) => todo.state !== 'answered')
   const inactive = todos.filter(({ state }) => state === 'inactive')
-  const open = active.find(({ id }) => id === openTodoIn(state))
+  const loose = looseIn(state)
+  const newest = todos.at(-1)?.id
+  const seen = useRef(newest)
 
-  if (open) return (
-    <div className="todos">
-      <header>
-        <button className="icon-button small" onClick={session.closeTodo} aria-label="Back to all to-dos"><ArrowLeft size={16} /></button>
-        <span className="plate">{active.indexOf(open) + 1}</span>
-        <h2 title={open.pin?.object ?? undefined}>{open.pin?.object ?? 'Chat'}</h2>
-        <button className="icon-button small" onClick={() => completeTodo(session, open.id)} data-tip="Mark as done" data-tip-side="end" aria-label="Mark as done"><Check size={16} /></button>
-      </header>
-      <Status presence={state.presence} />
-      <Thread session={session} state={state} todo={open} onClose={session.closeTodo} />
-    </div>
-  )
-
-  const about = talk.at === 'piece'
-    ? <>New piece for the Library <button type="button" onClick={session.closeTodo} aria-label="Not a new piece"><X size={12} /></button></>
-    : piece
-      ? <>On {piece.name} <button type="button" onClick={session.clearSelection} aria-label="Not about this piece"><X size={12} /></button></>
-      : null
+  useEffect(() => {
+    if (seen.current !== newest) list.current?.scrollTo({ top: list.current.scrollHeight })
+    seen.current = newest
+  }, [newest])
 
   return (
     <div className="todos">
-      <header><h2>To-dos</h2></header>
-      <Status presence={state.presence} />
+      <header>
+        <h2>To-dos</h2>
+        {!demo && <span className={`todos-status ${state.presence}`} role="status">{statuses[state.presence]}</span>}
+      </header>
+      {!demo && <WakeUp presence={state.presence} />}
 
-      <div className="todos-list">
-        {todos.length === 0 && <p>Ask for anything. To point at something, click it in the model and press <MapPinPlus size={14} aria-label="Add a to-do here" />. Your AI starts when you send it, answers here, and also gets a picture of what you see.</p>}
+      <div ref={list} className="todos-list">
+        {todos.length + settled.length + loose.length === 0 && <p>Ask for anything. To point at something, click it in the model and press <MapPinPlus size={14} aria-label="Add a to-do here" />. Your AI starts when you send it, answers here, and also gets a picture of what you see.</p>}
 
-        <ol aria-label="To-dos">
-          {active.map((todo, index) => (
-            <li key={todo.id} className={todo.state}>
-              <button className="todo-row" onClick={() => session.goToTodo(todo)}>
-                <span className="plate">{index + 1}</span>
-                <span className="todo-text">
-                  <span>{summary(todo.messages.findLast(({ author }) => author === 'you') ?? todo.messages[0])}</span>
-                  <small><b>{labels[todo.state]}</b>{[todo.pin?.object, ago(todo.messages.at(-1)!.sentAt)].filter(Boolean).map(part => ` · ${part}`)}</small>
-                </span>
-              </button>
-              <button className="icon-button small" onClick={() => completeTodo(session, todo.id)} data-tip="Mark as done" data-tip-side="end" aria-label={`Mark to-do ${index + 1} as done`}>
-                <Check size={16} />
-              </button>
-            </li>
-          ))}
-        </ol>
+        {answered.length + loose.length > 0 && (
+          <ol className="todos-answered" aria-label="Answered">
+            {answered.map(({ todo, number }) => <Answered key={todo.id} session={session} state={state} todo={todo} number={number} />)}
+            {loose.map(decision => <Loose key={decision.name} session={session} state={state} decision={decision} />)}
+          </ol>
+        )}
+
+        {settled.length > 0 && <Settled todos={settled} />}
 
         {inactive.length > 0 && <Inactive session={session} todos={inactive} />}
+
+        {working.length > 0 && (
+          <ol className="todos-working" aria-label="Working">
+            {working.map(({ todo, number }) => <Working key={todo.id} session={session} state={state} todo={todo} number={number} />)}
+          </ol>
+        )}
       </div>
 
-      {(talk.at === 'list' || talk.at === 'piece') && (
-        <Composer
-          session={session}
-          state={state}
-          about={about}
-          placeholder={talk.at === 'piece' ? 'Describe it, paste a link or drop a photo' : 'What should your AI do?'}
-          onPin={session.startTodo}
-          onCancel={session.closeTodo}
-        />
-      )}
-      {talk.at === 'placing' && <p className="todos-placing">Click the spot in the model.</p>}
+      {talk.at === 'placing' ? <p className="todos-placing">Click the spot in the model.</p>
+        : talk.at !== 'spot' && talk.at !== 'product' && <Compose session={session} state={state} demo={demo} />}
     </div>
+  )
+}
+
+function Compose({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
+  const { talk } = state
+  const piece = pointedAt(state)
+  const open = state.todos.find(({ id }) => id === openTodoIn(state))
+
+  const loose = looseIn(state).find(({ name }) => talk.at === 'decision' && name === talk.name)
+
+  const close = <button type="button" onClick={session.closeTodo} aria-label="Write a new to-do instead"><X size={12} /></button>
+
+  if (open) return <AnswerBox session={session} state={state} todo={open} decisions={decisionsOf(open, state)} demo={demo} close={close} />
+  if (loose) return <AnswerBox session={session} state={state} todo={null} decisions={[loose]} demo={demo} close={close} />
+  if (demo) return <DemoReply />
+
+  if (talk.at === 'piece') return (
+    <Composer
+      session={session}
+      state={state}
+      about={<><span>New piece for the Library</span><button type="button" onClick={session.closeTodo} aria-label="Not a new piece"><X size={12} /></button></>}
+      placeholder="Describe it, paste a link or drop a photo"
+      onPin={session.startTodo}
+      onCancel={session.closeTodo}
+    />
+  )
+
+  return (
+    <Composer
+      session={session}
+      state={state}
+      about={piece && <><span>On {piece.name}</span><button type="button" onClick={session.clearSelection} aria-label="Not about this piece"><X size={12} /></button></>}
+      placeholder="What should your AI do?"
+      onPin={session.startTodo}
+      onCancel={session.closeTodo}
+    />
+  )
+}
+
+type ItemProps = { session: Session, state: SessionState, todo: Todo, number: number }
+
+function useAccordion({ session, state, todo }: ItemProps) {
+  const isOpen = openTodoIn(state) === todo.id
+  const item = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const showEnd = new ResizeObserver(() => item.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }))
+    showEnd.observe(item.current!)
+    return () => showEnd.disconnect()
+  }, [isOpen])
+
+  return { isOpen, item, title: isOpen ? todo.pin?.object ?? 'Chat' : askedIn(todo), toggle: () => isOpen ? session.closeTodo() : session.goToTodo(todo) }
+}
+
+function Answered(props: ItemProps) {
+  const { session, state, todo, number } = props
+  const { isOpen, item, title, toggle } = useAccordion(props)
+  const decisions = decisionsOf(todo, state)
+
+  return (
+    <li ref={item} className="answered">
+      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle}>
+        <span className="plate">{number}</span>
+        <span>{title}</span>
+        <ChevronDown size={15} />
+      </button>
+
+      {isOpen ? <Thread session={session} todo={todo} /> : <div className="todo-answer"><Bubble session={session} todo={todo.id} message={saidLast(todo)} /></div>}
+
+      {!isOpen && (
+        <footer>
+          {decisions.length > 0
+            ? <ChooseButton decisions={decisions} onClick={toggle} />
+            : <><SettleButton session={session} state={state} todo={todo} decisions={[]} /><button className="button quiet small" onClick={toggle}><Reply size={14} />Reply</button></>}
+        </footer>
+      )}
+    </li>
+  )
+}
+
+function Working(props: ItemProps) {
+  const { session, state, todo, number } = props
+  const { isOpen, item, title, toggle } = useAccordion(props)
+  const decisions = decisionsOf(todo, state)
+
+  return (
+    <li ref={item} className={todo.state}>
+      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle}>
+        <span className="plate">{number}</span>
+        <span>{title}</span>
+        <small>{labels[todo.state]}</small>
+      </button>
+      <button className="icon-button small" onClick={() => settle(session, todo, decisions)} data-tip="Settle it now" data-tip-side="end" aria-label={`Settle to-do ${number}`}>
+        <Check size={15} />
+      </button>
+
+      {isOpen && <Thread session={session} todo={todo} />}
+    </li>
+  )
+}
+
+function Loose({ session, state: { talk }, decision }: { session: Session, state: SessionState, decision: Decision }) {
+  const isOpen = talk.at === 'decision' && talk.name === decision.name
+
+  return (
+    <li>
+      <h3>{decision.name} <small>Not part of a to-do</small></h3>
+      {!isOpen && <footer><ChooseButton decisions={[decision]} onClick={() => session.openDecision(decision.name)} /></footer>}
+    </li>
+  )
+}
+
+function ChooseButton({ decisions, onClick }: { decisions: Decision[], onClick: () => void }) {
+  return (
+    <>
+      <button className="button primary small" onClick={onClick}>Choose</button>
+      <small>{decisions.map(({ options }) => options.join(' / ')).join(', ')}</small>
+    </>
+  )
+}
+
+function Settled({ todos }: { todos: Todo[] }) {
+  return (
+    <details className="todos-settled">
+      <summary>{todos.length} settled<ChevronDown size={15} /></summary>
+      <ul aria-label="Settled">
+        {todos.map(todo => (
+          <li key={todo.id}>
+            <Check size={14} strokeWidth={2.5} />
+            <span>{askedIn(todo)}</span>
+            {todo.kept && <strong>{todo.kept}</strong>}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -133,20 +251,22 @@ function Inactive({ session, todos }: { session: Session, todos: Todo[] }) {
 const statuses: Record<Presence, string> = {
   listening: 'Your AI is listening',
   working: 'Your AI is working',
-  quiet: 'Your AI has gone quiet. It may be waiting for your permission in its own app. If it stopped, send it this:',
-  away: 'No AI is listening. Open this folder in your AI and send it this:',
+  quiet: 'Your AI has gone quiet',
+  away: 'No AI is listening',
 }
 
-function Status({ presence }: { presence: Presence }) {
+function WakeUp({ presence }: { presence: Presence }) {
+  if (presence === 'listening' || presence === 'working') return null
+
   async function copy() {
     await navigator.clipboard.writeText(LISTEN_PROMPT)
     toast('Prompt copied')
   }
 
   return (
-    <div className={`todos-status ${presence}`} role="status">
-      <span>{statuses[presence]}</span>
-      {(presence === 'away' || presence === 'quiet') && <button className="listen-prompt" onClick={copy} title="Copy the prompt">{LISTEN_PROMPT}<Copy size={13} /></button>}
+    <div className="wake-up">
+      {presence === 'away' ? 'Open this folder in your AI and send it this:' : 'It may be waiting for your permission in its own app. If it stopped, send it this:'}
+      <button className="listen-prompt" onClick={copy} title="Copy the prompt">{LISTEN_PROMPT}<Copy size={13} /></button>
     </div>
   )
 }

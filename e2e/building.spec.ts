@@ -43,7 +43,7 @@ test('a door that misses every wall fails, naming the nearest one', async ({ pag
   expect(broken.error).toMatchObject({ file: 'scene.js', message: 'Back door at [5, 0] isn’t on a wall. The nearest wall is Studio – wall E, 3.00 m away.' })
 })
 
-test('accepting the last decision keeps the rest of the interior-designer import', async ({ page }) => {
+test('settling the last decision keeps the rest of the interior-designer import', async ({ page }) => {
   const project = await openProject(page, 'Kept import', {
     'scene.js': `import * as THREE from 'three'
 import { decide, house } from 'interior-designer'
@@ -61,10 +61,11 @@ export default home
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Decisions' }).click()
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Wool' }).click()
-  await page.getByRole('button', { name: 'Accept Wool' }).click()
-  await expect(page.getByRole('button', { name: 'Decisions' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Keep Wool' }).click()
+  await expect(page.getByRole('button', { name: 'Keep Wool' })).toHaveCount(0)
 
   const source = await project.read('scene.js')
   expect(source).toContain("import { house } from 'interior-designer'")

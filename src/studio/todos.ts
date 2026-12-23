@@ -16,9 +16,11 @@ export type Message = { file: string, number: number, author: 'you' | 'ai', text
 
 export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive' | 'done'
 
-export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null }
+export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, kept: string }
 
 export type Draft = { text: string, attachments: Attachment[], view: Blob | null }
+
+export const activeIn = (todos: Todo[]) => todos.filter(({ state }) => state !== 'inactive')
 
 export const isNote = (path: string) => path.startsWith(`${NOTES}/`)
 
@@ -57,7 +59,9 @@ async function readTodo(note: Folder): Promise<Todo> {
   const working = claim !== null && claim.lastModified > answeredAt
   const state = names.includes('done') ? 'done' : names.includes('inactive') ? 'inactive' : messages.at(-1)?.author === 'ai' ? 'answered' : working ? 'working' : 'waiting'
 
-  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null }
+  const kept = state === 'done' ? (await readText(note, 'done').catch(() => '')).trim() : ''
+
+  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, kept }
 }
 
 async function readAll(folder: Folder) {
@@ -73,8 +77,9 @@ async function readAll(folder: Folder) {
   return found.sort((a, b) => a.id.localeCompare(b.id))
 }
 
-export async function readTodos(folder: Folder): Promise<Todo[]> {
-  return (await readAll(folder)).filter(({ state, messages }) => state !== 'done' && messages.some(({ author }) => author === 'you'))
+export async function readTodos(folder: Folder) {
+  const asked = (await readAll(folder)).filter(({ messages }) => messages.some(({ author }) => author === 'you'))
+  return { todos: asked.filter(({ state }) => state !== 'done'), settled: asked.filter(({ state }) => state === 'done') }
 }
 
 const receipt = (id: string) => `note ${id}`
@@ -107,7 +112,7 @@ export async function startTodo(folder: Folder, pin: Spot | null, draft: Draft) 
   return id
 }
 
-export const markDone = (folder: Folder, id: string) => writeFile(folder, pathOf(id, 'done'), '')
+export const markDone = (folder: Folder, id: string, kept: string) => writeFile(folder, pathOf(id, 'done'), kept)
 
 export const unmarkDone = (folder: Folder, id: string) => removeEntry(folder, pathOf(id, 'done'))
 
@@ -141,11 +146,11 @@ async function moveIntoFolders(folder: Folder) {
   await removeEntry(folder, BEFORE_FOLDERS)
 }
 
-export async function deactivateUnknown(folder: Folder) {
+export async function deactivateUnknown(folder: Folder, samples: string[]) {
   await moveIntoFolders(folder)
 
   for (const todo of await readAll(folder)) {
     if (todo.state === 'done') await deleteTodo(folder, todo.id)
-    else if (todo.state !== 'inactive' && !isMine(todo)) await writeFile(folder, pathOf(todo.id, 'inactive'), '')
+    else if (todo.state !== 'inactive' && !isMine(todo) && !samples.includes(words(todo.messages))) await writeFile(folder, pathOf(todo.id, 'inactive'), '')
   }
 }

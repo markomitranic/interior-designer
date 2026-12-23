@@ -343,7 +343,7 @@ test('double-clicking a piece of a group in the plan selects that piece alone', 
   await expect(page.getByTestId('details')).toContainText('120 × 80 × 74 cm')
 })
 
-test('accepting an option takes the pieces of the other options out of layout.json', async ({ page }) => {
+test('keeping an option takes the pieces of the other options out of layout.json, and Undo puts them back', async ({ page }) => {
   const project = await openProject(page, 'Accepting a piece', {
     'scene.js': scene(`
 import { decide } from 'interior-designer'
@@ -363,11 +363,18 @@ export default decide('Seat', {
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Decisions' }).click()
-  await page.getByRole('button', { name: 'B Bench' }).click()
-  await page.getByRole('button', { name: 'Accept Bench' }).click()
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await page.getByRole('button', { name: 'Choose' }).click()
+  await page.getByRole('button', { name: 'Bench', exact: true }).click()
+  await page.getByRole('button', { name: 'Keep Bench' }).click()
 
   await expect.poll(async () => Object.keys((await project.layout()).objects)).toEqual(['Bench 120×40'])
+
+  await page.waitForTimeout(1500)
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => Object.keys((await project.layout()).objects)).toEqual(['Stool 40×40', 'Bench 120×40'])
+  await page.getByRole('button', { name: 'Choose' }).click()
+  await expect(page.getByRole('button', { name: 'Keep Bench' })).toBeVisible()
 })
 
 test('a layout.json that can’t be read shows its error, and the arrangement comes back once it is fixed', async ({ page }) => {

@@ -1,11 +1,12 @@
-import { Check, MapPinPlus, X } from 'lucide-react'
+import { MapPinPlus, X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { inTodoPanel, isWritingInModel, openTodoIn, type Session, type SessionState } from '../session/session'
-import type { Spot } from '../studio/todos'
+import { activeIn, type Spot } from '../studio/todos'
+import { AnswerBox } from './AnswerBox'
 import { Composer } from './Composer'
 import { summary, Thread } from './Thread'
 import { ago } from './time'
-import { activeIn, completeTodo, labels } from './Todos'
+import { decisionsOf, labels } from './Todos'
 import './Pins.css'
 
 const SIDE_ROOM = 750
@@ -28,7 +29,7 @@ function Pin({ session, spot, className, children }: PinProps) {
   return <div ref={element} className={className}>{children}</div>
 }
 
-export function Pins({ session, state }: { session: Session, state: SessionState }) {
+export function Pins({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
   const roofed = state.walls === 'roof' && !state.inside
   const inPanel = inTodoPanel(state)
 
@@ -48,10 +49,12 @@ export function Pins({ session, state }: { session: Session, state: SessionState
               <section className="pin-card pin-thread glass" aria-label={`Conversation about to-do ${index + 1}`}>
                 <header>
                   <h2>{todo.pin.object ?? 'To-do'}</h2>
-                  <button className="icon-button small" onClick={() => completeTodo(session, todo.id)} aria-label="Mark as done"><Check size={15} /></button>
                   <button className="icon-button small" onClick={session.closeTodo} aria-label="Close"><X size={15} /></button>
                 </header>
-                <Thread session={session} state={state} todo={todo} onClose={session.closeTodo} />
+                <div className="pin-talk">
+                  <Thread session={session} todo={todo} />
+                </div>
+                <AnswerBox session={session} state={state} todo={todo} decisions={decisionsOf(todo, state)} demo={demo} />
               </section>
             ) : !open && (
               <div className="pin-card glass">

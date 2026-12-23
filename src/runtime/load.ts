@@ -7,7 +7,7 @@ import { describeError, type SceneError } from './errors'
 export type Log = { level: 'log' | 'info' | 'warn' | 'error', text: string }
 
 export type Loaded =
-  | { ok: true, model: THREE.Object3D, logs: Log[] }
+  | { ok: true, model: THREE.Object3D, served: Set<string>, logs: Log[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
 const PATIENCE_MS = 20_000
@@ -55,14 +55,14 @@ function captureConsole(logs: Log[]) {
 }
 
 export async function loadScene(root: Folder, fallback: Folder | null): Promise<Loaded> {
-  const { url, missing } = mount(++version, root, fallback)
+  const { url, served, missing } = mount(++version, root, fallback)
   const logs: Log[] = []
   const restore = captureConsole(logs)
   const patience = giveUp()
 
   try {
     const made = await Promise.race([build(url), patience.expired])
-    if (made?.isObject3D) return { ok: true, model: made, logs }
+    if (made?.isObject3D) return { ok: true, model: made, served, logs }
 
     const message = 'scene.js must export default a THREE.Object3D, or a function that returns one.'
     return { ok: false, error: { message, file: 'scene.js', line: null, column: null, stack: null }, logs }

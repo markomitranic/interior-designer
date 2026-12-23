@@ -1,11 +1,13 @@
 import { writeTapes } from '../studio/tapes'
-import { writeFile, type Folder } from './files'
+import { removeEntry, writeFile, type Folder } from './files'
 import listen from './listen.sh?raw'
 
-const sources = import.meta.glob<string>('../demo/**/*.{js,json}', { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>('../demo/**/*.{js,json,md}', { query: '?raw', import: 'default', eager: true })
 const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true })
 
 const pathOf = (source: string) => source.slice('../demo/'.length)
+
+export const sampleWords = Object.entries(sources).filter(([source]) => source.endsWith('-you.md')).map(([, text]) => text.trim())
 
 async function download(url: string) {
   const response = await fetch(url)
@@ -17,6 +19,7 @@ export async function copyDemo(folder: Folder) {
   const pictures = await Promise.all(Object.entries(assets).map(async ([source, url]) => [pathOf(source), await download(url)] as const))
   const code = Object.entries(sources).map(([source, text]) => [pathOf(source), text] as const)
 
+  await removeEntry(folder, 'notes').catch(() => null)
   for (const [path, content] of [...pictures, ...code]) await writeFile(folder, path, content)
   await writeTapes(folder, [])
 }

@@ -1,0 +1,91 @@
+.settle {
+  min-width: 0;
+  margin-left: auto;
+}
+
+.settle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer > p {
+  margin: 0;
+  padding: 10px 12px 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.composer-about strong {
+  flex: 1;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+  max-height: 40vh;
+  padding: 6px 6px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.options h4 {
+  margin: 0 0 4px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 4px 8px 4px 6px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.option:hover {
+  background: var(--hover);
+}
+
+.option[aria-pressed='true'] {
+  background: var(--well);
+  color: var(--ink);
+  font-weight: 580;
+}
+
+.swatch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--muted);
+  font: 700 14px/1 var(--sign);
+  transition: color 0.15s;
+}
+
+.option:hover .swatch {
+  color: var(--ink);
+}
+
+.option[aria-pressed='true'] .swatch {
+  color: #fff;
+}
+
+.option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

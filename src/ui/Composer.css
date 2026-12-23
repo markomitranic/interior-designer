@@ -19,15 +19,22 @@
   font-weight: 560;
 }
 
-.composer-about button {
+.composer-about > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-about > button {
   display: grid;
+  flex: none;
   place-items: center;
   width: 18px;
   height: 18px;
   border-radius: 5px;
 }
 
-.composer-about button:hover {
+.composer-about > button:hover {
   background: var(--hover);
   color: var(--ink);
 }

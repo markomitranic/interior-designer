@@ -1,6 +1,5 @@
 import { parse, type AnyNode, type CallExpression, type ImportDeclaration, type Program, type Property, type SpreadElement } from 'acorn'
-import { writeFile, type Folder } from '../folder/files'
-import { readSources } from './history'
+import type { Sources } from './history'
 
 const MODULE = 'interior-designer'
 
@@ -128,12 +127,10 @@ function rewrite(source: string, decision: string, option: string) {
     .reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), source)
 }
 
-export async function acceptOption(folder: Folder, decision: string, option: string) {
-  for (const [path, source] of await readSources(folder)) {
-    if (!source.includes(decision)) continue
-
-    const next = rewrite(source, decision, option)
-    if (next !== null) return writeFile(folder, path, next)
+export function accept(sources: Sources, decision: string, option: string): Sources {
+  for (const [index, [path, source]] of sources.entries()) {
+    const next = source.includes(decision) ? rewrite(source, decision, option) : null
+    if (next !== null) return sources.with(index, [path, next])
   }
 
   throw new Error(`Couldn’t find “${decision}” in the code. Ask your AI to keep “${option}”.`)

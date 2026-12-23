@@ -41,6 +41,7 @@ test('the agent gets the oldest to-do that waits for an answer, with the convers
   const said = await listen()
   expect(said).toMatch(/"object": "Sofa"[^]*Make it green[^]*Which green\?[^]*Moss[^]*notes\/2\/4-ai\.md/)
   expect(said).not.toMatch(/Answered already|Later/)
+  expect(said).toContain("{ todo: '2' }")
   expect(has('notes/2/working')).toBe(true)
 })
 

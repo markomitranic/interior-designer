@@ -143,6 +143,24 @@
   white-space: nowrap;
 }
 
+.pin-talk {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  padding: 6px 14px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.pin-thread .choices {
+  max-height: 165px;
+}
+
+.pin-thread .composer {
+  margin: 0 10px 10px;
+}
+
 .pin-draft {
   width: 300px;
   padding: 0;

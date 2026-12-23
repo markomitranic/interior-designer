@@ -54,7 +54,7 @@
   bottom: 12px;
 }
 
-.sidebar.open:is(.camera, .decide) .tabs.last {
+.sidebar.open.camera .tabs.last {
   right: -14px;
 }
 

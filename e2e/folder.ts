@@ -13,9 +13,10 @@ export type Status = {
   renderedAt: string
   error?: { message: string, file: string | null, line: number | null, column: number | null }
   logs: { level: string, text: string }[]
-  decisions?: { name: string, options: string[] }[]
+  decisions?: { name: string, options: string[], todo?: string }[]
   objects?: { name: string, centre: number[], size: number[], level?: number }[]
   storage?: { name: string, size: number[] }[]
+  unused?: string[]
 }
 
 export function folder(page: Page, name: string) {

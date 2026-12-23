@@ -244,13 +244,14 @@ test('the demo room stays out of the recent projects, since it has its own butto
   await expect(page.getByRole('button', { name: /^Demo room/ })).toHaveCount(0)
 })
 
-test('the demo has no to-dos, and says to save it instead', async ({ page }) => {
+test('the demo shows its sample to-dos, and says to save it to write your own', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Try the demo room' }).first().click()
   await folder(page, 'Demo room').rendered()
 
   await page.keyboard.press('n')
-  await expect(page.getByRole('heading', { name: 'Not available in the demo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your AI can’t reach the demo' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveCount(3)
   await expect(page.getByRole('textbox')).toHaveCount(0)
 })
 
@@ -280,10 +281,12 @@ test('a changed demo asks to be saved, and saving it opens a project with your c
   await expect(notice).toHaveCount(0)
   expect((await mine.rendered()).ok).toBe(true)
   expect((await mine.layout()).objects[sofa].stowed).toBe(true)
-  expect(await mine.read('AGENTS.md')).toContain('Listen for to-dos')
+  expect(await mine.read('AGENTS.md')).toContain('# In-project assistant mode')
 
   await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: 'Inactive' })).toHaveCount(0)
 })
 
 test('the demo room renders without errors', async ({ page }) => {
@@ -295,6 +298,7 @@ test('the demo room renders without errors', async ({ page }) => {
   expect(status.logs).toEqual([])
   expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
   expect(status.decisions?.map(decision => decision.name)).toEqual(['Rug', 'Reading corner', 'Dining light'])
+  expect(status.unused).toEqual([])
 })
 
 test('a demo room from an older version of the app gets the latest demo when it reopens', async ({ page }) => {

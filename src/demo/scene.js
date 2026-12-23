@@ -25,12 +25,12 @@ home.add(
   decide('Rug', {
     'LOHALS jute rug': () => lohalsRug(),
     'Bare oak': () => new THREE.Group(),
-  }),
+  }, { todo: '2026-12-01_10-00-00-000' }),
   decide('Reading corner', {
     'Eames lounge chair': () => eamesLounge(),
     'Fiddle leaf fig': () => fiddleLeafFig('Fiddle leaf fig 180 – reading corner'),
     'Leave it open': () => new THREE.Group(),
-  }),
+  }, { todo: '2026-12-01_10-05-00-000' }),
   recordCabinet(),
   millie(),
   fiddleLeafFig('Fiddle leaf fig 180 – south west corner'),
@@ -46,7 +46,7 @@ home.add(
       ph5('PH5 mini Ø30 – west', { size: 0.6 }),
       ph5('PH5 mini Ø30 – east', { size: 0.6 }),
     ),
-  }),
+  }, { todo: '2026-12-01_10-10-00-000' }),
   bookcase(),
   stove(),
 )

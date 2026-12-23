@@ -1,6 +1,6 @@
 import { readFile, type Folder } from '../folder/files'
 
-type Mount = { root: Folder, fallback: Folder | null, missing: Set<string> }
+type Mount = { root: Folder, fallback: Folder | null, served: Set<string>, missing: Set<string> }
 
 const mounts = new Map<number, Mount>()
 
@@ -22,6 +22,7 @@ async function respond(path: string) {
     return { status: 404, body: `${relative} is not in this project.` }
   }
 
+  mount.served.add(relative)
   return { status: 200, body: await file.arrayBuffer() }
 }
 
@@ -45,7 +46,8 @@ export async function startServing() {
 }
 
 export function mount(version: number, root: Folder, fallback: Folder | null = null) {
+  const served = new Set<string>()
   const missing = new Set<string>()
-  mounts.set(version, { root, fallback, missing })
-  return { url: `/project/${version}/`, missing }
+  mounts.set(version, { root, fallback, served, missing })
+  return { url: `/project/${version}/`, served, missing }
 }

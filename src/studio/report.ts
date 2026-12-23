@@ -1,11 +1,12 @@
-import { writeFile, type Folder } from '../folder/files'
+import { listFiles, writeFile, type Folder } from '../folder/files'
 import type { Vector3Tuple } from 'three'
 import type { Log } from '../runtime/load'
 import type { SceneError } from '../runtime/errors'
 import type { Decision, Described, Viewer } from '../viewer/viewer'
+import { isNote } from './todos'
 
 type Status =
-  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[], storage: Pick<Described, 'name' | 'size'>[] }
+  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[], storage: Pick<Described, 'name' | 'size'>[], unused: string[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
 const toMillimetre = (_: string, value: unknown) => typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
@@ -15,6 +16,11 @@ const format = (report: object) => `${JSON.stringify(report, toMillimetre, 2)}\n
 export async function writeStatus(folder: Folder, status: Status) {
   const report = { renderedAt: new Date().toISOString(), ...status }
   await writeFile(folder, '.studio/status.json', format(report))
+}
+
+export async function unusedIn(folder: Folder, served: Set<string>) {
+  const paths = (await listFiles(folder)).map(({ path }) => path)
+  return paths.filter(path => /\.(m?js|gltf|glb|png|jpe?g|webp|avif)$/i.test(path) && !isNote(path) && !served.has(path))
 }
 
 export async function writeView(folder: Folder, viewer: Viewer) {

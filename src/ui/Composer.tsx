@@ -12,12 +12,14 @@ type Props = {
   state: SessionState
   placeholder: string
   about?: ReactNode
+  options?: ReactNode
+  finish?: ReactNode
   onPin?: () => void
   onSent?: () => void
   onCancel: () => void
 }
 
-export function Composer({ session, state, placeholder, about, onPin, onSent, onCancel }: Props) {
+export function Composer({ session, state, placeholder, about, options, finish, onPin, onSent, onCancel }: Props) {
   const box = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const { text, attachments } = composedIn(state)
@@ -43,6 +45,7 @@ export function Composer({ session, state, placeholder, about, onPin, onSent, on
   return (
     <form className="composer" onSubmit={event => { event.preventDefault(); send() }}>
       {about && <span className="composer-about">{about}</span>}
+      {options}
 
       {attachments.length > 0 && (
         <ul className="composer-files" aria-label="Attached files">
@@ -64,9 +67,11 @@ export function Composer({ session, state, placeholder, about, onPin, onSent, on
             <MapPinPlus size={15} />
           </button>
         )}
-        <button type="submit" className="composer-send" disabled={!canSend(state)} aria-label="Send">
-          <ArrowUp size={16} strokeWidth={2.4} />
-        </button>
+        {finish && !canSend(state) ? finish : (
+          <button type="submit" className="composer-send" disabled={!canSend(state)} aria-label="Send">
+            <ArrowUp size={16} strokeWidth={2.4} />
+          </button>
+        )}
         <input ref={picker} type="file" multiple hidden onChange={event => {
           session.attach([...event.target.files ?? []].map(file => ({ file, label: file.name })))
           event.target.value = ''

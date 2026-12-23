@@ -8,38 +8,26 @@
 .todos > header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 11px 12px 6px 16px;
-}
-
-.todos > header:has(.icon-button) {
-  padding-left: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px 10px;
 }
 
 .todos > header h2 {
-  flex: 1;
-  min-width: 0;
   margin: 0;
-  overflow: hidden;
   font: 700 18px/1.3 var(--sign);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .todos-status {
-  position: relative;
-  margin: 0;
-  padding: 0 16px 10px 32px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   color: var(--muted);
   font-size: 12.5px;
-  line-height: 1.45;
 }
 
 .todos-status::before {
   content: '';
-  position: absolute;
-  top: 5px;
-  left: 17px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -68,6 +56,12 @@
   }
 }
 
+.wake-up {
+  padding: 0 16px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .listen-prompt {
   display: block;
   position: relative;
@@ -92,8 +86,11 @@
 }
 
 .todos-list {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
+  border-top: 1px solid var(--line);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -101,86 +98,270 @@
 .todos-list > p,
 .todos-placing {
   margin: 0;
-  padding: 2px 16px 12px;
+  padding: 12px 16px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
 
-.todos ol[aria-label='To-dos'] {
+.todos-list > ol {
   margin: 0;
-  padding: 0 8px;
+  padding: 0;
   list-style: none;
 }
 
-.todos-list li {
-  position: relative;
-}
-
-.todos-list li > .icon-button {
-  position: absolute;
-  top: 7px;
-  right: 6px;
-}
-
-.todo-row {
+.todo-asked {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 9px;
   width: 100%;
-  padding: 9px 42px 9px 8px;
-  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
   text-align: left;
-  transition: background 0.15s;
 }
 
-.todo-row:hover {
-  background: var(--hover);
+.todo-asked:hover {
+  color: var(--ink);
+}
+
+.todo-asked > span:not(.plate) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answered > .todo-asked > span:not(.plate) {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.todo-asked small {
+  flex: none;
+  font-size: 12px;
+}
+
+.todo-asked svg {
+  flex: none;
+  transition: transform 0.2s var(--ease);
+}
+
+.todo-asked[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.todo-asked .plate {
+  width: 20px;
+  height: 20px;
+  font-size: 12.5px;
+}
+
+.todos-answered > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.todos-answered h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 580;
+}
+
+.todos-answered h3 small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.todos-answered footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.todos-answered footer .settle {
+  margin-left: 0;
+}
+
+.todos-answered footer small {
+  flex: 1;
+  min-width: 0;
+  padding-left: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .answered .plate {
   --enamel: var(--answered);
 }
 
-.todo-text {
-  flex: 1;
-  min-width: 0;
-  font-weight: 540;
-  line-height: 1.4;
-}
-
-.todo-text > span {
+.todo-answer p {
   display: -webkit-box;
+  margin: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  font-size: 14.5px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
 }
 
-.todo-text small,
-.todos-inactive small {
+.todo-answer p a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.todo-answer .thread-picture {
   display: block;
-  margin-top: 1px;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 480;
+  max-width: none;
+  margin-top: 8px;
 }
 
-.todo-text b {
-  font-weight: 560;
+.todo-answer .thread-picture img {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
 }
 
-.answered .todo-text b {
-  color: var(--answered-ink);
+.todos-list > .todos-working {
+  margin-top: auto;
+  padding: 6px 8px;
+}
+
+.todos-working > li {
+  position: relative;
+}
+
+.todos-working .todo-asked {
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.todos-working .todo-asked:hover {
+  background: var(--hover);
+}
+
+.todos-working > li > .icon-button {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  opacity: 0;
+}
+
+.todos-working > li:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}
+
+.todos-working > li:has(> .icon-button):is(:hover, :focus-within) .todo-asked small {
+  visibility: hidden;
+}
+
+.todos-working .working .todo-asked small::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--good);
+  animation: working 1.6s infinite var(--ease);
+}
+
+.todos-working .thread {
+  padding: 8px;
 }
 
 .todos > .composer {
   margin: 8px 10px 10px;
 }
 
+.todos-settled {
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.todos-settled summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.todos-settled summary::-webkit-details-marker {
+  display: none;
+}
+
+.todos-settled summary:hover {
+  color: var(--ink);
+}
+
+.todos-settled summary svg {
+  transition: transform 0.2s var(--ease);
+}
+
+.todos-settled[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.todos-settled ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todos-settled li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todos-settled li svg {
+  flex: none;
+  color: var(--good);
+}
+
+.todos-settled li span,
+.todos-settled li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todos-settled li span {
+  flex: 1;
+  min-width: 0;
+}
+
+.todos-settled li strong {
+  max-width: 50%;
+  color: var(--ink);
+  font-weight: 580;
+}
+
+.todos-inactive small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .todos-inactive {
-  margin-top: 10px;
   padding: 12px 16px;
-  border-top: 1px solid var(--line);
 }
 
 .todos-inactive h3 {

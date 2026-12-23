@@ -74,7 +74,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {planning && <Clashes session={session} />}
       <TodoHere session={session} state={state} />
       {state.drawing && <Drawing session={session} />}
-      <Pins session={session} state={state} />
+      <Pins session={session} state={state} demo={project.demo} />
       <ProjectBar name={project.name} state={state} onLeave={onLeave} />
       {state.preview && <PreviewBanner session={session} snapshot={state.preview} />}
       {!state.preview && <Toolbar session={session} state={state} />}
@@ -86,7 +86,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {viewing && <Walking />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} />}
       {!state.preview && <Details session={session} state={state} />}
-      {!state.preview && <Sidebar session={session} state={state} name={project.name} saving={project.demo ? saving : null} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
+      {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}

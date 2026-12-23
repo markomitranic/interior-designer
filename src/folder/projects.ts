@@ -1,9 +1,9 @@
 import { readChoices, writeChoices } from '../studio/choices'
 import { readTapes, writeTapes } from '../studio/tapes'
-import { deactivateUnknown, isNote } from '../studio/todos'
+import { deactivateUnknown } from '../studio/todos'
 import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
-import { copyDemo, resetGuide } from './templates'
+import { copyDemo, resetGuide, sampleWords } from './templates'
 
 export type Opened = { folder: Folder, name: string, fresh: boolean, demo: boolean }
 
@@ -46,7 +46,7 @@ export async function agentFilesIn(folder: Folder) {
 }
 
 async function prepare(folder: Folder) {
-  await deactivateUnknown(folder)
+  await deactivateUnknown(folder, sampleWords)
   await resetGuide(folder)
   await writeFile(folder, MANIFEST, `${JSON.stringify({ version: 1 }, null, 2)}\n`)
   await rememberRecent(folder)
@@ -96,7 +96,7 @@ export async function openDemo(): Promise<Opened> {
 export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
   if (await recognise(target) !== 'empty') throw new Error(`“${target.name}” already has files in it. Make a new, empty folder for your project.`)
 
-  for (const { path, file } of await listFiles(demo)) if (!isNote(path)) await writeFile(target, path, file)
+  for (const { path, file } of await listFiles(demo)) await writeFile(target, path, file)
   await writeChoices(target, await readChoices(demo))
   await writeTapes(target, await readTapes(demo))
   await prepare(target)

@@ -1,27 +1,27 @@
 import type { Object3D } from 'three'
 
-export type Decision = { name: string, options: string[] }
+export type Decision = { name: string, options: string[], todo?: string }
 
 export type Choices = Record<string, string>
 
 const tagOf = (object: Object3D) => {
-  const { decision, option } = object.userData
-  return typeof decision === 'string' && typeof option === 'string' ? { decision, option } : null
+  const { decision, option, todo } = object.userData
+  return typeof decision === 'string' && typeof option === 'string' ? { decision, option, todo: typeof todo === 'string' ? todo : undefined } : null
 }
 
 export function findDecisions(model: Object3D) {
-  const found = new Map<string, string[]>()
+  const found = new Map<string, Decision>()
 
   model.traverse(object => {
     const tag = tagOf(object)
     if (!tag) return
 
-    const options = found.get(tag.decision) ?? []
-    if (!options.includes(tag.option)) options.push(tag.option)
-    found.set(tag.decision, options)
+    const decision = found.get(tag.decision) ?? { name: tag.decision, options: [], todo: tag.todo }
+    if (!decision.options.includes(tag.option)) decision.options.push(tag.option)
+    found.set(tag.decision, decision)
   })
 
-  return [...found].map(([name, options]): Decision => ({ name, options }))
+  return [...found.values()]
 }
 
 export function chosenIn(decisions: Decision[], choices: Choices): Choices {
