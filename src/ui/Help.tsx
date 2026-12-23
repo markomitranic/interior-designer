@@ -1,11 +1,8 @@
 import { ArrowUpRight, CodeXml, History } from 'lucide-react'
 import type { SessionState } from '../session/session'
 import { Keys, lookingAround } from './Keys'
-import { Prompt } from './Prompt'
 import { story } from './steps'
 import './Help.css'
-
-const FIRST_PROMPT = 'Read AGENTS.md in this folder. Then replace the sample room with a 3D model of my living room. First ask me for what you need: measurements or, even better, photos, floor plans, and product names or links for the furniture. When you are done, go into in-project assistant mode and listen for my to-dos.'
 
 const anywhere = [
   ['F', 'Show everything'],
@@ -13,7 +10,7 @@ const anywhere = [
   ['V', 'Floor plan, and back'],
   ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light'],
-  ['C', 'Walls down, cut, up, or with the roof'],
+  ['C', 'Walls down, dollhouse, up, or with the roof'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],
   ['M', 'Measure. ⇧ keeps it straight, Ctrl stops snapping'],
@@ -25,7 +22,7 @@ const anywhere = [
 
 const arranging = [
   ['Drag', 'Move what you selected'],
-  ['Right-drag', 'Turn it, or ⌥ drag'],
+  ['⌥ Drag', 'Circle around it to turn it, or use its turn handle'],
   ['Ctrl', 'Move, turn or raise without snapping'],
   ['Shift-click', 'Select more'],
   ['Double-click', 'One piece of a group'],
@@ -35,9 +32,9 @@ const arranging = [
   ['⌘ Z', 'Undo, ⇧ to redo'],
 ]
 
-type Props = { state: SessionState, name: string, showingHistory: boolean, toggleHistory: () => void }
+type Props = { state: SessionState, showingHistory: boolean, toggleHistory: () => void }
 
-export function Help({ state, name, showingHistory, toggleHistory }: Props) {
+export function Help({ state, showingHistory, toggleHistory }: Props) {
   return (
     <div className="help-panel">
       <nav aria-label="Project">
@@ -52,12 +49,6 @@ export function Help({ state, name, showingHistory, toggleHistory }: Props) {
           <ArrowUpRight size={13} />
         </a>
       </nav>
-
-      <section>
-        <h2>Start here</h2>
-        <p>Open the folder <strong>{name}</strong> in your AI app and send it a first message, like this one.</p>
-        <Prompt text={FIRST_PROMPT} label="Copy this prompt" />
-      </section>
 
       <section>
         <h2>How it works</h2>

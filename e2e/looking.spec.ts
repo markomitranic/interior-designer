@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, dismissMovingHint, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, dismissMovingHint, inPerspective, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -102,7 +102,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
 
   await page.keyboard.press('Escape')
-  await pickWalls(page, 'Cut the walls facing you')
+  await pickWalls(page, 'Dollhouse')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 
@@ -174,8 +174,9 @@ test('a project always opens on the ground floor, editing in 2D, with the light 
   const opensAsNew = async () => {
     await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Library', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(pickedWalls(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Your AI', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await inPerspective(page, false)
+    await expect(pickedWalls(page)).toHaveText('Dollhouse')
     await page.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
   }
@@ -426,12 +427,34 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
   expect(size).toEqual([1280, 800])
 })
 
+test('a finished render stays open and shows how to turn it into a photo', async ({ page, context }) => {
+  test.slow()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const project = await openProject(page, 'Photo', { 'scene.js': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save render' }).click()
+  await downloading
+  const ready = page.getByRole('dialog', { name: 'Your picture is ready' })
+  await expect(ready).toContainText('Saved to your downloads')
+  await page.waitForTimeout(2600)
+
+  await ready.getByRole('button', { name: 'Copy this message' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Make this shot photorealistic')
+  await expect(ready.getByRole('link', { name: 'Open Gemini' })).toBeVisible()
+  await expect(ready.getByRole('link', { name: 'Open ChatGPT' })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(ready).toBeHidden()
+})
+
 test('tilting to the top snaps into the floor plan, and tilting away leaves it without a jump', async ({ page }) => {
   const project = await openProject(page, 'Tilting', {
     'scene.js': room,
   })
   await project.rendered()
-  const walls = pickedWalls(page)
   await project.fill(note('a', 'Corner', { at: [2, 0, 1.5], object: null }))
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
   const plan = await pin()
@@ -444,20 +467,20 @@ test('tilting to the top snaps into the floor plan, and tilting away leaves it w
   }
 
   await drag(0, -12)
-  await expect(walls).toHaveCount(1)
+  await inPerspective(page, true)
   const lifted = await pin()
   expect(Math.hypot(lifted.x - plan.x, lifted.y - plan.y)).toBeLessThan(8)
 
   await drag(0, -100)
   await drag(0, 50)
-  await expect(walls).toHaveCount(1)
+  await inPerspective(page, true)
   await drag(0, 30)
-  await expect(walls).toHaveCount(0)
+  await inPerspective(page, false)
   const back = await pin()
   expect(Math.hypot(back.x - plan.x, back.y - plan.y)).toBeLessThan(8)
 
   await drag(200, -20)
-  await expect(walls).toHaveCount(0)
+  await inPerspective(page, false)
   expect(await pin()).not.toEqual(back)
 })
 
@@ -511,7 +534,7 @@ test('the wall settings open under Edit, and picking one shows it from the floor
   await expect(menu).toBeHidden()
   await edit.hover()
   await expect(menu.getByRole('button')).toHaveCount(4)
-  await expect(pickedWalls(page)).toHaveCount(0)
+  await expect(pickedWalls(page)).toHaveText('Dollhouse')
   await menu.getByRole('button', { name: 'Walls up' }).click()
   await expect(pickedWalls(page)).toHaveText('Walls up')
   await expect(menu).toBeVisible()

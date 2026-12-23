@@ -37,6 +37,35 @@
   animation: rise 0.3s var(--ease);
 }
 
+.curtain-card.ready {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-rows: auto 1fr auto;
+  column-gap: 10px;
+  width: min(940px, 100%);
+  max-height: 100%;
+  overflow: auto;
+}
+
+.curtain-card.ready .make-photo {
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+.curtain-card.ready footer {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 820px) {
+  .curtain-card.ready {
+    display: block;
+    width: min(560px, 100%);
+  }
+
+  .curtain-card.ready .make-photo {
+    padding-top: 18px;
+  }
+}
+
 .curtain-picture {
   position: relative;
   overflow: hidden;
@@ -53,7 +82,7 @@
   animation: sweep 1.6s ease-in-out infinite;
 }
 
-.curtain-picture.ready::before {
+.curtain-card.ready .curtain-picture::before {
   display: none;
 }
 

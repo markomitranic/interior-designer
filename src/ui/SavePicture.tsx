@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '../session/session'
 import type { TraceProgress } from '../viewer/trace'
+import { MakePhoto } from './MakePhoto'
 import { toast } from './toast'
 import { useEscape } from './useEscape'
 import './SavePicture.css'
@@ -72,7 +73,6 @@ export function SavePicture({ session, name, disabled }: Props) {
       const blob = await session.viewer.screenshot({ canvas, onProgress, signal: controller.signal })
       download(blob, fileName(name))
       update('saved', 1, null)
-      setTimeout(() => setJob(current => current?.canvas === canvas ? null : current), 2400)
     } catch (error) {
       setJob(null)
       if (!controller.signal.aborted) toast(`Couldn’t render the picture: ${(error as Error).message}`, { failed: true })
@@ -111,18 +111,20 @@ function Curtain({ job, onClose }: { job: Job, onClose: () => void }) {
   useEscape(onClose)
 
   return (
-    <div className="curtain">
-      <div className="curtain-card" role="dialog" aria-modal="true" aria-labelledby="curtain-title">
-        <div className={`curtain-picture ${saved ? 'ready' : ''}`} style={{ aspectRatio: `${job.canvas.width || innerWidth} / ${job.canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(job.canvas) }} />
+    <div className="curtain" onPointerDown={event => saved && event.target === event.currentTarget && onClose()}>
+      <div className={`curtain-card ${saved ? 'ready' : ''}`} role="dialog" aria-modal="true" aria-labelledby="curtain-title">
+        <div className="curtain-picture" style={{ aspectRatio: `${job.canvas.width || innerWidth} / ${job.canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(job.canvas) }} />
 
         <header>
           <h2 id="curtain-title">{saved ? 'Your picture is ready' : 'Rendering your picture'}</h2>
           <span className="curtain-eta">{eta(job)}</span>
         </header>
 
-        <div className="curtain-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
-          <span style={{ transform: `scaleX(${job.progress})` }} />
-        </div>
+        {saved ? <MakePhoto /> : (
+          <div className="curtain-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
+            <span style={{ transform: `scaleX(${job.progress})` }} />
+          </div>
+        )}
 
         <footer>
           <span className={`curtain-stage ${saved ? 'saved' : ''}`}>

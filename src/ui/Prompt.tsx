@@ -5,7 +5,7 @@ import './Prompt.css'
 export function Prompt({ text, label }: { text: string, label: string }) {
   async function copy() {
     await navigator.clipboard.writeText(text)
-    toast('Prompt copied')
+    toast('Copied. Paste it in your AI')
   }
 
   return (

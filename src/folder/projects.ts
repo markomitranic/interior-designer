@@ -3,9 +3,9 @@ import { readTapes, writeTapes } from '../studio/tapes'
 import { deactivateUnknown } from '../studio/todos'
 import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
-import { copyDemo, resetGuide, sampleWords } from './templates'
+import { copyDemo, copyStarter, resetGuide, sampleWords } from './templates'
 
-export type Opened = { folder: Folder, name: string, fresh: boolean, demo: boolean }
+export type Opened = { folder: Folder, name: string, demo: boolean }
 
 type Found = 'empty' | 'project' | 'other'
 
@@ -53,9 +53,9 @@ async function prepare(folder: Folder) {
 }
 
 export async function startProject(folder: Folder): Promise<Opened> {
-  await copyDemo(folder)
+  await copyStarter(folder)
   await prepare(folder)
-  return { folder, name: folder.name, fresh: true, demo: false }
+  return { folder, name: folder.name, demo: false }
 }
 
 export async function resumeProject(folder: Folder): Promise<Opened> {
@@ -64,7 +64,7 @@ export async function resumeProject(folder: Folder): Promise<Opened> {
   else if (await recognise(folder) !== 'project') throw new Error(`“${folder.name}” isn’t an Interior Designer project anymore.`)
 
   await prepare(folder)
-  return { folder, name: folder.name, fresh: false, demo: await isDemo(folder) }
+  return { folder, name: folder.name, demo: await isDemo(folder) }
 }
 
 export function canUseBrowserStorage() {
@@ -90,7 +90,7 @@ export async function openDemo(): Promise<Opened> {
   const folder = await storage.getDirectoryHandle(DEMO, { create: true })
   await copyDemo(folder)
   await prepare(folder)
-  return { folder, name: DEMO, fresh: false, demo: true }
+  return { folder, name: DEMO, demo: true }
 }
 
 export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
@@ -100,7 +100,7 @@ export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
   await writeChoices(target, await readChoices(demo))
   await writeTapes(target, await readTapes(demo))
   await prepare(target)
-  return { folder: target, name: target.name, fresh: true, demo: false }
+  return { folder: target, name: target.name, demo: false }
 }
 
 export const canPick = typeof window.showDirectoryPicker === 'function'

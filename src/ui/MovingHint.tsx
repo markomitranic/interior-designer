@@ -1,4 +1,4 @@
-import { Mouse, X } from 'lucide-react'
+import { Mouse, MouseRight, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MoveKeys, useHeldKeys } from './Walking'
 import './MovingHint.css'
@@ -31,11 +31,15 @@ export function MovingHint({ writing }: { writing: boolean }) {
       <dl className="key-strip">
         <div>
           <dt><Mouse strokeWidth={1.5} /></dt>
-          <dd>Click and drag to turn the camera</dd>
+          <dd>Drag to turn</dd>
         </div>
         <div>
           <MoveKeys held={held} />
           <dd>Move</dd>
+        </div>
+        <div>
+          <dt><MouseRight strokeWidth={1.5} /></dt>
+          <dd>Right-click to walk</dd>
         </div>
       </dl>
       <button className="icon-button small" onClick={dismiss} aria-label="Don’t show this again" title="Don’t show this again"><X size={15} /></button>

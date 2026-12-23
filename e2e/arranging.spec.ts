@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openProject, scene, togglePlan } from './folder'
+import { openLibrary, openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
 globalThis.builds = (globalThis.builds ?? 0) + 1
@@ -93,10 +93,9 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   expect(await project.read('scene.js')).toBe(room)
 })
 
-test('a piece can be selected and moved from the To-dos tab too', async ({ page }) => {
-  const project = await open(page, 'Moving from To-dos')
+test('selecting a piece points the message box at it, and it still moves', async ({ page }) => {
+  const project = await open(page, 'Pointing and moving')
   const middle = await centre(page)
-  await page.getByRole('button', { name: 'To-dos' }).click()
 
   await page.mouse.click(middle.x, middle.y)
   await expect(page.getByTestId('sidebar')).toContainText('On Table 120×80')
@@ -114,16 +113,18 @@ test('dragging something that isn’t selected pans the plan and moves nothing',
   expect(await project.read('layout.json')).toBe(layoutOf())
 })
 
-test('right-dragging the selected piece turns it where it stands', async ({ page }) => {
+test('dragging the selected piece with Alt turns it where it stands', async ({ page }) => {
   const project = await open(page, 'Turning')
   const middle = await centre(page)
 
   await page.mouse.click(middle.x, middle.y)
   await page.mouse.move(middle.x + 60, middle.y)
-  await page.mouse.down({ button: 'right' })
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
   await page.mouse.move(middle.x + 60, middle.y - 60, { steps: 6 })
   await page.mouse.move(middle.x, middle.y - 60, { steps: 6 })
-  await page.mouse.up({ button: 'right' })
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
 
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].turn).toBeCloseTo(90, -1)
   const { at } = (await project.layout()).objects['Table 120×80']
@@ -139,7 +140,8 @@ test('turning snaps a crooked piece to 15° directions, and holding Ctrl frees i
 
   await page.mouse.click(middle.x, middle.y)
   await page.mouse.move(middle.x + 60, middle.y)
-  await page.mouse.down({ button: 'right' })
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
   await page.mouse.move(middle.x + 60, middle.y - 50, { steps: 6 })
   await expect(label).toHaveText('45°')
 
@@ -150,7 +152,8 @@ test('turning snaps a crooked piece to 15° directions, and holding Ctrl frees i
 
   await page.mouse.move(middle.x + 5, middle.y - 60, { steps: 6 })
   await expect(label).toHaveText('90°')
-  await page.mouse.up({ button: 'right' })
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
 
   await expect.poll(async () => (await project.layout()).objects['Table 120×80']).toEqual({ at: [0, 0, 0], turn: 90 })
 })
@@ -177,6 +180,30 @@ test('the two handles on the selected piece move it and turn it', async ({ page 
   await drag(page, await middleOf(turn), { x: -44, y: -90 })
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].turn).toBe(90)
   expect((await project.layout()).objects['Table 120×80'].at).toEqual(at)
+})
+
+test('in 3D too, a piece turns the way the mouse circles around it', async ({ page }) => {
+  const project = await open(page, 'Circling')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  await togglePlan(page)
+  const turn = page.getByRole('button', { name: 'Turn', exact: true })
+  const reading = page.locator('.reading')
+
+  const circleTo = async (y: number, label: RegExp) => {
+    await turn.hover()
+    const from = await middleOf(turn)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x - 66, from.y + y, { steps: 12 })
+    await expect(reading).toHaveText(label)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+  }
+
+  await circleTo(80, /^-(75|90|105)°$/)
+  await circleTo(-80, /^(75|90|105)°$/)
+  expect(await project.read('layout.json')).toBe(layoutOf())
 })
 
 test('clicking a handle picks the piece up until the next click, and Esc puts it back', async ({ page }) => {
@@ -214,6 +241,7 @@ test('in 3D a picture moves along its wall and up or down, a table only across t
     }, groups: {} }),
   })
   await project.rendered()
+  await openLibrary(page)
   await togglePlan(page)
   const at = async (name: string) => (await project.layout()).objects[name].at
   const pick = async (name: string) => {
@@ -363,7 +391,6 @@ export default decide('Seat', {
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Bench', exact: true }).click()
   await page.getByRole('button', { name: 'Keep Bench' }).click()
@@ -487,6 +514,7 @@ const room = new`),
     'layout.json': layoutOf([-0.5, 0, 0]),
   })
   await project.rendered()
+  await openLibrary(page)
   const clash = page.locator('.clash')
   await page.getByTestId('library').getByRole('button', { name: 'Stool 40×40' }).click()
   await expect(clash).toHaveText('Table 120×80')
@@ -516,6 +544,7 @@ export default new THREE.Group().add(bookcase, vase)
     'layout.json': shelves([0.48, 0.1, 0]),
   })
   await project.rendered()
+  await openLibrary(page)
   const clash = page.locator('.clash')
   const library = page.getByTestId('library')
 
@@ -546,6 +575,7 @@ export default new THREE.Group().add(cabinet, lamp)
     'layout.json': lampAt(0.03),
   })
   await project.rendered()
+  await openLibrary(page)
   const clash = page.locator('.clash')
 
   await page.getByTestId('library').getByRole('button', { name: 'Lamp Ø20' }).click()
@@ -581,6 +611,7 @@ test('a thin piece pushed into a wall stays where it is put', async ({ page }) =
     }, groups: {} }),
   })
   await project.rendered()
+  await openLibrary(page)
   await page.getByTestId('library').getByRole('button', { name: 'Board 60×4' }).click()
   const from = await middleOf(page.getByRole('button', { name: 'Move', exact: true }))
 
@@ -603,6 +634,7 @@ test('in the plan a picture stays flat on the wall it is dragged along, and turn
     }, groups: {} }),
   })
   await project.rendered()
+  await openLibrary(page)
   const print = async () => (await project.layout()).objects['Print 100×70']
   await page.getByTestId('library').getByRole('button', { name: 'Print 100×70' }).click()
   await page.waitForTimeout(300)
@@ -629,6 +661,7 @@ test('in the plan a picture stops at the corner instead of running into the next
     }, groups: {} }),
   })
   await project.rendered()
+  await openLibrary(page)
   await page.getByTestId('library').getByRole('button', { name: 'Print 100×70' }).click()
   const from = await middleOf(page.getByRole('button', { name: 'Move', exact: true }))
 
@@ -644,6 +677,7 @@ test('a piece dropped from the library onto a wall lands clear of it', async ({ 
     'layout.json': layoutOf().replace('"at": [1.2, 0, 1.2], "turn": 0', '"stowed": true'),
   })
   await project.rendered()
+  await openLibrary(page)
   const middle = await centre(page)
   const perMetre = page.viewportSize()!.height / 2 / 2.1 / 1.22
   const item = page.getByTestId('library').getByRole('button', { name: 'Stool 40×40' })

@@ -2,16 +2,20 @@
   position: absolute;
   top: 134px;
   left: 14px;
-  padding: 7px 6px;
+  padding: 6px;
   pointer-events: auto;
+}
+
+.view-bar .segmented {
+  display: grid;
 }
 
 .view-bar .segmented button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px 0 7px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px 0 8px;
 }
 
 .view-icon {

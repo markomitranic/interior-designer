@@ -108,7 +108,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.pickTab('help')
           break
         case 'c':
-          if (state.flat || state.inside) return
+          if (state.flat) return
           session.setWalls(nextWalls[state.walls])
           break
         case 'pageup':

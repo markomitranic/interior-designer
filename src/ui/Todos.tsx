@@ -1,11 +1,12 @@
-import { Check, ChevronDown, Copy, MapPinPlus, Reply, RotateCcw, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Reply, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { inTodoPanel, looseIn, openTodoIn, pointedAt, type Presence, type Session, type SessionState } from '../session/session'
+import { composedIn, inTodoPanel, looseIn, openTodoIn, pointedAt, type Session, type SessionState } from '../session/session'
 import { activeIn, type Todo, type TodoState } from '../studio/todos'
 import type { Decision } from '../viewer/viewer'
 import { AnswerBox, askedIn, isSettling, settle, SettleButton } from './AnswerBox'
 import { Composer } from './Composer'
-import { LISTEN_PROMPT } from './prompts'
+import { Prompt } from './Prompt'
+import { LISTEN_PROMPT, ROOM_PROMPT } from './prompts'
 import { DemoReply } from './SaveDemo'
 import { Bubble, Thread } from './Thread'
 import { toast } from './toast'
@@ -40,7 +41,7 @@ export function useAnswers(session: Session, state: SessionState) {
 
 type Numbered = { todo: Todo, number: number }
 
-export function Todos({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
+export function Todos({ session, state, name, demo }: { session: Session, state: SessionState, name: string, demo: boolean }) {
   const { todos, settled, talk } = state
   const list = useRef<HTMLDivElement>(null)
   const numbered: Numbered[] = activeIn(todos).map((todo, index) => ({ todo, number: index + 1 }))
@@ -48,6 +49,8 @@ export function Todos({ session, state, demo }: { session: Session, state: Sessi
   const working = numbered.filter(({ todo }) => todo.state !== 'answered')
   const inactive = todos.filter(({ state }) => state === 'inactive')
   const loose = looseIn(state)
+  const isAlone = !demo && state.presence === 'away'
+  const isEmpty = todos.length + settled.length + loose.length === 0
   const newest = todos.at(-1)?.id
   const seen = useRef(newest)
 
@@ -59,13 +62,13 @@ export function Todos({ session, state, demo }: { session: Session, state: Sessi
   return (
     <div className="todos">
       <header>
-        <h2>To-dos</h2>
-        {!demo && <span className={`todos-status ${state.presence}`} role="status">{statuses[state.presence]}</span>}
+        <h2>{isAlone ? 'Connect your AI' : 'Your AI'}</h2>
       </header>
-      {!demo && <WakeUp presence={state.presence} />}
+      {isAlone && <Connect name={name} />}
+      {!demo && state.presence === 'quiet' && <WakeUp />}
 
       <div ref={list} className="todos-list">
-        {todos.length + settled.length + loose.length === 0 && <p>Ask for anything. To point at something, click it in the model and press <MapPinPlus size={14} aria-label="Add a to-do here" />. Your AI starts when you send it, answers here, and also gets a picture of what you see.</p>}
+        {isEmpty && !isAlone && <Beginning session={session} state={state} />}
 
         {answered.length + loose.length > 0 && (
           <ol className="todos-answered" aria-label="Answered">
@@ -249,25 +252,34 @@ function Inactive({ session, todos }: { session: Session, todos: Todo[] }) {
   )
 }
 
-const statuses: Record<Presence, string> = {
-  listening: 'Your AI is listening',
-  working: 'Your AI is working',
-  quiet: 'Your AI has gone quiet',
-  away: 'No AI is listening',
+function Connect({ name }: { name: string }) {
+  return (
+    <section className="connect" aria-label="Connect your AI">
+      <ol>
+        <li>Open the folder <strong>{name}</strong> in Claude, Codex, Cursor or any AI that can edit files.</li>
+        <li>Send it this message:<Prompt text={LISTEN_PROMPT} label="Copy this message" /></li>
+      </ol>
+      <p role="status">Waiting for your AI…</p>
+    </section>
+  )
 }
 
-function WakeUp({ presence }: { presence: Presence }) {
-  if (presence === 'listening' || presence === 'working') return null
+function WakeUp() {
+  return (
+    <section className="connect" aria-label="Wake your AI">
+      <p>It may be waiting for your permission in its own app. If it stopped, send it this:</p>
+      <Prompt text={LISTEN_PROMPT} label="Copy this message" />
+    </section>
+  )
+}
 
-  async function copy() {
-    await navigator.clipboard.writeText(LISTEN_PROMPT)
-    toast('Prompt copied')
-  }
+function Beginning({ session, state }: { session: Session, state: SessionState }) {
+  const isUntouched = state.history.length < 2 && !composedIn(state).text
 
   return (
-    <div className="wake-up">
-      {presence === 'away' ? 'Open this folder in your AI and send it this:' : 'It may be waiting for your permission in its own app. If it stopped, send it this:'}
-      <button className="listen-prompt" onClick={copy} title="Copy the prompt">{LISTEN_PROMPT}<Copy size={13} /></button>
-    </div>
+    <section className="beginning">
+      <p>Ask for anything. To point at something, click it in the model first. Your AI answers here, and also gets a picture of what you see.</p>
+      {isUntouched && <button className="button primary small" onClick={() => session.write(ROOM_PROMPT)}>Start with my own room</button>}
+    </section>
   )
 }

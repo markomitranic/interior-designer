@@ -61,7 +61,6 @@ export default home
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Wool' }).click()
   await page.getByRole('button', { name: 'Keep Wool' }).click()

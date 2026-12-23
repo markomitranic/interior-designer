@@ -157,7 +157,7 @@ export default new THREE.Group().add(floor, tower)`),
   const moved = await picture()
 
   await page.reload()
-  await page.getByText('Live ·').waitFor()
+  await page.getByText('Waiting for your AI…').waitFor()
   await togglePlan(page)
   const fresh = await picture()
   expect(moved.filter((value, index) => Math.abs(value - fresh[index]) > 20)).toHaveLength(0)

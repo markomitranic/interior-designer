@@ -1,46 +1,41 @@
 import { ArrowLeftRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { SessionState } from '../session/session'
-import { ago } from './time'
+import type { Presence, Session, SessionState } from '../session/session'
 import './ProjectBar.css'
 
-type Props = { name: string, state: SessionState, onLeave: () => void }
+type Props = { session: Session, state: SessionState, name: string, demo: boolean, onLeave: () => void }
 
-function useNow(every = 1000) {
-  const [now, setNow] = useState(Date.now())
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), every)
-    return () => clearInterval(timer)
-  }, [every])
-
-  return now
+const presences: Record<Presence, string> = {
+  listening: 'Your AI is listening',
+  working: 'Your AI is working',
+  quiet: 'Your AI has gone quiet',
+  away: 'Connect your AI',
 }
 
-export function ProjectBar({ name, state, onLeave }: Props) {
-  const now = useNow()
+const phaseOf = ({ error, updatedAt, preview }: SessionState) =>
+  error ? { kind: 'error', label: 'Error in the model' }
+  : !updatedAt ? { kind: 'loading', label: 'Loading' }
+  : preview ? { kind: 'older', label: 'Viewing an older version' }
+  : null
 
-  const phase = state.error ? 'error' : state.updatedAt ? 'live' : 'loading'
-
-  const label =
-    phase === 'error' ? 'Error in the model'
-    : phase === 'loading' ? 'Loading'
-    : state.preview ? 'Viewing an older version'
-    : `Live · updated ${ago(state.updatedAt ?? now, now)}`
+export function ProjectBar({ session, state, name, demo, onLeave }: Props) {
+  const phase = phaseOf(state)
 
   return (
-    <header className="project-bar">
-      <button className="glass" onClick={onLeave} aria-label="Switch project" aria-describedby="project-status">
+    <header className="project-bar glass">
+      <button onClick={onLeave} aria-label="Switch project">
         <img src="/favicon.svg" alt="" width={22} height={22} />
         <strong title={name}>{name}</strong>
-        <span id="project-status" className={`status ${phase}`} data-testid="status">
-          <i key={state.updatedAt} className="dot" />
-          {label}
-        </span>
         <span className="switch">
           <ArrowLeftRight size={15} />
         </span>
       </button>
+      {phase ? <span className={`status ${phase.kind}`} data-testid="status"><i className="dot" />{phase.label}</span>
+        : !demo && (
+          <button className={`status ${state.presence}`} data-testid="status" onClick={session.showTodos} title="Talk to your AI">
+            <i className="dot" />
+            {presences[state.presence]}
+          </button>
+        )}
     </header>
   )
 }

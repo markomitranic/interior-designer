@@ -25,7 +25,7 @@ export function Composer({ session, state, placeholder, about, options, finish, 
   const { text, attachments } = composedIn(state)
 
   useEffect(() => {
-    if (!state.drawing) box.current?.focus({ preventScroll: true })
+    if (state.updatedAt && !state.drawing) box.current?.focus({ preventScroll: true })
   }, [state.drawing, state.talk])
 
   async function send() {

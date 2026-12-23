@@ -33,7 +33,6 @@ export function Workspace({ project, onOpen, onLeave }: Props) {
 
   useEffect(() => {
     const created = createSession(project, canvas.current!)
-    if (project.fresh) created.setPanel('help')
     setSession(created)
     document.title = `${project.name} – Interior Designer`
 
@@ -75,7 +74,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       <TodoHere session={session} state={state} />
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} demo={project.demo} />
-      <ProjectBar name={project.name} state={state} onLeave={onLeave} />
+      <ProjectBar session={session} state={state} name={project.name} demo={project.demo} onLeave={onLeave} />
       {state.preview && <PreviewBanner session={session} snapshot={state.preview} />}
       {!state.preview && <Toolbar session={session} state={state} />}
       {!state.preview && <ModeSwitch session={session} state={state} />}

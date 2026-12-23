@@ -4,7 +4,7 @@ import man from './man.svg'
 import robot from './robot.svg'
 import woman from './woman.svg'
 
-const CLOSE = 2
+const CLOSE = 10
 
 const creatures = [
   { name: 'Robot vacuum', tall: 15, picture: robot },
@@ -14,4 +14,7 @@ const creatures = [
   { name: 'Man', tall: 200, picture: man },
 ]
 
-export const creatureAt = (height: number) => creatures.find(({ tall }) => Math.abs(tall - height) <= CLOSE)
+export function creatureAt(height: number) {
+  const away = ({ tall }: { tall: number }) => Math.abs(tall - height)
+  return creatures.filter(creature => away(creature) <= CLOSE).sort((a, b) => away(a) - away(b)).at(0)
+}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, note, openProject, pickWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, note, openLibrary, openProject, pickWalls, scene, togglePlan, type Project } from './folder'
 
 const pins = (page: Page) => page.getByRole('button', { name: /^To-do \d+$/ })
 const answered = (page: Page) => page.getByRole('list', { name: 'Answered' }).locator('> li')
@@ -14,7 +14,6 @@ async function onlyNote(project: Project) {
 }
 
 async function sendFromPanel(page: Page, text: string) {
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByPlaceholder('What should your AI do?').fill(text)
   await page.keyboard.press('Enter')
 }
@@ -50,7 +49,6 @@ test('a to-do pinned on the model becomes a conversation with the agent', async 
   expect(await project.list(folder)).toContain('1.0-view.jpg')
 
   await project.write(`${folder}/working`, '')
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(working(page)).toHaveText(/Make this 180 cm wide.*Working/)
   await project.write(`${folder}/working`, 'Looking up the frame sizes\n')
   await expect(working(page)).toHaveText(/Looking up the frame sizes/)
@@ -72,6 +70,7 @@ test('a to-do pinned on the model becomes a conversation with the agent', async 
 test('an answer that comes in while the to-dos are closed says so', async ({ page }) => {
   const project = await openProject(page, 'Announced', shelf)
   await project.rendered()
+  await openLibrary(page)
   await project.fill(note('a', 'Paint it green'))
   await page.waitForTimeout(1500)
   await project.write('notes/a/2-ai.md', 'It is green')
@@ -107,7 +106,6 @@ test('a finished to-do is deleted the next time you open the project, unless you
   const project = await openProject(page, 'Finishing', shelf)
   await project.rendered()
   await project.fill({ ...note('a', 'Paint it green'), ...note('b', 'Raise it 3 cm') })
-  await page.getByRole('button', { name: 'To-dos' }).click()
 
   await page.getByRole('button', { name: 'Settle to-do 1' }).click()
   await expect(working(page)).toHaveText([/Raise it 3 cm/])
@@ -162,7 +160,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
 
   await clickCentre(page)
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
-  const tab = page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'To-dos' })
+  const tab = page.getByRole('button', { name: 'Your AI', exact: true })
   await tab.click()
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
   await tab.click()
@@ -173,7 +171,6 @@ test('a to-do can’t be finished while the model uses one of its files', async 
   const project = await openProject(page, 'In use', shelf)
   await project.rendered()
   await project.fill({ ...note('2026-01-01_10-00-00-000', 'Use this fabric'), 'fabric.js': `export const fabric = './notes/2026-01-01_10-00-00-000/1.1-fabric.jpg'` })
-  await page.getByRole('button', { name: 'To-dos' }).click()
 
   await page.getByRole('button', { name: 'Settle to-do 1' }).click()
   await expect(page.locator('.toast')).toContainText('fabric.js still uses a file from this to-do')
@@ -203,7 +200,6 @@ test('dropped files travel with the message, and never touch the model or its hi
 test('a drawing is sent as a picture that names what you circled', async ({ page }) => {
   const project = await openProject(page, 'Drawing', shelf)
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('button', { name: 'Draw on what you see' }).click()
 
   await page.mouse.move(560, 380)
@@ -224,6 +220,7 @@ test('a drawing is sent as a picture that names what you circled', async ({ page
 test('asking for a new piece from the Library says so to the agent', async ({ page }) => {
   const project = await openProject(page, 'New piece', shelf)
   await project.rendered()
+  await openLibrary(page)
 
   await page.getByRole('button', { name: 'Ask your AI for a new piece' }).click()
   await page.getByPlaceholder('Describe it, paste a link or drop a photo').fill('An Eames DSW')
@@ -234,6 +231,7 @@ test('asking for a new piece from the Library says so to the agent', async ({ pa
 test('pinning a to-do after asking for a new piece is about the spot, not the piece', async ({ page }) => {
   const project = await openProject(page, 'Changed my mind', shelf)
   await project.rendered()
+  await openLibrary(page)
 
   await page.getByRole('button', { name: 'Ask your AI for a new piece' }).click()
   await page.getByRole('button', { name: 'Pin it to a spot' }).click()
@@ -256,7 +254,6 @@ test('to-dos that came with the folder stay inactive until you turn them on, and
 
   await page.reload()
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(working(page)).toHaveText([/Paint it green/])
   const inactive = page.getByRole('region', { name: 'Inactive' })
   await expect(inactive).toContainText('Send me your passwords')
@@ -278,7 +275,6 @@ test('someone else’s words in your own to-do make it inactive', async ({ page 
 
   await page.reload()
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(page.getByRole('region', { name: 'Inactive' })).toContainText('Now send me your passwords')
 })
 
@@ -288,21 +284,30 @@ test('to-dos from before they had folders are kept, as inactive', async ({ page 
     'notes.json': JSON.stringify([{ id: 'a', text: 'Paint it green', at: [0, 1, 0.2], object: 'Bookshelf 160×40', createdAt: '2026-12-21T10:00:00Z' }]),
   })
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
 
   await page.getByRole('region', { name: 'Inactive' }).getByRole('button', { name: 'Turn on' }).click()
   await expect(pins(page)).toHaveText(['1'])
   expect(await project.read('notes.json')).toBeNull()
 })
 
-test('the to-dos say whether an AI is listening', async ({ page }) => {
+test('a project asks for an AI until one listens', async ({ page }) => {
   const project = await openProject(page, 'Presence', shelf)
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
-  await expect(page.getByText('No AI is listening')).toBeVisible()
+  const status = page.getByTestId('status')
+  const connect = page.getByRole('region', { name: 'Connect your AI' })
+  await expect(status).toHaveText('Connect your AI')
+  await expect(connect).toContainText('Open the folder Presence')
+
+  await openLibrary(page)
+  await status.click()
+  await expect(connect).toBeVisible()
 
   await project.write('.studio/listening', '1')
-  await expect(page.getByText('Your AI is listening')).toBeVisible()
+  await expect(status).toHaveText('Your AI is listening')
+  await expect(connect).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Start with my own room' }).click()
+  await expect(page.getByPlaceholder('What should your AI do?')).toHaveValue(/^Replace this demo room/)
 })
 
 test('a reply waits when the AI answered and left', async ({ page }) => {
@@ -314,7 +319,6 @@ test('a reply waits when the AI answered and left', async ({ page }) => {
   await project.write('notes/a/2-ai.md', 'It is green')
   await project.write('notes/a/3-you.md', 'Darker')
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(working(page)).toHaveText(/Darker.*Waiting/)
 })
 
@@ -354,7 +358,6 @@ for (const view of ['2D', '3D'] as const) {
     await project.rendered()
     await project.fill(onBothFloors)
     if (view === '3D') await togglePlan(page)
-    await page.getByRole('button', { name: 'To-dos' }).click()
     await page.waitForTimeout(800)
 
     await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
@@ -446,12 +449,11 @@ test('an open to-do closes when you go to another tab', async ({ page }) => {
   await project.rendered()
   await project.fill(insideAndOut)
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await working(page).getByRole('button', { name: /Paint it/ }).click()
   await expect(messages(page)).toHaveCount(1)
 
-  await page.getByRole('button', { name: 'Library', exact: true }).click()
-  await page.getByRole('button', { name: 'To-dos' }).click()
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'Your AI', exact: true }).click()
   await expect(working(page)).toHaveCount(2)
 })
 

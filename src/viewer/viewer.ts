@@ -246,10 +246,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const frameListeners = new Set<() => void>()
 
   function clearView(camera: THREE.Camera) {
-    const standing = camera === navigation.camera() && navigation.isInside()
     const touring = camera === navigation.camera() && navigation.isWalking()
     const flat = camera instanceof THREE.OrthographicCamera
-    showWhole(!flat && (standing || touring || wallMode === 'roof'))
+    showWhole(!flat && (touring || wallMode === 'roof'))
     walls?.update(camera, whole ? 'roof' : wallMode, level)
     aside?.update(camera)
     stage.clearHaze(camera === navigation.camera() ? navigation.pulledBack() : 0)
@@ -686,8 +685,17 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  function screenshot(watch: Watch) {
-    return traced(navigation.camera(), SCREENSHOT_SAMPLES, { maxSize: SCREENSHOT_MAX, type: 'image/jpeg' }, watch)
+  async function screenshot(watch: Watch) {
+    const mode = wallMode
+    if (navigation.isInside()) wallMode = 'roof'
+
+    try {
+      return await traced(navigation.camera(), SCREENSHOT_SAMPLES, { maxSize: SCREENSHOT_MAX, type: 'image/jpeg' }, watch)
+    } finally {
+      wallMode = mode
+      clearView(navigation.camera())
+      invalidate()
+    }
   }
 
   function isUnderRoof(at: THREE.Vector3Tuple) {
@@ -779,7 +787,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(house(), floor()),
     isInside: navigation.isInside,
-    stepInside: () => navigation.stepInside(model ? standingRoom(model) : ROOM),
+    standUp() {
+      const room = model ? standingRoom(model) : ROOM
+      if (navigation.isFlat()) navigation.stepInside(room)
+      else navigation.stepDown(room)
+    },
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
     isWalking: navigation.isWalking,

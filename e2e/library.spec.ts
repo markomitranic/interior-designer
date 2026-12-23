@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openProject, scene, togglePlan } from './folder'
+import { openLibrary, openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
 const material = new THREE.MeshStandardMaterial()
@@ -36,6 +36,7 @@ const layout = JSON.stringify({
 async function open(page: Page, name: string) {
   const project = await openProject(page, name, { 'scene.js': room, 'layout.json': layout })
   await project.rendered()
+  await openLibrary(page)
 
   return {
     ...project,
@@ -175,6 +176,7 @@ export default new THREE.Group().add(slab('Ground floor', 0, 0), slab('First flo
     'layout.json': JSON.stringify({ objects: { Chair: { at: [1, 0, 1], turn: 0 } } }),
   })
   await project.rendered()
+  await openLibrary(page)
 
   await page.getByRole('button', { name: '1st' }).click()
   await dragOut(page, 'Chair', middle)
@@ -228,6 +230,7 @@ export default new THREE.Group().add(floor, piece('Lamp', 'Lighting'), ...${JSON
     'layout.json': JSON.stringify({ objects: { Lamp: { at: [2, 0, 2], turn: 0 }, ...Object.fromEntries(names.map(name => [name, { stowed: true }])) } }),
   })
   await project.rendered()
+  await openLibrary(page)
   const library = page.getByTestId('library')
   const scrolled = () => library.evaluate(list => list.scrollTop)
   const last = tile(page, 'Chair 27')

@@ -131,7 +131,7 @@ const moves: Record<Plane, string> = {
 const degrees = (value: number, signed: boolean) => `${signed && value > 0 ? '+' : ''}${Math.round(value)}°`
 
 function hints(action: Action, plane: Plane, fromHandle: boolean) {
-  if (action === 'turn') return 'Turns in steps of 15°. Hold Ctrl for any angle'
+  if (action === 'turn') return 'Circle around it to turn it, in steps of 15°. Hold Ctrl for any angle'
   if (action === 'lift') return 'Raise or lower'
   return plane === 'wall' && !fromHandle ? 'Move along the wall, up and down too' : moves[plane]
 }

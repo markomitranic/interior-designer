@@ -1,4 +1,4 @@
-import { Camera, CircleHelp, LibraryBig, ListTodo } from 'lucide-react'
+import { Camera, CircleHelp, LibraryBig, MessagesSquare } from 'lucide-react'
 import { looseIn, type Panel, type Session, type SessionState } from '../session/session'
 import { activeIn } from '../studio/todos'
 import { CameraPanel } from './CameraPanel'
@@ -24,6 +24,11 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
   return (
     <aside className={`sidebar ${panel} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
       <nav className="tabs" aria-label="Panels">
+        <button {...tab('todo', unsettled ? `${unsettled} waiting for you` : 'Ask your AI for something')}>
+          <MessagesSquare size={15} />
+          Your AI
+          {(unsettled || todos.length) > 0 && <span className={`plate tab-count ${unsettled ? 'answered' : ''}`} aria-hidden="true">{unsettled || todos.length}</span>}
+        </button>
         <button {...tab('library', 'Every piece of furniture, in the model or not')}>
           <LibraryBig size={15} />
           Library
@@ -31,11 +36,6 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
         <button {...tab('camera', 'Save a picture, and set the lens and the light')}>
           <Camera size={15} />
           Camera
-        </button>
-        <button {...tab('todo', unsettled ? `${unsettled} waiting for you` : 'Ask your AI for something')}>
-          <ListTodo size={15} />
-          To-dos
-          {(unsettled || todos.length) > 0 && <span className={`plate tab-count ${unsettled ? 'answered' : ''}`} aria-hidden="true">{unsettled || todos.length}</span>}
         </button>
       </nav>
 
@@ -49,8 +49,8 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
       <div className="sidebar-inside glass" inert={!open}>
         {panel === 'library' && <Library session={session} state={state} />}
         {panel === 'camera' && <CameraPanel session={session} state={state} name={name} />}
-        {panel === 'todo' && <Todos session={session} state={state} demo={demo} />}
-        {panel === 'help' && <Help state={state} name={name} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
+        {panel === 'todo' && <Todos session={session} state={state} name={name} demo={demo} />}
+        {panel === 'help' && <Help state={state} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
       </div>
     </aside>
   )

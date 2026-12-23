@@ -58,7 +58,6 @@ test('a decision sits in the to-do it answers, shows one option at a time and te
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Oak wardrobe')
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveText([/Where do we put our clothes.*Two wardrobes fit.*Choose.*Oak \/ White, Full height \/ No mirror/])
   await expect(page.getByRole('group', { name: 'Mirror' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Choose' }).click()
@@ -76,7 +75,6 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
   await project.fill(answered)
   await project.edit('scene.js', bedroom)
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'White' }).click()
   await page.getByRole('button', { name: 'No mirror' }).click()
@@ -104,7 +102,6 @@ test('a kept decision leaves the list as soon as it is saved, also while a slow 
   const slow = `${loose}\nawait new Promise(resolve => setTimeout(resolve, 3000))\n`
   const project = await openProject(page, 'Slow', { 'scene.js': slow })
   const { renderedAt } = await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
   const row = (name: string) => page.getByRole('listitem').filter({ hasText: name })
 
   await row('Bedroom storage').getByRole('button', { name: 'Choose' }).click()
@@ -128,7 +125,6 @@ test('a kept decision leaves the list as soon as it is saved, also while a slow 
 test('while a kept decision is being saved, its button says so and can’t be pressed again', async ({ page }) => {
   const project = await openProject(page, 'Saving', { 'scene.js': loose })
   await project.rendered()
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
   await page.evaluate(() => {
     const create = FileSystemFileHandle.prototype.createWritable
@@ -150,7 +146,6 @@ test('writing instead of choosing takes the options out of the box until the AI 
   await project.fill(answered)
   await project.edit('scene.js', bedroom)
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByPlaceholder('Or write something else…').fill('Something in birch?')
   await expect(page.getByRole('button', { name: 'Keep your picks' })).toHaveCount(0)
@@ -181,7 +176,6 @@ test('a decision without a to-do can still be settled, and the agent hears that 
   const { logs } = await project.rendered()
   expect(logs.map(({ text }) => text)).toEqual([expect.stringContaining('“Bedroom storage” belongs to no open to-do'), expect.stringContaining('“Mirror” belongs to no open to-do')])
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   const row = (name: string) => page.getByRole('listitem').filter({ hasText: name })
   await row('Bedroom storage').getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'White' }).click()
@@ -199,7 +193,6 @@ test('writing about a decision without a to-do starts one that names it', async 
   const project = await openProject(page, 'Adopted', { 'scene.js': loose })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
   await page.getByPlaceholder('Or write something else…').fill('A round one?')
   await page.keyboard.press('Enter')
@@ -228,7 +221,6 @@ test('a decision the app can’t find in the code is reported, and the code stay
   const project = await openProject(page, 'Hidden decision', { 'scene.js': hidden })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Keep Full height' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Couldn’t find “Mirror” in the code' })).toBeVisible()

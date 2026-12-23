@@ -33,6 +33,7 @@ const TOP = 0.01
 const CLEARANCE = 0.5
 const SNAPS_FLAT = THREE.MathUtils.degToRad(10)
 const FULLY_OPEN = THREE.MathUtils.degToRad(38)
+const OFF_THE_WALLS = 1.5
 const FLATTEN_MS = 220
 const OPEN_MS = 250
 const LIFT = 6
@@ -504,6 +505,24 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     flight = { step, start: performance.now(), entering: true }
   }
 
+  function stepDown(room: THREE.Box3) {
+    if (isFirstPerson()) return
+
+    const from = new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
+    const way = room.clampPoint(perspective.position, new THREE.Vector3()).sub(perspective.position).setY(0)
+    if (way.length() > OFF_THE_WALLS) way.set(0, 0, 0)
+    way.setY(ground + EYE - perspective.position.y)
+    let covered = 0
+    const step = (progress: number) => {
+      perspective.position.addScaledVector(way, progress - covered)
+      covered = progress
+      const radius = from.radius * (CLOSEST / from.radius) ** progress
+      const phi = THREE.MathUtils.lerp(from.phi, Math.PI / 2, progress)
+      target.copy(perspective.position).sub(new THREE.Vector3().setFromSphericalCoords(radius, phi, from.theta))
+    }
+    flight = { step, start: performance.now(), entering: true }
+  }
+
   function travelMap(box: THREE.Box3) {
     const size = box.getSize(new THREE.Vector3())
     const from = { target: planTarget.clone(), zoom: plan.zoom }
@@ -665,6 +684,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     height: () => target.y,
     isInside,
     stepInside,
+    stepDown,
     walk,
     stopWalking,
     isWalking: () => walkAsked !== null,

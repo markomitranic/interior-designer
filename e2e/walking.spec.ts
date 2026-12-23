@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { dismissMovingHint, lockPointerInPage, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
@@ -62,13 +63,25 @@ const sees = (page: Page, project: Project, colour: 'red' | 'green' | 'blue') =>
   expect(seen).toBeGreaterThan(Math.max(...Object.values<number>(others)) + 60)
 }).toPass({ timeout: 8_000 })
 
+async function shows(page: Page, colour: 'red' | 'green' | 'blue') {
+  const shot = await page.screenshot({ clip: { x: 600, y: 370, width: 1, height: 1 } })
+  const [red, green, blue] = await page.evaluate(async base64 => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+    const paper = new OffscreenCanvas(1, 1).getContext('2d')!
+    paper.drawImage(picture, 0, 0)
+    return [...paper.getImageData(0, 0, 1, 1).data]
+  }, shot.toString('base64'))
+  const { [colour]: seen, ...others } = { red, green, blue }
+  return seen > Math.max(...Object.values<number>(others)) + 60
+}
+
 const cornerNote = note('a', 'Look here', { at: [2, 0, 1], object: 'Floor' })
 
 const pinned = {
   'scene.js': room,
 }
 
-test('View from 2D goes straight into first person in the room, and a click goes straight back to Edit', async ({ page }) => {
+test('View from 2D goes straight into first person in the whole house, and a click goes straight back to Edit and its dollhouse', async ({ page }) => {
   const project = await openProject(page, 'Stepping in', { 'scene.js': room })
   await project.rendered()
 
@@ -76,6 +89,7 @@ test('View from 2D goes straight into first person in the room, and a click goes
   await expect(page.getByTestId('walking')).toContainText('Click to exit')
   await expect(mode(page, 'View')).toHaveAttribute('aria-pressed', 'true')
   await page.waitForTimeout(800)
+  expect(await shows(page, 'red')).toBe(true)
 
   await page.mouse.down()
   await expect(mode(page, 'Edit')).toHaveAttribute('aria-pressed', 'true')
@@ -85,8 +99,45 @@ test('View from 2D goes straight into first person in the room, and a click goes
   await expect(page.getByTestId('details')).toHaveCount(0)
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
 
-  await expect(pickedWalls(page)).toHaveCount(0)
-  await sees(page, project, 'red')
+  await expect(pickedWalls(page)).toHaveText('Dollhouse')
+  await sees(page, project, 'blue')
+})
+
+test('a right click goes into View, and either button goes back to Edit', async ({ page }) => {
+  const project = await openProject(page, 'Right clicking', { 'scene.js': room })
+  await project.rendered()
+  const walking = page.getByTestId('walking')
+  await page.mouse.move(500, 400)
+
+  for (const button of ['right', 'left'] as const) {
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.up({ button: 'right' })
+    await expect(walking).toBeVisible()
+    await page.waitForTimeout(800)
+
+    await page.mouse.down({ button })
+    await page.mouse.up({ button })
+    await expect(walking).toBeHidden()
+    await page.waitForTimeout(500)
+    await expect(mode(page, 'Edit')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('details')).toHaveCount(0)
+  }
+})
+
+test('a right drag pans, also on the selected piece, and stays in Edit', async ({ page }) => {
+  const project = await openProject(page, 'Right dragging', { 'scene.js': room })
+  await project.rendered()
+  await page.mouse.click(500, 400)
+  await expect(page.getByTestId('details')).toContainText('Floor')
+  const before = await page.locator('canvas').screenshot()
+
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(600, 460, { steps: 8 })
+  await page.mouse.up({ button: 'right' })
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('walking')).toBeHidden()
+  expect((await page.locator('canvas').screenshot()).equals(before)).toBe(false)
+  expect(await project.read('layout.json')).toBeNull()
 })
 
 test('View shows only the key hints and the height, and the side arrows do nothing', async ({ page }) => {
@@ -117,87 +168,84 @@ test('a double click on View does not fall straight back out', async ({ page }) 
   await expect(page.getByTestId('walking')).toBeVisible()
 })
 
-test('in 3D, going into View and out again never moves the camera', async ({ page }) => {
-  const project = await openProject(page, 'Holding still', pinned)
-  await project.rendered()
-  await project.fill(cornerNote)
-  const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
-  await togglePlan(page)
-  await page.waitForTimeout(300)
-  const before = (await pin.boundingBox())!
-  const stays = async () => {
-    const after = (await pin.boundingBox())!
-    expect(after.x).toBeCloseTo(before.x, 0)
-    expect(after.y).toBeCloseTo(before.y, 0)
-  }
-
-  await enter(page)
-  await stays()
-  await leave(page)
-  await stays()
-})
-
-test('from above you look around from where you are, and View from the plan steps into the nearest part of the room after flying past the house', async ({ page }) => {
+test('View from the plan steps into the nearest part of the room after flying past the house', async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))
   const project = await openProject(page, 'From above', pinned)
   await project.rendered()
-  await project.fill(cornerNote)
-  const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
 
   await togglePlan(page)
   await enter(page)
-  const before = (await pin.boundingBox())!
-  await page.mouse.move(140, 700, { steps: 4 })
-  await page.waitForTimeout(300)
-  const after = (await pin.boundingBox())!
-  expect(after.x).toBeLessThan(before.x)
-  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(80)
-
   await page.locator('body').press('w', { delay: 3500 })
   await leave(page)
-  await expect(pickedWalls(page)).toHaveCount(1)
 
   await togglePlan(page)
   await enter(page)
   await leave(page)
-  await expect(pickedWalls(page)).toHaveCount(0)
   await sees(page, project, 'blue')
   expect(errors).toEqual([])
 })
 
-test('from above, View shows the roof whatever the walls are set to, and Edit takes it off again', async ({ page }) => {
-  const project = await openProject(page, 'Whole', { 'scene.js': roofed })
+test('View from above comes down to eye height on the floor you are on, and shows the walls whatever they are set to', async ({ page }) => {
+  const project = await openProject(page, 'Coming down', { 'scene.js': roofed })
   await project.rendered()
   await dismissMovingHint(page)
   await togglePlan(page)
   await pickWalls(page, 'Walls down')
-  const green = async () => {
-    const shot = await page.screenshot({ clip: { x: 600, y: 370, width: 1, height: 1 } })
-    const [red, green, blue] = await page.evaluate(async base64 => {
-      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-      const paper = new OffscreenCanvas(1, 1).getContext('2d')!
-      paper.drawImage(picture, 0, 0)
-      return [...paper.getImageData(0, 0, 1, 1).data]
-    }, shot.toString('base64'))
-    return green > red + 60 && green > blue + 60
-  }
+  expect(await shows(page, 'red')).toBe(false)
 
-  expect(await green()).toBe(false)
   await enter(page)
-  await expect(page.locator('.height output')).not.toHaveText('175 cm')
-  expect(await green()).toBe(true)
+  await expect(page.locator('.height output')).toHaveText('175 cm')
+  expect(await shows(page, 'red')).toBe(true)
 
   await leave(page)
-  await expect.poll(green).toBe(false)
+  await expect.poll(() => shows(page, 'red')).toBe(false)
   await expect(pickedWalls(page)).toHaveText('Walls down')
 })
 
-test('looking up inside shows the ceiling', async ({ page }) => {
-  const project = await openInView(page, 'Looking up', roofed)
-  await page.mouse.move(120, 700 - UP, { steps: 20 })
+test('View from far above an upper floor comes down to that floor', async ({ page }) => {
+  const project = await openProject(page, 'Upstairs', { 'scene.js': twoStoreys })
+  await project.rendered()
+  await togglePlan(page)
+  await page.getByRole('button', { name: '1st' }).click()
+  await page.mouse.move(300, 600)
+  await page.mouse.wheel(0, 600)
+  await enter(page)
+  await expect(page.locator('.height output')).toHaveText('175 cm')
+  await leave(page)
+  await on(page, '1st')
+})
+
+test('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
+  test.slow()
+  await openInView(page, 'Photographing', roofed)
+  await leave(page)
+  await pickWalls(page, 'Walls down')
+  await enter(page)
+  await leave(page)
+  await expect.poll(() => shows(page, 'red')).toBe(false)
+
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save render' }).click()
+  const picture = (await readFile(await (await downloading).path())).toString('base64')
+  const { red, green, blue } = await page.evaluate(async source => {
+    const image = await createImageBitmap(await (await fetch(source)).blob())
+    const pen = new OffscreenCanvas(1, 1).getContext('2d')!
+    pen.drawImage(image, -image.width / 2, -image.height / 2)
+    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
+    return { red, green, blue }
+  }, `data:image/jpeg;base64,${picture}`)
+  expect(red).toBeGreaterThan(Math.max(green, blue) + 60)
+
   await page.keyboard.press('Escape')
-  await sees(page, project, 'green')
+  await expect.poll(() => shows(page, 'red')).toBe(false)
+})
+
+test('looking up inside shows the ceiling', async ({ page }) => {
+  await openInView(page, 'Looking up', roofed)
+  await page.mouse.move(120, 700 - UP, { steps: 20 })
+  await expect.poll(() => shows(page, 'green')).toBe(true)
 })
 
 test('in View the mouse alone looks around, and Esc goes back to Edit without losing the view', async ({ page }) => {
@@ -249,6 +297,11 @@ export default new THREE.Group().add(floor, shelf)
   await like('Man')
   await height.fill('30')
   await like('Corgi')
+
+  await height.fill('110')
+  await like('Goat')
+  await height.fill('20')
+  await like('Robot vacuum')
 
   await height.fill('50')
   await expect(page.locator('.height output')).toHaveText('50 cm')

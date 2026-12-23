@@ -1,13 +1,16 @@
 .intro {
   position: relative;
-  width: min(540px, 100%);
+  width: min(480px, 100%);
   max-height: 100%;
   padding: 0;
   overflow: auto;
 }
 
-.intro .step-picture {
-  animation: fade 0.3s ease-out;
+.intro > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
 }
 
 .intro .intro-close {
@@ -23,45 +26,18 @@
 }
 
 .intro-text {
-  min-height: 130px;
-  padding: 24px 28px 0;
+  display: grid;
+  gap: 10px;
+  padding: 24px 28px 28px;
 }
 
 .intro-text h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  margin: 0;
   font-size: 23px;
   font-weight: 700;
 }
 
-.intro-text .plate {
-  --rim: 2.5px;
-  width: 38px;
-  height: 38px;
-  font-size: 22px;
-}
-
 .intro-text p {
-  margin: 0;
+  margin: 0 0 10px;
   text-wrap: pretty;
-}
-
-.intro .dialog-actions {
-  align-items: center;
-  margin: 0;
-  padding: 16px 28px 24px;
-}
-
-.intro-count {
-  margin-right: auto;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .intro .before-after > img + img {
-    animation: wipe 1.2s var(--ease) 1.6s both;
-  }
 }

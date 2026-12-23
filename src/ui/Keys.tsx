@@ -7,7 +7,8 @@ export const lookingAround = [
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],
   ['↑ ↓', 'Higher and lower, outside the floor plan'],
-  ['Click Esc', 'Leave View'],
+  ['Right-click', 'Walk around in View'],
+  ['Click Esc', 'Leave View. Either mouse button works'],
 ]
 
 export function Keys({ rows }: { rows: string[][] }) {

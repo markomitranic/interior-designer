@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addFirstProject, folder, manifest, openProject, scene } from './folder'
+import { addFirstProject, folder, manifest, openLibrary, openProject, scene } from './folder'
 
 const column = scene(`
 const column = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshStandardMaterial())
@@ -10,16 +10,17 @@ export default column
 
 const guide = (page: Page) => page.evaluate(() => fetch('/llms.txt').then(response => response.text()))
 
-test('a new project in an empty folder starts as a copy of the demo room, with the guide for agents', async ({ page }) => {
+test('a new project in an empty folder starts with the demo room, without its to-dos, and with the guide for agents', async ({ page }) => {
   const project = await openProject(page, 'Kitchen')
 
-  await expect(page.getByRole('button', { name: 'Help' })).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByTestId('sidebar')).toContainText('Open the folder Kitchen in your AI app')
+  await expect(page.getByRole('region', { name: 'Connect your AI' })).toContainText('Open the folder Kitchen')
   await expect(page.getByRole('banner')).toContainText('Kitchen')
 
   const status = await project.rendered()
   expect(status.ok).toBe(true)
   expect(status.logs).toEqual([])
+  expect(status.decisions).toEqual([])
+  expect(await project.list('notes')).toEqual([])
   expect(status.objects?.map(object => object.name)).toContain('Söderhamn 4-seat sofa with chaise 291×151')
   expect(await project.read('AGENTS.md')).toContain('You are the editor')
   expect(await project.read('CLAUDE.md')).toBe('@AGENTS.md\n')
@@ -33,9 +34,7 @@ test('adding the first project explains the setup before asking for a folder, an
   const intro = page.getByRole('dialog')
 
   await page.getByRole('button', { name: 'Add a project' }).click()
-  await expect(intro).toContainText('Start a project in a folder')
-  await intro.getByRole('button', { name: 'Next' }).click()
-  await expect(intro).toContainText('Tell it what you want')
+  await expect(intro).toContainText('Pick an empty folder')
   expect(await project.list()).toEqual([])
 
   await intro.getByRole('button', { name: 'Choose a folder' }).click()
@@ -303,6 +302,7 @@ test('a changed demo asks to be saved, and saving it opens a project with your c
   await expect(notice).not.toContainText('Your changes are gone when you leave')
 
   const sofa = 'Söderhamn 4-seat sofa with chaise 291×151'
+  await openLibrary(page)
   await page.getByRole('button', { name: sofa }).click()
   await page.getByRole('button', { name: 'Stow' }).click()
   await expect(notice).toContainText('Your changes are gone when you leave')
@@ -323,7 +323,6 @@ test('a changed demo asks to be saved, and saving it opens a project with your c
   expect((await mine.layout()).objects[sofa].stowed).toBe(true)
   expect(await mine.read('AGENTS.md')).toContain('# In-project assistant mode')
 
-  await page.getByRole('button', { name: 'To-dos' }).click()
   await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveCount(3)
   await expect(page.getByRole('region', { name: 'Inactive' })).toHaveCount(0)

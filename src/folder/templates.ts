@@ -1,5 +1,7 @@
+import { readLayout, without, writeLayout } from '../studio/layout'
+import type { Sources } from '../studio/history'
 import { writeTapes } from '../studio/tapes'
-import { removeEntry, writeFile, type Folder } from './files'
+import { readText, removeEntry, writeFile, type Folder } from './files'
 import listen from './listen.sh?raw'
 import say from './say.sh?raw'
 
@@ -23,6 +25,20 @@ export async function copyDemo(folder: Folder) {
   await removeEntry(folder, 'notes').catch(() => null)
   for (const [path, content] of [...pictures, ...code]) await writeFile(folder, path, content)
   await writeTapes(folder, [])
+}
+
+const picked = { 'Rug': 'LOHALS jute rug', 'Reading corner': 'Eames lounge chair', 'Dining light': 'PH5' }
+const leftOut = ['Fiddle leaf fig 180 – reading corner', 'PH5 mini Ø30 – west', 'PH5 mini Ø30 – east']
+
+export async function copyStarter(folder: Folder) {
+  const { accept } = await import('../studio/accept')
+  await copyDemo(folder)
+  await removeEntry(folder, 'notes')
+
+  const demo: Sources = [['scene.js', await readText(folder, 'scene.js')]]
+  const [[path, scene]] = Object.entries(picked).reduce((code, [decision, option]) => accept(code, decision, option), demo)
+  await writeFile(folder, path, scene)
+  await writeLayout(folder, without((await readLayout(folder)).layout, leftOut))
 }
 
 export async function resetGuide(folder: Folder) {

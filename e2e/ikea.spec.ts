@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openProject, scene } from './folder'
+import { openLibrary, openProject, scene } from './folder'
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
@@ -46,6 +46,7 @@ test('a product picked from IKEA goes to the agent, and waits in the library unt
   const asked = await answerAsIkea(page)
   const project = await openProject(page, 'From IKEA', files)
   await project.rendered()
+  await openLibrary(page)
 
   await page.getByLabel('Find a piece').fill('pax')
   await expect(page.getByRole('button', { name: 'Search IKEA for “pax”' })).toBeVisible()
@@ -86,6 +87,7 @@ test('a product picked from IKEA goes to the agent, and waits in the library unt
 test('the IKEA country can be changed, and stays changed', async ({ page }) => {
   const asked = await answerAsIkea(page)
   await openProject(page, 'Moving abroad', files)
+  await openLibrary(page)
 
   await page.getByLabel('Find a piece').fill('pax')
   await page.getByRole('button', { name: 'Search IKEA for “pax”' }).click()
@@ -94,6 +96,7 @@ test('the IKEA country can be changed, and stays changed', async ({ page }) => {
   await expect.poll(() => asked).toEqual(['dk/da pax', 'rs/sr pax'])
 
   await page.reload()
+  await openLibrary(page)
   await page.getByLabel('Find a piece').fill('billy')
   await page.keyboard.press('Enter')
   await expect.poll(() => asked.at(-1)).toBe('rs/sr billy')
@@ -102,6 +105,7 @@ test('the IKEA country can be changed, and stays changed', async ({ page }) => {
 test('when IKEA doesn’t answer, the library says so and tries again', async ({ page }) => {
   await page.route('https://sik.search.blue.cdtapps.com/**', route => route.abort())
   await openProject(page, 'IKEA is down', files)
+  await openLibrary(page)
 
   await page.getByLabel('Find a piece').fill('pax')
   await page.keyboard.press('Enter')

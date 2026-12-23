@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, note, openProject, pickedWalls, scene } from './folder'
+import { clickCentre, note, openProject, scene } from './folder'
 
 const room = {
   'scene.js': scene(`
@@ -122,17 +122,14 @@ test('3D and 2D switch between perspective and floor plan', async ({ page }) => 
   await project.rendered()
 
   await expect(tool(page, '2D')).toHaveAttribute('aria-pressed', 'true')
-  await expect(pickedWalls(page)).toHaveCount(0)
 
   await tool(page, '3D').click()
   await expect(tool(page, '3D')).toHaveAttribute('aria-pressed', 'true')
   await expect(tool(page, '2D')).toHaveAttribute('aria-pressed', 'false')
-  await expect(pickedWalls(page)).toHaveCount(1)
 
   await tool(page, '2D').click()
   await expect(tool(page, '2D')).toHaveAttribute('aria-pressed', 'true')
   await expect(tool(page, '3D')).toHaveAttribute('aria-pressed', 'false')
-  await expect(pickedWalls(page)).toHaveCount(0)
 })
 
 test('Zoom to fit frames the whole plot', async ({ page }) => {

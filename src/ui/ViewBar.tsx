@@ -16,7 +16,7 @@ export function ViewBar({ session, state }: { session: Session, state: SessionSt
             <FloorIcon index={index} count={state.levels.length} />
             {state.levelNames[level] ?? defaultName(level)}
           </button>
-        ))}
+        )).reverse()}
       </div>
     </nav>
   )

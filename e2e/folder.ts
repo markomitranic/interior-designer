@@ -136,13 +136,18 @@ export async function pickWalls(page: Page, name: string) {
   await page.getByRole('group', { name: 'Walls' }).getByRole('button', { name }).click()
 }
 
+export const inPerspective = async (page: Page, perspective: boolean) =>
+  expect(page.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', String(perspective))
+
+export const openLibrary = (page: Page) => page.getByRole('button', { name: 'Library', exact: true }).click()
+
 export const pickedWalls = (page: Page) => page.locator('.wall-menu [aria-pressed="true"]')
 
 export const manifest = { 'interior-designer.json': '{ "version": 1 }' }
 
 export async function addFirstProject(page: Page) {
   await page.getByRole('button', { name: 'Add a project' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Choose a folder' }).click()
 }
 
 export async function openProject(page: Page, name: string, files: Files = {}) {

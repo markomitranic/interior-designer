@@ -1,0 +1,84 @@
+.make-photo {
+  padding: 6px 10px 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  animation: rise 0.4s var(--ease);
+}
+
+.make-photo h3 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font: 700 19px/1.2 var(--sign);
+}
+
+.make-photo > p {
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+
+.make-photo .prompt {
+  margin-top: 10px;
+}
+
+.make-photo nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.make-photo nav a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.render-to-photo {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.render-to-photo text {
+  fill: var(--muted);
+  font: 560 12px/1 var(--font);
+  text-anchor: middle;
+}
+
+.render-to-photo .print {
+  fill: #fff;
+  filter: drop-shadow(0 2px 4px rgba(14, 34, 6, 0.28));
+}
+
+.render-to-photo .way,
+.render-to-photo .way-end {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.render-to-photo .way {
+  stroke-dasharray: 0.1 6;
+  animation: way 0.9s linear infinite;
+}
+
+.render-to-photo .ai {
+  fill: var(--enamel);
+}
+
+.render-to-photo .ai-rim {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.render-to-photo .spark {
+  fill: #fff;
+}
+
+@keyframes way {
+  to { stroke-dashoffset: -6.1; }
+}

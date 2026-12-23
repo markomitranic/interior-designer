@@ -1,6 +1,5 @@
 import { FolderPlus, X } from 'lucide-react'
-import { useState } from 'react'
-import { setup } from './steps'
+import house from './story/house.webp'
 import { useEscape } from './useEscape'
 import './Dialog.css'
 import './Intro.css'
@@ -8,10 +7,6 @@ import './Intro.css'
 type Props = { onChoose: () => void, onClose: () => void }
 
 export function Intro({ onChoose, onClose }: Props) {
-  const [index, setIndex] = useState(0)
-  const step = setup[index]
-  const last = index === setup.length - 1
-
   useEscape(onClose)
 
   return (
@@ -21,22 +16,14 @@ export function Intro({ onChoose, onClose }: Props) {
           <X size={15} />
         </button>
 
-        <div className="step-picture" key={index}>{step.picture}</div>
+        <img src={house} alt="The starter room from above, with its front walls cut away" />
 
-        <div className="intro-text" aria-live="polite">
-          <h2 id="intro-title"><span className="plate" aria-hidden="true">{index + 1}</span>{step.title}</h2>
-          <p className="dialog-body">{step.text}</p>
-          {step.more}
-        </div>
-
-        <div className="dialog-actions">
-          <span className="intro-count">{index + 1} of {setup.length}</span>
-          {index === 0
-            ? <button className="button secondary" onClick={onChoose}>Skip</button>
-            : <button className="button secondary" onClick={() => setIndex(index - 1)}>Back</button>}
-          <button className="button primary" onClick={last ? onChoose : () => setIndex(index + 1)} autoFocus>
-            {last && <FolderPlus size={17} />}
-            {last ? 'Choose a folder' : 'Next'}
+        <div className="intro-text">
+          <h2 id="intro-title">Pick an empty folder</h2>
+          <p className="dialog-body">Your project lives in a folder on your computer. We put a starter room in it, and then help you connect your AI.</p>
+          <button className="button primary" onClick={onChoose} autoFocus>
+            <FolderPlus size={17} />
+            Choose a folder
           </button>
         </div>
       </div>

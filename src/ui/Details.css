@@ -11,6 +11,10 @@
   scrollbar-width: thin;
 }
 
+.view-bar ~ .details {
+  max-height: calc(100% - 300px);
+}
+
 .height ~ .details {
   left: 136px;
 }

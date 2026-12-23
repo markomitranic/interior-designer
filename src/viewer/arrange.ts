@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { pointerOf } from '../dom'
 import { placement, type Placement } from '../studio/layout'
 import { boxAround, isShown, measuredBox, ownBox, pushInto } from './bounds'
 import { hangs, heldBy } from './held'
@@ -72,7 +71,8 @@ const RAY_HEIGHT = 0.3
 const SNAP = 15
 const EYE_LEVEL = 0.6
 const FARTHEST = 30
-const DEGREES_PER_PIXEL = 0.5
+const FLATTEST = THREE.MathUtils.degToRad(30)
+const HORIZON = 1000
 const GAP = 0.05
 const STEEPEST = 0.35
 const STEP = 0.05
@@ -151,26 +151,41 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
       .addScaledVector(ahead, (startY - clientY) * perPixel)
   }
 
-  function fromPivot(pivot: THREE.Vector3, clientX: number, clientY: number) {
-    const centre = pivot.clone().project(camera())
-    const onScreen = pointerOf(canvas, clientX, clientY)
-    return Math.hypot((onScreen.x - centre.x) * canvas.clientWidth / 2, (onScreen.y - centre.y) * canvas.clientHeight / 2)
+  function circleFrom(anchor: THREE.Vector3, base: number): Track {
+    const eye = camera().getWorldPosition(new THREE.Vector3())
+    const side = base < eye.y ? 1 : -1
+    const ahead = anchor.clone().sub(eye).setY(0).normalize()
+    const right = new THREE.Vector3().crossVectors(ahead, UP)
+    const seenFrom = side * Math.asin((eye.y - anchor.y) / eye.distanceTo(anchor))
+    const tilt = new THREE.Quaternion().setFromAxisAngle(right, side * Math.max(0, FLATTEST - seenFrom))
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(UP.clone().applyQuaternion(tilt), anchor)
+    const level = tilt.clone().invert()
+
+    return (clientX, clientY) => {
+      const { ray } = landing.rayAt(clientX, clientY)
+      const point = ray.intersectPlane(plane, new THREE.Vector3()) ?? ray.at(HORIZON, new THREE.Vector3())
+      return point.sub(anchor).applyQuaternion(level).add(anchor)
+    }
+  }
+
+  function aimAt(point: THREE.Vector3, pivot: THREE.Vector3) {
+    const isStill = Math.hypot(point.x - pivot.x, point.z - pivot.z) < STILL_RADIUS * metresPerPixel(camera(), canvas, pivot)
+    return isStill ? null : angleOf(point, pivot)
   }
 
   function claims(event: PointerEvent) {
     if (gesture?.held) return true
-    if (event.pointerType === 'touch' || (event.button !== 0 && event.button !== 2)) return false
+    if (event.pointerType === 'touch' || event.button !== 0) return false
     const grabbed = grip(event.clientX, event.clientY)
     if (!grabbed) return false
 
-    begin(event.button === 2 || event.altKey ? 'turn' : 'move', event, grabbed, false)
+    begin(event.altKey ? 'turn' : 'move', event, grabbed, false)
     return true
   }
 
   function takeHandle(mode: Action, event: PointerEvent) {
     if (!editable || !selected.length || event.pointerType === 'touch' || event.button !== 0) return
-    const centre = boxAround(selected).getCenter(new THREE.Vector3())
-    begin(mode, event, trackFrom(centre, event.clientX, event.clientY)(event.clientX, event.clientY) ?? centre, true)
+    begin(mode, event, boxAround(selected).getCenter(new THREE.Vector3()), true)
     changed()
   }
 
@@ -188,15 +203,17 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
     return [...first, ...last].map(piece => ({ piece, rest: landing.resting(piece) }))
   }
 
-  function begin(mode: Action, event: PointerEvent, grabbed: THREE.Vector3, fromHandle: boolean) {
+  function begin(mode: Action, event: PointerEvent, anchor: THREE.Vector3, fromHandle: boolean) {
     const starts = selected.map(piece => ({ piece, from: placementOf(piece) }))
     const box = boxAround(selected)
     const pivot = box.getCenter(new THREE.Vector3()).setY(box.min.y)
+    const track = mode === 'turn' && !isFlat() ? circleFrom(anchor, box.min.y) : trackFrom(anchor, event.clientX, event.clientY)
+    const grabbed = track(event.clientX, event.clientY) ?? anchor
     gesture = {
       mode,
       fromHandle,
       held: false,
-      track: trackFrom(grabbed, event.clientX, event.clientY),
+      track,
       slide: slideFrom(event),
       settling: mode === 'move' && !isLoose() ? settlingFrom(selected) : [],
       hold: createHold(pieces, selected, THREE.MathUtils.clamp(metresPerPixel(camera(), canvas, grabbed) * PUSH_THROUGH.pixels, PUSH_THROUGH.least, PUSH_THROUGH.most)),
@@ -206,7 +223,7 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
       ghosts: selected.map(piece => outlineOf(piece, heldBy(piece) === 'wall')),
       grabbed,
       pivot,
-      aim: fromPivot(pivot, event.clientX, event.clientY) < STILL_RADIUS ? null : angleOf(grabbed, pivot),
+      aim: aimAt(grabbed, pivot),
       travel: 0,
       pointer: { x: event.clientX, y: event.clientY },
       degrees: 0,
@@ -261,17 +278,11 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
     for (const { piece, from } of starts) put(piece, { at: [from.at[0] + step.x, from.at[1], from.at[2] + step.z], turn: from.turn })
   }
 
-  function turn(gesture: Gesture, { clientX, clientY, movementX }: PointerEvent) {
-    if (!isFlat()) {
-      gesture.degrees += movementX * DEGREES_PER_PIXEL
-      applyTurn(gesture)
-      return
-    }
-
+  function turn(gesture: Gesture, { clientX, clientY }: PointerEvent) {
     const point = gesture.track(clientX, clientY)
-    if (!point || fromPivot(gesture.pivot, clientX, clientY) < STILL_RADIUS) return
+    const angle = point && aimAt(point, gesture.pivot)
+    if (angle === null) return
 
-    const angle = angleOf(point, gesture.pivot)
     const step = angle - (gesture.aim ?? angle)
     gesture.aim = angle
     gesture.degrees += THREE.MathUtils.radToDeg(Math.atan2(Math.sin(step), Math.cos(step)))
@@ -359,7 +370,7 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
   }
 
   function turning(): Guides['turn'] {
-    if (gesture?.mode !== 'turn' || (isFlat() && gesture.aim === null)) return null
+    if (gesture?.mode !== 'turn' || gesture.aim === null) return null
 
     const { pointer, starts, snap } = gesture
     const degrees = turned(gesture)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, openProject, scene, togglePlan } from './folder'
+import { dismissMovingHint, openLibrary, openProject, scene, togglePlan } from './folder'
 
 const house = scene(`
 const slab = (name, level, across, top, thickness, color) => {
@@ -79,6 +79,7 @@ test('on an upper floor, everything below it turns greyish', async ({ page }) =>
 test('upstairs, heights count from the floor you stand on and not from the bottom of its slab', async ({ page }) => {
   const project = await openProject(page, 'Heights', { 'scene.js': house, 'layout.json': layout })
   await project.rendered()
+  await openLibrary(page)
   await page.getByRole('button', { name: '1st' }).click()
   await togglePlan(page)
   await page.getByTestId('library').getByRole('button', { name: 'Lamp' }).click()
@@ -132,6 +133,7 @@ const floorButton = (page: Page, name: string) => page.getByRole('button', { nam
 async function openFurnished(page: Page, name: string, layout = upstairsAndDown, code = furnished) {
   const project = await openProject(page, name, { 'scene.js': code, 'layout.json': layout })
   await project.rendered()
+  await openLibrary(page)
   const metre = async () => {
     await tile(page, 'Bench').click()
     await expect(page.getByTestId('details')).toContainText('Bench')
@@ -216,6 +218,7 @@ test('a piece that doesn’t say what holds it up gets a guess, and the agent is
   })
 
   const { logs } = await project.rendered()
+  await openLibrary(page)
   expect(logs).toHaveLength(1)
   expect(logs[0].text).toContain("“Bench”: 'floor', “Print”: 'wall', “Pendant”: 'ceiling', “Vase”: 'surface'")
   expect(logs[0].text).not.toContain('Bed')
@@ -233,6 +236,7 @@ test('a piece that doesn’t say what holds it up gets a guess, and the agent is
 test('a lamp can’t be raised into the floor above, so it never leaves the floor you see', async ({ page }) => {
   const project = await openProject(page, 'Under the ceiling', { 'scene.js': house, 'layout.json': layout.replace('2.6', '1.5') })
   await project.rendered()
+  await openLibrary(page)
   await togglePlan(page)
   await tile(page, 'Lamp').click()
   await page.waitForTimeout(300)
@@ -261,6 +265,7 @@ export default new THREE.Group().add(box([8, 0.1, 8], [0, -0.05, 0]), cabinet, l
     'layout.json': JSON.stringify({ objects: { Cabinet: { at: [0, 0, 0], turn: 0 }, Lamp: { at: [0, 0.6, 0], turn: 0 } }, groups: {} }),
   })
   const { logs } = await project.rendered()
+  await openLibrary(page)
   expect(logs[0].text).toContain("“Lamp”: 'surface'")
   const height = async () => (await project.layout()).objects.Lamp.at[1]
 
@@ -299,9 +304,11 @@ test('nothing can be dragged, dropped, copied or turned past the edge of the plo
   expect((await placed())['Bed (2)'].at[1]).toBeCloseTo(2.6, 3)
 
   await page.mouse.move(at(0.4, 5.5).x, at(0.4, 5.5).y)
-  await page.mouse.down({ button: 'right' })
+  await page.keyboard.down('Alt')
+  await page.mouse.down()
   await page.mouse.move(at(0.3, 5.2).x, at(0.3, 5.2).y, { steps: 8 })
-  await page.mouse.up({ button: 'right' })
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
   await expect.poll(async () => (await placed())['Bed (2)'].turn).not.toBe(0)
   expect((await placed())['Bed (2)'].at[2]).toBeLessThan(5.4)
 })

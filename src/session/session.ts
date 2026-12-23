@@ -162,7 +162,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     wantFlat: true,
     panning: false,
     mode: 'edit',
-    panel: 'library',
+    panel: 'todo',
     inside: false,
     items: [],
     item: null,
@@ -756,10 +756,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function release(event: PointerEvent) {
-    const clicked = pressed && event.button === 0 && travel <= CLICK_SLOP
+    const clicked = pressed && travel <= CLICK_SLOP
     pressed = false
     if (!clicked) return
-    click(event)
+    if (event.button === 0) click(event)
+    if (event.button === 2) setMode('view')
   }
 
   function focus(event: MouseEvent) {
@@ -853,7 +854,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function setMode(mode: Mode) {
     if (mode === 'edit') return viewer.stopWalking()
 
-    const { updatedAt, preview, flat } = store.get()
+    const { updatedAt, preview } = store.get()
     if (!updatedAt || preview || justSwitched()) return
 
     viewer.putBack()
@@ -861,7 +862,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     select([])
     putTalkAside()
     store.set({ ruler: null })
-    if (flat) viewer.stepInside()
+    viewer.standUp()
     viewer.walk()
   }
 
@@ -951,6 +952,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (panel !== current) setPanel(panel)
     },
 
+    showTodos,
     startTodo: beginTodo,
     todoAtSelection() {
       if (demo) return showTodos()
