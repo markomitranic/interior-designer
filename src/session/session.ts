@@ -62,6 +62,7 @@ export type SessionState = {
   movable: boolean
   todos: Todo[]
   settled: Todo[]
+  settling: string[]
   talk: Talk
   composing: Record<string, Compose>
   drawing: boolean
@@ -94,6 +95,8 @@ export const openTodoIn = ({ talk }: SessionState) => talk.at === 'todo' ? talk.
 export const pointedAt = ({ talk, selection, selected }: SessionState) => talk.at === 'list' && selected.length === 1 ? selection : null
 
 export const looseIn = ({ decisions, todos }: Pick<SessionState, 'decisions' | 'todos'>) => decisions.filter(({ todo }) => !activeIn(todos).some(({ id }) => id === todo))
+
+export const settlingName = (todo: string | null, decisions: Decision[]) => todo ?? decisions[0].name
 
 export const inTodoPanel = ({ panel, sidebarOpen, preview }: SessionState) => panel === 'todo' && sidebarOpen && !preview
 
@@ -172,6 +175,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     movable: false,
     todos: [],
     settled: [],
+    settling: [],
     talk: LIST,
     composing: {},
     drawing: false,
@@ -194,6 +198,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let loaded: Loaded = { logs: [], levels: [], decisions: [], served: new Set() }
   let findings: Arranged = { unplaced: [], guessed: {} }
   let folding = false
+  let settlements = 0
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
   let changedAt = 0
@@ -464,6 +469,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   async function build(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
+    const settlementsBefore = settlements
     const result = await loadScene(root, fallback)
     const read = await readLayout(root)
     await Promise.all([choicesReady, todosReady])
@@ -483,6 +489,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     findings = shown.arranged
     reselect()
 
+    const isOutdated = !preview && settlements !== settlementsBefore
+    const decisions = isOutdated ? store.get().decisions : shown.decisions
+
     store.set(({ talk, todos }) => ({
       error: null,
       updatedAt: Date.now(),
@@ -490,9 +499,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
-      decisions: shown.decisions,
-      choices: chosenIn(shown.decisions, saved),
-      talk: talk.at === 'decision' && !looseIn({ decisions: shown.decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
+      decisions,
+      choices: chosenIn(decisions, saved),
+      talk: talk.at === 'decision' && !looseIn({ decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
     }))
 
     return { ...result, levels: shown.levels, decisions: shown.decisions }
@@ -681,7 +690,15 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     for (const { path, text } of edits) await writeFile(folder, path, text)
     if (gone.length) setLayout(without(layout, gone))
-    if (edits.length) store.set({ changed: true })
+    if (edits.length) {
+      settlements++
+      const isKept = (name: string) => decisions.some(decision => decision.name === name)
+      store.set(({ decisions: open, talk }) => ({
+        changed: true,
+        decisions: open.filter(({ name }) => !isKept(name)),
+        talk: talk.at === 'decision' && isKept(talk.name) ? LIST : talk,
+      }))
+    }
     if (todo) await markDone(folder, todo, decisions.map(({ name }) => choices[name]).join(', '))
     await refreshTodos()
     const arranged = layout
@@ -693,6 +710,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
       if (gone.length) setLayout(standing)
       for (const { path, was } of edits) await writeFile(folder, path, was)
+      if (edits.length) {
+        settlements++
+        const reopened = [...store.get().decisions.filter(({ name }) => !decisions.some(decision => decision.name === name)), ...decisions]
+        store.set({ decisions: reopened, choices: chosenIn(reopened, saved) })
+      }
       if (todo) await unmarkDone(folder, todo)
       await refreshTodos()
     }
@@ -975,7 +997,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     send,
     async settle(todo: string | null, decisions: Decision[]) {
       let undo = async () => {}
+      const name = settlingName(todo, decisions)
+      store.set(({ settling }) => ({ settling: [...settling, name] }))
       const problem = await attempt(async () => { undo = await settle(todo, decisions) })
+      store.set(({ settling }) => ({ settling: settling.filter(other => other !== name) }))
       return { problem, undo: () => attempt(undo) }
     },
     deleteTodo: (id: string) => attempt(async () => {

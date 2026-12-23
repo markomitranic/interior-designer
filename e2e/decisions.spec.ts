@@ -82,7 +82,7 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
   await page.getByRole('button', { name: 'No mirror' }).click()
   const settle = page.getByRole('button', { name: 'Keep your picks' })
   await settle.click()
-  await expect(settle).toHaveCount(0)
+  await expect(page.getByText('Kept your picks')).toBeVisible()
   expect(await project.read('scene.js')).toBe(decided)
   expect(await project.read('notes/a/done')).toBe('White, No mirror')
   await page.getByText('1 settled').click()
@@ -95,11 +95,53 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
   expect(await project.list('notes/a')).not.toContain('done')
 
   await page.getByRole('button', { name: 'Choose' }).click()
-
   await settle.click()
-  await expect(settle).toHaveCount(0)
   await expect.poll(() => project.read('scene.js')).toBe(decided)
   expect(await project.read('notes/b/1.1-copy.js')).toBe(bedroom)
+})
+
+test('a kept decision leaves the list as soon as it is saved, also while a slow model is still building', async ({ page }) => {
+  const slow = `${loose}\nawait new Promise(resolve => setTimeout(resolve, 3000))\n`
+  const project = await openProject(page, 'Slow', { 'scene.js': slow })
+  const { renderedAt } = await project.rendered()
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  const row = (name: string) => page.getByRole('listitem').filter({ hasText: name })
+
+  await row('Bedroom storage').getByRole('button', { name: 'Choose' }).click()
+  await page.getByRole('button', { name: 'Keep Oak' }).click()
+  await expect(row('Bedroom storage')).toHaveCount(0, { timeout: 1500 })
+  await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible({ timeout: 500 })
+  await page.waitForTimeout(1500)
+
+  await row('Mirror').getByRole('button', { name: 'Choose' }).click()
+  await page.getByRole('button', { name: 'Keep Full height' }).click()
+  await expect(row('Mirror')).toHaveCount(0, { timeout: 1500 })
+  await expect.poll(async () => (await project.status())!.renderedAt).not.toBe(renderedAt)
+  await expect(row('Mirror')).toHaveCount(0, { timeout: 1 })
+
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(row('Mirror')).toHaveCount(1, { timeout: 1500 })
+  await row('Mirror').getByRole('button', { name: 'Choose' }).click()
+  await expect(page.getByRole('button', { name: 'Keep Full height' })).toBeVisible({ timeout: 500 })
+})
+
+test('while a kept decision is being saved, its button says so and can’t be pressed again', async ({ page }) => {
+  const project = await openProject(page, 'Saving', { 'scene.js': loose })
+  await project.rendered()
+  await page.getByRole('button', { name: 'To-dos' }).click()
+  await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
+  await page.evaluate(() => {
+    const create = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = async function (...options) {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      return create.apply(this, options)
+    }
+  })
+
+  await page.getByRole('button', { name: 'Keep Full height' }).click()
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  await expect(page.getByText('Kept Full height')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Saving…' })).toHaveCount(0)
 })
 
 test('writing instead of choosing takes the options out of the box until the AI answers again', async ({ page }) => {

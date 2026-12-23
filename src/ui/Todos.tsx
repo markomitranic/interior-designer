@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { inTodoPanel, looseIn, openTodoIn, pointedAt, type Presence, type Session, type SessionState } from '../session/session'
 import { activeIn, type Todo, type TodoState } from '../studio/todos'
 import type { Decision } from '../viewer/viewer'
-import { AnswerBox, askedIn, settle, SettleButton } from './AnswerBox'
+import { AnswerBox, askedIn, isSettling, settle, SettleButton } from './AnswerBox'
 import { Composer } from './Composer'
 import { LISTEN_PROMPT } from './prompts'
 import { DemoReply } from './SaveDemo'
@@ -181,7 +181,7 @@ function Working(props: ItemProps) {
         <span>{title}</span>
         <small>{labels[todo.state]}</small>
       </button>
-      <button className="icon-button small" onClick={() => settle(session, todo, decisions)} data-tip="Settle it now" data-tip-side="end" aria-label={`Settle to-do ${number}`}>
+      <button className="icon-button small" disabled={isSettling(state, todo, decisions)} onClick={() => settle(session, todo, decisions)} data-tip="Settle it now" data-tip-side="end" aria-label={`Settle to-do ${number}`}>
         <Check size={15} />
       </button>
 

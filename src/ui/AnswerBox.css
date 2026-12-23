@@ -8,6 +8,16 @@
   text-overflow: ellipsis;
 }
 
+.saving {
+  animation: saving 0.9s infinite linear;
+}
+
+@keyframes saving {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .composer > p {
   margin: 0;
   padding: 10px 12px 4px;

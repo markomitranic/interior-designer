@@ -65,7 +65,7 @@ export default home
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Wool' }).click()
   await page.getByRole('button', { name: 'Keep Wool' }).click()
-  await expect(page.getByRole('button', { name: 'Keep Wool' })).toHaveCount(0)
+  await expect(page.getByText('Kept Wool')).toBeVisible()
 
   const source = await project.read('scene.js')
   expect(source).toContain("import { house } from 'interior-designer'")

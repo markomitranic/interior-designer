@@ -1,6 +1,6 @@
-import { Check } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import type { Session, SessionState } from '../session/session'
+import { Check, LoaderCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { settlingName, type Session, type SessionState } from '../session/session'
 import type { Todo } from '../studio/todos'
 import type { Choices, Decision } from '../viewer/viewer'
 import { Composer } from './Composer'
@@ -31,20 +31,16 @@ export async function settle(session: Session, todo: Todo | null, decisions: Dec
 
 type Props = { session: Session, state: SessionState, todo: Todo | null, decisions: Decision[] }
 
-export function SettleButton({ session, state: { choices }, todo, decisions }: Props) {
-  const [settling, setSettling] = useState(false)
-  const kept = keptIn(decisions, choices)
+export const isSettling = ({ settling }: SessionState, todo: Todo | null, decisions: Decision[]) => settling.includes(settlingName(todo?.id ?? null, decisions))
 
-  async function finish() {
-    setSettling(true)
-    await settle(session, todo, decisions)
-    setSettling(false)
-  }
+export function SettleButton({ session, state, todo, decisions }: Props) {
+  const saving = isSettling(state, todo, decisions)
+  const kept = keptIn(decisions, state.choices)
 
   return (
-    <button type="button" className="button primary small settle" disabled={settling} onClick={finish}>
-      <Check size={14} strokeWidth={2.5} />
-      <span>{kept ? `Keep ${kept}` : 'Settle'}</span>
+    <button type="button" className="button primary small settle" disabled={saving} onClick={() => settle(session, todo, decisions)}>
+      {saving ? <LoaderCircle className="saving" size={14} strokeWidth={2.5} /> : <Check size={14} strokeWidth={2.5} />}
+      <span>{saving ? 'Saving…' : kept ? `Keep ${kept}` : 'Settle'}</span>
     </button>
   )
 }
