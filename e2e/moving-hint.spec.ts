@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, openProject, scene } from './folder'
+import { dismissMovingHint, lockPointerInPage, openProject, scene } from './folder'
 
-test.use({ channel: 'chromium' })
+test.beforeEach(({ page }) => lockPointerInPage(page))
 
 const room = scene(`
 const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10), new THREE.MeshBasicMaterial({ color: '#808080' }))

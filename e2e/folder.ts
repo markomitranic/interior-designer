@@ -177,3 +177,24 @@ export async function middleOfPicture(page: Page, project: Project, file: string
     return { red, green, blue }
   }, { name: project.name, file })
 }
+
+export const lockPointerInPage = (page: Page) => page.addInitScript(() => {
+  let locked: Element | null = null
+  const change = (element: Element | null) => queueMicrotask(() => {
+    if (locked === element) return
+    locked = element
+    document.dispatchEvent(new Event('pointerlockchange'))
+  })
+
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => locked })
+  Element.prototype.requestPointerLock = function () {
+    change(this)
+    return Promise.resolve()
+  }
+  Document.prototype.exitPointerLock = () => change(null)
+  addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !locked) return
+    event.stopImmediatePropagation()
+    change(null)
+  }, true)
+})

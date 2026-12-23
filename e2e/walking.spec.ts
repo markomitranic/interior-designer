@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { dismissMovingHint, lockPointerInPage, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
-test.use({ channel: 'chromium' })
+test.beforeEach(({ page }) => lockPointerInPage(page))
 
 const room = scene(`
 const wall = (name, [width, depth], [x, z], color) => {
