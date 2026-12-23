@@ -35,6 +35,7 @@
   --good-on-ink: #7ee2a8;
   --backdrop: rgba(20, 36, 12, 0.32);
 
+  --fence: #fdfdfb;
   --enamel: #124a9c;
   --enamel-deep: #0c3a80;
   --answered: #1f7a48;
@@ -84,6 +85,7 @@
     --chip: rgba(3, 16, 12, 0.4);
     --good-on-ink: #1f8a52;
     --backdrop: rgba(3, 12, 9, 0.55);
+    --fence: #d4dbe6;
     --enamel: #1c4f9f;
     --enamel-deep: #2559ad;
     --answered: #23804d;

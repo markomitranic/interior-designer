@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Session, SessionState } from '../session/session'
 import { photoAt } from '../studio/ikea'
 import type { Item } from '../viewer/viewer'
+import { PanelTitle } from './About'
 import { Composer } from './Composer'
 import { IkeaRequests, IkeaResults, PickedProduct } from './Ikea'
 import { Portrait } from './Portrait'
@@ -106,7 +107,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
   return (
     <>
       <header>
-        <strong>Library</strong>
+        <PanelTitle title="Library" topic="library" />
         <label className="library-search">
           <Search size={14} />
           <input value={query} onChange={event => search(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') setAsked(words) }} placeholder="Find a piece" aria-label="Find a piece" />

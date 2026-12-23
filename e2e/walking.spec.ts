@@ -227,7 +227,8 @@ test('a render from inside a room has its walls, also when Edit has them down', 
 
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
   const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save render' }).click()
+  await page.getByRole('button', { name: 'Render', exact: true }).click()
+  await page.getByRole('button', { name: 'Download' }).click({ timeout: 90_000 })
   const picture = (await readFile(await (await downloading).path())).toString('base64')
   const { red, green, blue } = await page.evaluate(async source => {
     const image = await createImageBitmap(await (await fetch(source)).blob())

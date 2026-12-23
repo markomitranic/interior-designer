@@ -42,7 +42,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
     }
 
     const handle = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || event.altKey || document.querySelector('.curtain')) return
+      if (isTyping(event.target) || event.altKey || document.querySelector('[aria-modal]')) return
       if (event.metaKey || event.ctrlKey) return command(event)
 
       const state = session.store.get()

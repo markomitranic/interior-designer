@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Compare } from './Compare'
 import { Prompt } from './Prompt'
 import { LISTEN_PROMPT, PHOTO_PROMPT, ROOM_PROMPT } from './prompts'
 import beigeSofa from './story/beige-sofa.webp'
@@ -21,12 +22,7 @@ export const story: Step[] = [
   {
     title: 'Tell it what you want',
     text: 'Write to it under Your AI, or pin a note straight onto the model. Every change shows up live. Add a few photos to this one, and it’s a good first message:',
-    picture: (
-      <div className="before-after">
-        <img src={whiteSofa} alt="" />
-        <img src={beigeSofa} alt="The sofa in the house, now a beige IKEA Söderhamn with a crocheted cushion modelled from a photo" />
-      </div>
-    ),
+    picture: <Compare before={whiteSofa} after={beigeSofa} alt="The sofa in the house, now a beige IKEA Söderhamn with a crocheted cushion modelled from a photo" rest={24} />,
     more: <Prompt text={ROOM_PROMPT} label="Copy this message" />,
   },
   {
@@ -37,12 +33,7 @@ export const story: Step[] = [
   {
     title: 'Turn a 3D render into a photo',
     text: 'Drop a saved render into any image AI to explore season, light or finish while keeping the exact room geometry and camera angle.',
-    picture: (
-      <div className="before-after">
-        <img src={render} alt="" loading="lazy" />
-        <img src={photo} alt="A photorealistic living room generated from a saved 3D render" loading="lazy" />
-      </div>
-    ),
+    picture: <Compare before={render} after={photo} alt="A photorealistic living room generated from a saved 3D render" rest={48} />,
     more: <Prompt text={PHOTO_PROMPT} label="Copy this prompt" />,
   },
 ]

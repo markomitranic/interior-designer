@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { composedIn, inTodoPanel, looseIn, openTodoIn, pointedAt, type Session, type SessionState } from '../session/session'
 import { activeIn, type Todo, type TodoState } from '../studio/todos'
 import type { Decision } from '../viewer/viewer'
+import { PanelTitle } from './About'
 import { AnswerBox, askedIn, isSettling, settle, SettleButton } from './AnswerBox'
 import { Composer } from './Composer'
 import { Prompt } from './Prompt'
@@ -62,7 +63,7 @@ export function Todos({ session, state, name, demo }: { session: Session, state:
   return (
     <div className="todos">
       <header>
-        <h2>{isAlone ? 'Connect your AI' : 'Your AI'}</h2>
+        <PanelTitle title={isAlone ? 'Connect your AI' : 'Your AI'} topic="ai" />
       </header>
       {isAlone && <Connect name={name} />}
       {!demo && state.presence === 'quiet' && <WakeUp />}

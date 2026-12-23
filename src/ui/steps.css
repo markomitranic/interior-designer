@@ -11,23 +11,3 @@
   height: 100%;
   object-fit: cover;
 }
-
-.before-after {
-  position: relative;
-  height: 100%;
-}
-
-.before-after > img + img {
-  position: absolute;
-  inset: 0;
-}
-
-@keyframes wipe {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-
-  to {
-    clip-path: inset(0);
-  }
-}

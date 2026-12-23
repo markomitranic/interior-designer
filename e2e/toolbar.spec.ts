@@ -54,6 +54,28 @@ test('the top toolbar sits at the top of the screen and shows tooltips on hover'
   }
 })
 
+test('the question mark in each panel says what it is for, and closing it leaves the selection alone', async ({ page }) => {
+  const project = await openProject(page, 'Asking', room)
+  await project.rendered()
+  await page.mouse.click(640, 400)
+  await expect(page.getByTestId('details')).toBeVisible()
+
+  for (const [tab, ask, title] of [
+    ['Your AI', 'How this works with your AI', 'Tell your own AI what you want'],
+    ['Library', 'How the library works', 'All your furniture in one place'],
+    ['Camera', 'How renders and photos work', 'From your model to a photo'],
+  ]) {
+    const button = page.getByTestId('sidebar').getByRole('button', { name: tab, exact: true })
+    if (await button.getAttribute('aria-pressed') === 'false') await button.click()
+    await page.getByRole('button', { name: ask }).click()
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+
+  await expect(page.getByTestId('details')).toBeVisible()
+})
+
 test('Pan drags the view without selecting or moving furniture, and Select or Esc returns to selecting', async ({ page }) => {
   const project = await openProject(page, 'Panning tool', room)
   await project.rendered()

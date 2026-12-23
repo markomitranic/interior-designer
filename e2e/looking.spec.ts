@@ -427,19 +427,33 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
   expect(size).toEqual([1280, 800])
 })
 
-test('a finished render stays open and shows how to turn it into a photo', async ({ page, context }) => {
+test('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
   test.slow()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const project = await openProject(page, 'Photo', { 'scene.js': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
-  const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save render' }).click()
-  await downloading
+  const downloads: string[] = []
+  page.on('download', download => downloads.push(download.suggestedFilename()))
+  await page.getByRole('button', { name: 'Render', exact: true }).click()
   const ready = page.getByRole('dialog', { name: 'Your picture is ready' })
-  await expect(ready).toContainText('Saved to your downloads')
-  await page.waitForTimeout(2600)
+  await expect(ready).toBeVisible({ timeout: 90_000 })
+  await page.mouse.click(5, 400)
+  await page.waitForTimeout(1000)
+  expect(downloads).toEqual([])
+
+  await ready.getByRole('button', { name: 'Copy picture' }).click()
+  await expect(page.getByRole('status')).toContainText('Picture copied')
+  const copied = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    const { width, height } = await createImageBitmap(await item.getType('image/png'))
+    return [width, height]
+  })
+  expect(copied).toEqual([1280, 800])
+
+  await ready.getByRole('button', { name: 'Download' }).click()
+  await expect.poll(() => downloads).toEqual([expect.stringMatching(/^Photo .*\.jpg$/)])
 
   await ready.getByRole('button', { name: 'Copy this message' }).click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Make this shot photorealistic')

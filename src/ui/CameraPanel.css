@@ -1,7 +1,22 @@
 .camera-panel {
   display: grid;
   gap: 16px;
-  padding: 14px;
+  padding: 11px 14px 14px;
+}
+
+.camera-panel .panel-title {
+  margin-left: 2px;
+}
+
+.camera-export {
+  margin-top: -4px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.camera-export p {
+  margin: 12px 2px 0;
+  text-wrap: pretty;
 }
 
 .camera-panel small {

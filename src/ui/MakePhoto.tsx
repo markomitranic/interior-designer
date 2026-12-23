@@ -10,7 +10,7 @@ export function MakePhoto() {
     <section className="make-photo" aria-labelledby="make-photo-title">
       <h3 id="make-photo-title">Now turn it into a photo</h3>
       <RenderToPhoto />
-      <p>Give the picture to Gemini, ChatGPT or any other AI that makes images, with this message:</p>
+      <p>Paste the picture in Gemini, ChatGPT or any other AI that makes images. Then send this message with it:</p>
       <Prompt text={PHOTO_PROMPT} label="Copy this message" />
       <nav aria-label="Image AIs">
         <a className="button secondary small" href="https://gemini.google.com/app" target="_blank" rel="noreferrer">Open Gemini<ArrowUpRight size={13} /></a>
@@ -20,18 +20,12 @@ export function MakePhoto() {
   )
 }
 
-function RenderToPhoto() {
+export function RenderToPhoto() {
   return (
     <svg className="render-to-photo" viewBox="0 0 360 122" role="img" aria-label="A render goes into Gemini or ChatGPT, and comes out as a photo">
-      <defs>
-        <clipPath id="print">
-          <rect x="4" y="4" width="112" height="70" rx="3" />
-        </clipPath>
-      </defs>
-
       <g transform="translate(6 14) rotate(-3 60 39)">
         <rect className="print" width="120" height="78" rx="5" />
-        <image href={render} x="4" y="4" width="112" height="70" preserveAspectRatio="xMidYMid slice" clipPath="url(#print)" />
+        <image href={render} x="4" y="4" width="112" height="70" preserveAspectRatio="xMidYMid slice" />
       </g>
       <text x="66" y="117">A render</text>
 
@@ -46,7 +40,7 @@ function RenderToPhoto() {
 
       <g transform="translate(234 14) rotate(3 60 39)">
         <rect className="print" width="120" height="78" rx="5" />
-        <image href={photo} x="4" y="4" width="112" height="70" preserveAspectRatio="xMidYMid slice" clipPath="url(#print)" />
+        <image href={photo} x="4" y="4" width="112" height="70" preserveAspectRatio="xMidYMid slice" />
       </g>
       <text x="294" y="117">A photo</text>
     </svg>

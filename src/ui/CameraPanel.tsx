@@ -1,6 +1,8 @@
 import { Maximize, Moon, RotateCcw, Sun, SunMoon } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { Daylight } from '../viewer/viewer'
+import { PanelTitle } from './About'
+import { RenderToPhoto } from './MakePhoto'
 import { SavePicture } from './SavePicture'
 import { Slider, type Mark } from './Slider'
 import './CameraPanel.css'
@@ -21,6 +23,11 @@ const lenses: Mark[] = [
 export function CameraPanel({ session, state, name }: { session: Session, state: SessionState, name: string }) {
   return (
     <div className="camera-panel">
+      <PanelTitle title="Camera" topic="camera" />
+      <section className="camera-export" aria-label="Pictures">
+        <RenderToPhoto />
+        <p>Export a picture of your room, and Gemini, ChatGPT or any other AI can make it photorealistic.</p>
+      </section>
       <SavePicture session={session} name={name} disabled={!state.updatedAt} />
       <small>A render in a minute, a snapshot now</small>
 

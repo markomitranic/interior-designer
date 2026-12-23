@@ -7,10 +7,6 @@
   padding: 8px 10px 6px 16px;
 }
 
-.sidebar.library .sidebar-inside > header strong {
-  font: 700 18px/1.2 var(--sign);
-}
-
 .library-search {
   display: flex;
   flex: 1;

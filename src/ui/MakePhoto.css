@@ -42,13 +42,17 @@
 
 .render-to-photo text {
   fill: var(--muted);
-  font: 560 12px/1 var(--font);
+  font: 560 13px/1 var(--font);
   text-anchor: middle;
 }
 
 .render-to-photo .print {
   fill: #fff;
   filter: drop-shadow(0 2px 4px rgba(14, 34, 6, 0.28));
+}
+
+.render-to-photo image {
+  clip-path: inset(0 round 3px);
 }
 
 .render-to-photo .way,
