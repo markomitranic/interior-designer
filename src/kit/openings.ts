@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { adjustable, isAdjustable, type Fields } from './adjustable'
 import { looks } from './looks'
 import { centimetres, vector, type Point } from './plan'
 import { usable, type Hole, type Segment } from './walls'
@@ -21,6 +22,7 @@ export type OpeningSpec = {
   shape?: 'rect' | 'arch' | 'round' | Point[]
   panes?: number
   hinge?: 'left' | 'right'
+  opens?: 'in' | 'out' | false
   frame?: THREE.Material
   leaf?: THREE.Material
   glass?: THREE.Material
@@ -40,6 +42,9 @@ const TRIM = 0.05
 const FRAME = 0.035
 const PROUD = 0.012
 const LEAF = 0.04
+const BAR = 0.045
+const SASH = 0.055
+const SASH_DEPTH = 0.055
 const GAP = 0.003
 const THRESHOLD = 0.012
 const CLEARANCE = THRESHOLD + 0.004
@@ -112,12 +117,11 @@ function offset(points: Point[], distance: number, closed: boolean): Point[] {
 
 const flat = (points: Point[]) => points.map(([x, y]) => new THREE.Vector2(x, y))
 
-function slab(shape: THREE.Shape, depth: number, material: THREE.Material, solid = true) {
+function slab(shape: THREE.Shape, depth: number, material: THREE.Material) {
   const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
   geometry.translate(0, 0, -depth / 2)
-
   const mesh = new THREE.Mesh(geometry, material)
-  mesh.userData.solid = solid
+  mesh.userData.solid = true
   return mesh
 }
 
@@ -126,7 +130,7 @@ function frame(opening: Opening, floor: boolean, material: THREE.Material) {
   const inner = offset(opening.outline, -FRAME, !floor)
 
   const shape = floor ? new THREE.Shape(flat([...outer, ...inner.reverse()])) : new THREE.Shape(flat(outer))
-  if (!floor) shape.holes.push(new THREE.Path(flat(inner)))
+  if (!floor) shape.holes.push(new THREE.Path(flat(inner).reverse()))
 
   return slab(shape, opening.thickness + PROUD * 2, material)
 }
@@ -148,15 +152,34 @@ function lever(x: number, y: number, side: number, toward: number, material: THR
 }
 
 function threshold(opening: Opening, material: THREE.Material) {
-  const xs = offset(opening.outline, -FRAME, false).map(([x]) => x)
-  const width = Math.max(...xs) - Math.min(...xs)
-
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, THRESHOLD, opening.thickness + PROUD * 2 - 0.004), material)
-  board.position.set((Math.max(...xs) + Math.min(...xs)) / 2, THRESHOLD / 2, 0)
+  const { left, right } = across(offset(opening.outline, -FRAME, false))
+  const board = new THREE.Mesh(new THREE.BoxGeometry(right - left, THRESHOLD, opening.thickness + PROUD * 2 - 0.004), material)
+  board.position.set((left + right) / 2, THRESHOLD / 2, 0)
   return board
 }
 
-function doorFill(opening: Opening, spec: OpeningSpec, floor: boolean) {
+const opened = { open: { type: 'toggle', label: 'Open', default: false } } satisfies Fields
+
+function swinging(parts: THREE.Object3D[], hinge: number, side: number, depth: number, swing: number, open: boolean) {
+  const leaf = new THREE.Group().add(...parts)
+  leaf.position.set(-hinge, 0, -swing * depth / 2)
+
+  const pivot = new THREE.Group().add(leaf)
+  pivot.position.set(hinge, 0, swing * depth / 2)
+  pivot.rotation.y = open ? side * swing * Math.PI / 2 : 0
+  return pivot
+}
+
+const across = (points: Point[]) => {
+  const xs = points.map(([x]) => x)
+  return { left: Math.min(...xs), right: Math.max(...xs) }
+}
+
+const hingeSide = ({ inside }: Opening, { hinge = 'left' }: OpeningSpec) => (hinge === 'left') === (inside === 1) ? -1 : 1
+
+const swingOf = ({ inside }: Opening, opens: 'in' | 'out') => opens === 'in' ? inside : -inside
+
+function door(opening: Opening, spec: OpeningSpec, floor: boolean, open: boolean) {
   const leafOutline = offset(opening.outline, -(FRAME + GAP), !floor)
   if (floor) {
     leafOutline[0][1] = CLEARANCE
@@ -164,51 +187,92 @@ function doorFill(opening: Opening, spec: OpeningSpec, floor: boolean) {
   }
 
   const leaf = slab(new THREE.Shape(flat(leafOutline)), LEAF, spec.leaf ?? looks.trim)
-
-  const xs = leafOutline.map(([x]) => x)
-  const hingeOnLeft = (spec.hinge ?? 'left') === 'left'
-  const hingeSide = hingeOnLeft === (opening.inside === 1) ? -1 : 1
-  const latch = hingeSide === -1 ? Math.max(...xs) - 0.07 : Math.min(...xs) + 0.07
+  const { left, right } = across(leafOutline)
+  const side = hingeSide(opening, spec)
+  const latch = side === -1 ? right - 0.07 : left + 0.07
   const handleHeight = Math.min(1.0, opening.sill + opening.height * 0.48)
   const handle = spec.handle ?? looks.metal
+  const moving = [leaf, ...lever(latch, handleHeight, 1, side, handle), ...lever(latch, handleHeight, -1, side, handle)]
 
-  const parts = [
+  return new THREE.Group().add(
     frame(opening, floor, spec.frame ?? looks.trim),
-    leaf,
-    ...lever(latch, handleHeight, 1, hingeSide, handle),
-    ...lever(latch, handleHeight, -1, hingeSide, handle),
-  ]
-
-  if (floor) parts.push(threshold(opening, spec.threshold ?? spec.frame ?? looks.trim))
-  return parts
+    ...spec.opens === false ? moving : [swinging(moving, side === -1 ? left : right, side, LEAF, swingOf(opening, spec.opens ?? 'in'), open)],
+    ...floor ? [threshold(opening, spec.threshold ?? spec.frame ?? looks.trim)] : [],
+  )
 }
 
-function windowFill(opening: Opening, spec: OpeningSpec, name: string) {
-  const pane = slab(new THREE.Shape(flat(offset(opening.outline, -FRAME + 0.01, true))), 0.006, spec.glass ?? looks.glass, false)
-  pane.userData.shadow = false
+function glazing(outline: Point[], material: THREE.Material) {
+  const pane = slab(new THREE.Shape(flat(outline)), 0.006, material)
+  Object.assign(pane.userData, { shadow: false, solid: false })
+  return pane
+}
 
-  const parts: THREE.Mesh[] = [frame(opening, false, spec.frame ?? looks.trim), pane]
+const rectangle = (left: number, right: number, bottom: number, top: number): Point[] => [[left, bottom], [left, top], [right, top], [right, bottom]]
+
+function sash([left, right]: Point, [bottom, top]: Point, side: number, swing: number, open: boolean, spec: OpeningSpec) {
+  const outer = rectangle(left + GAP, right - GAP, bottom + GAP, top - GAP)
+  const inner = offset(outer, -SASH, true)
+  const ring = new THREE.Shape(flat(outer))
+  ring.holes.push(new THREE.Path(flat(inner).reverse()))
+
+  const latch = side === -1 ? right - GAP - SASH / 2 : left + GAP + SASH / 2
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.12, 0.02), spec.handle ?? looks.metal)
+  handle.position.set(latch, (bottom + top) / 2, -swing * (SASH_DEPTH / 2 + 0.01))
+
+  const parts = [slab(ring, SASH_DEPTH, spec.frame ?? looks.trim), glazing(offset(inner, 0.01, true), spec.glass ?? looks.glass), handle]
+  return swinging(parts, side === -1 ? left + GAP : right - GAP, side, SASH_DEPTH, swing, open)
+}
+
+function shapedWindow(opening: Opening, spec: OpeningSpec) {
+  return new THREE.Group().add(frame(opening, false, spec.frame ?? looks.trim), glazing(offset(opening.outline, -FRAME + 0.01, true), spec.glass ?? looks.glass))
+}
+
+function rectangularWindow(opening: Opening, spec: OpeningSpec, open: boolean) {
   const panes = spec.panes ?? 1
-  if (panes <= 1) return parts
-
-  if ((spec.shape ?? 'rect') !== 'rect') throw new Error(`${name} can only be split into panes when its shape is 'rect'.`)
-
+  const { opens = 'out' } = spec
   const inner = offset(opening.outline, -FRAME, true)
-  const xs = inner.map(([x]) => x)
+  const { left, right } = across(inner)
   const ys = inner.map(([, y]) => y)
-  const left = Math.min(...xs)
-  const span = Math.max(...xs) - left
-  const bottom = Math.min(...ys) - 0.005
-  const height = Math.max(...ys) + 0.005 - bottom
+  const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
+  const window = new THREE.Group().add(frame(opening, false, spec.frame ?? looks.trim))
 
-  for (let index = 1; index < panes; index++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, height, 0.05), spec.frame ?? looks.trim)
-    bar.position.set(left + span * index / panes, bottom + height / 2, 0)
+  for (let index = 0; index < panes; index++) {
+    const from = left + (right - left) * index / panes + (index > 0 ? BAR / 2 : 0)
+    const to = left + (right - left) * (index + 1) / panes - (index < panes - 1 ? BAR / 2 : 0)
+    const outermost = index === 0 || index === panes - 1
+    const side = panes === 1 ? hingeSide(opening, spec) : index === 0 ? -1 : 1
+
+    window.add(opens && outermost
+      ? sash([from, to], [bottom, top], side, swingOf(opening, opens), open, spec)
+      : glazing(rectangle(from - 0.01, to + 0.01, bottom - 0.01, top + 0.01), spec.glass ?? looks.glass))
+    if (index === 0) continue
+
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(BAR, top - bottom + 0.01, 0.05), spec.frame ?? looks.trim)
+    bar.position.set(from - BAR / 2, (bottom + top) / 2, 0)
     bar.userData.solid = true
-    parts.push(bar)
+    window.add(bar)
   }
 
-  return parts
+  return window
+}
+
+function windowIn(opening: Opening, spec: OpeningSpec, name: string) {
+  if ((spec.shape ?? 'rect') !== 'rect') {
+    if ((spec.panes ?? 1) > 1 || spec.opens) throw new Error(`${name} can only open or be split into panes when its shape is 'rect'.`)
+    return shapedWindow(opening, spec)
+  }
+
+  if (spec.opens === false) return rectangularWindow(opening, spec, false)
+  return adjustable(opened, ({ open }) => rectangularWindow(opening, spec, open === true))
+}
+
+function doorIn(opening: Opening, spec: OpeningSpec, floor: boolean) {
+  if (spec.opens === false) return door(opening, spec, floor, false)
+  return adjustable(opened, ({ open }) => door(opening, spec, floor, open === true))
+}
+
+function ownFill(filled: THREE.Object3D) {
+  return isAdjustable(filled) ? filled : new THREE.Group().add(filled)
 }
 
 function nearest(segments: Segment[], point: THREE.Vector2) {
@@ -270,15 +334,13 @@ export function pierce(segments: Segment[], spec: OpeningSpec, kind: Kind) {
   const opening: Opening = { width, height, sill, thickness: segment.thickness, outline, inside: segment.inside }
 
   if (spec.fill !== false) {
-    const parts = spec.fill ? [spec.fill(opening)]
-      : kind === 'door' ? doorFill(opening, spec, floor)
-        : windowFill(opening, spec, name)
+    const object = spec.fill ? ownFill(spec.fill(opening))
+      : kind === 'door' ? doorIn(opening, spec, floor)
+        : windowIn(opening, spec, name)
 
-    const group = new THREE.Group()
-    group.name = name
-    group.userData.wall = true
-    group.add(...parts)
-    hole.fill = group
+    object.name = name
+    Object.assign(object.userData, { type: 'fixture', opening: true })
+    hole.fill = object
   }
 
   segment.holes.push(hole)

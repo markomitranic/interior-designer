@@ -29,6 +29,7 @@ const shelf = {
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 0.4), new THREE.MeshStandardMaterial())
 shelf.name = 'Bookshelf 160×40'
 shelf.position.y = 1
+shelf.userData.type = 'fixture'
 export default shelf
 `),
 }
@@ -398,10 +399,10 @@ const block = (name, size, at, userData = {}) => {
 
 export default new THREE.Group().add(
   block('Lawn', [40, 0.1, 40], [0, -0.05, 0]),
-  block('Wall N', [4, 2.5, 0.1], [0, 1.25, -2], { wall: true }),
-  block('Wall W', [0.1, 2.5, 4], [-2, 1.25, 0], { wall: true }),
-  block('Wall E', [0.1, 2.5, 4], [2, 1.25, 0], { wall: true }),
-  block('Roof', [4.4, 0.1, 4.4], [0, 2.6, 0], { roof: true }),
+  block('Wall N', [4, 2.5, 0.1], [0, 1.25, -2], { type: 'wall' }),
+  block('Wall W', [0.1, 2.5, 4], [-2, 1.25, 0], { type: 'wall' }),
+  block('Wall E', [0.1, 2.5, 4], [2, 1.25, 0], { type: 'wall' }),
+  block('Roof', [4.4, 0.1, 4.4], [0, 2.6, 0], { type: 'roof' }),
   block('Chair', [0.5, 0.8, 0.5], [0, 0.4, 0]),
   block('Bench', [0.5, 0.5, 0.5], [2.6, 0.25, 0]),
 )
@@ -463,6 +464,7 @@ for (const [kind, objects] of Object.entries({ movable: { 'Fireplace': { at: [0,
       'scene.js': scene(`
 const fireplace = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 0.8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial())
 fireplace.name = 'Fireplace'
+fireplace.userData.type = 'fixture'
 export default new THREE.Group().add(fireplace)
 `),
       'layout.json': JSON.stringify({ objects, groups: {} }),

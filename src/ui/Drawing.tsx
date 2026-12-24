@@ -34,7 +34,7 @@ function objectsUnder({ viewer }: Session, stroke: Stroke) {
   const ys = stroke.map(([, y]) => y)
   const [left, top] = [Math.min(...xs), Math.min(...ys)]
   const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top]
-  const objects = GRID.flatMap(x => GRID.flatMap(y => viewer.pick(left + x * width, top + y * height)?.object ?? []))
+  const objects = GRID.flatMap(x => GRID.flatMap(y => viewer.pick(left + x * width, top + y * height)?.part ?? []))
   const pieces = objects.filter(viewer.isPiece)
 
   return (pieces.length ? pieces : objects).map(({ name }) => name)

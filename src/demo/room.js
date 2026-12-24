@@ -21,7 +21,7 @@ export function room() {
       { name: 'Living room', path: outline, closed: true, inside: look.plaster, outside: look.brick },
     ],
     doors: [
-      { name: 'Door 90×210 – teak', at: [east, -1.4], frame: look.teak, leaf: look.teak, handle: look.steel, threshold: look.oak },
+      { name: 'Door 90×210 – teak', at: [east, -1.4], opens: 'out', frame: look.teak, leaf: look.teak, handle: look.steel, threshold: look.oak },
     ],
     windows: [
       { name: 'Window 240×158 – teak', at: [-0.9, south], width: 2.4, sill: 0.62, height: 1.58, panes: 2, frame: look.teak, glass: look.glass },

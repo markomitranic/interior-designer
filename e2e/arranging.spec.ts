@@ -16,7 +16,7 @@ const wall = (name, [width, depth], [x, z]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 2.5, depth), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   mesh.userData.solid = true
   return mesh
 }
@@ -588,6 +588,7 @@ test('fixtures never report a collision: only furniture does', async ({ page }) 
   const project = await openProject(page, 'Fixtures', {
     'scene.js': room.replace("const room = new", `const counter = piece('Kitchen counter', [1, 0.9, 0.6])
 counter.position.set(1.6, 0, 0)
+counter.userData.type = 'fixture'
 const room = new`).replace("  piece('Table", "  counter,\n  piece('Table"),
     'layout.json': layoutOf(),
   })

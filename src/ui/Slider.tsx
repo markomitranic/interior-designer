@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type CSSProperties } from 'react'
+import { useId, type CSSProperties } from 'react'
 import './Slider.css'
 
 export type Mark = { at: number, name: string }
@@ -12,21 +12,12 @@ type Props = {
   step: number
   marks?: Mark[]
   onInput: (value: number) => void
-  onSettle?: () => void
 }
 
-export function Slider({ label, value, shown, min, max, step, marks, onInput, onSettle }: Props) {
-  const input = useRef<HTMLInputElement>(null)
+export function Slider({ label, value, shown, min, max, step, marks, onInput }: Props) {
   const list = useId()
   const share = (at: number) => (at - min) / (max - min)
   const reached = marks?.find(({ at }) => at === value)
-
-  useEffect(() => {
-    const element = input.current!
-    if (!onSettle) return
-    element.addEventListener('change', onSettle)
-    return () => element.removeEventListener('change', onSettle)
-  }, [onSettle])
 
   return (
     <label className="slider">
@@ -34,7 +25,6 @@ export function Slider({ label, value, shown, min, max, step, marks, onInput, on
       <span className="slider-value">{shown}</span>
       {marks?.map(({ at }) => <i key={at} className="slider-mark" style={{ '--share': share(at) } as CSSProperties} />)}
       <input
-        ref={input}
         type="range"
         aria-label={label}
         value={value}

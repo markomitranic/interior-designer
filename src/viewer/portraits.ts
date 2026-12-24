@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { discard } from '../kit/adjustable'
+import { boxAround } from './bounds'
+import { heldBy } from './held'
 import { copyPiece } from './pieces'
 import { print } from './print'
 
@@ -25,14 +28,9 @@ function withoutLights(object: THREE.Object3D) {
 }
 
 function boxOf(object: THREE.Object3D) {
-  const box = new THREE.Box3()
-  const add = (node: THREE.Object3D) => {
-    if ((node as THREE.Mesh).isMesh) box.union(new THREE.Box3().setFromObject(node))
-    else node.children.filter(child => child.userData.wall !== true).forEach(add)
-  }
-
-  object.updateMatrixWorld(true)
-  add(object)
+  const box = boxAround([object])
+  const { x, z } = box.getSize(new THREE.Vector3())
+  if (heldBy(object) === 'ceiling') box.max.y = Math.min(box.max.y, box.min.y + Math.max(x, z))
   return box
 }
 
@@ -89,6 +87,7 @@ export function createPortraits({ renderer, environment, find, busy }: Options) 
       return URL.createObjectURL(await print(renderer, printed, { type: 'image/webp', quality: 0.9 }))
     } finally {
       studio.remove(sitter)
+      discard(sitter)
     }
   }
 

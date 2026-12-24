@@ -9,14 +9,19 @@ const wall = (name, [width, depth], [x, z], color) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 3, depth), new THREE.MeshBasicMaterial({ color }))
   mesh.name = name
   mesh.position.set(x, 1.5, z)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   return mesh
 }
 
 const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10).translate(0, -0.05, 0), new THREE.MeshBasicMaterial({ color: '#808080' }))
 floor.name = 'Floor'
 
+const rug = new THREE.Mesh(new THREE.BoxGeometry(6, 0.01, 6), new THREE.MeshBasicMaterial({ color: '#808080' }))
+rug.name = 'Rug'
+rug.userData.type = 'fixture'
+
 export default new THREE.Group().add(
+  rug,
   floor,
   wall('Outer wall N', [10, 0.1], [0, -5], '#0000ff'),
   wall('Outer wall E', [0.1, 10], [5, 0], '#00ff00'),
@@ -28,7 +33,7 @@ export default new THREE.Group().add(
 
 const roofed = room.replace('  floor,\n', "  floor,\n  roof,\n").replace('export default', `const roof = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10).translate(0, 3.05, 0), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
 roof.name = 'Roof'
-roof.userData.roof = true
+roof.userData.type = 'roof'
 
 export default`)
 
@@ -128,7 +133,7 @@ test('a right drag pans, also on the selected piece, and stays in Edit', async (
   const project = await openProject(page, 'Right dragging', { 'scene.js': room })
   await project.rendered()
   await page.mouse.click(500, 400)
-  await expect(page.getByTestId('details')).toContainText('Floor')
+  await expect(page.getByTestId('details')).toContainText('Rug')
   const before = await page.locator('canvas').screenshot()
 
   await page.mouse.down({ button: 'right' })
@@ -262,7 +267,7 @@ test('going into View lets go of what was selected', async ({ page }) => {
   const project = await openProject(page, 'Letting go', { 'scene.js': room })
   await project.rendered()
   await page.mouse.click(500, 400)
-  await expect(page.getByTestId('details')).toContainText('Floor')
+  await expect(page.getByTestId('details')).toContainText('Rug')
 
   await enter(page)
   await leave(page)
@@ -354,7 +359,7 @@ const slab = (name, level, top) => {
 }
 
 const roof = slab('Roof', 1, 5.3)
-roof.userData.roof = true
+roof.userData.type = 'roof'
 export default new THREE.Group().add(slab('Garden', 0, 0), slab('First floor', 1, 2.6), roof)
 `)
 

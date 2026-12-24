@@ -1,5 +1,6 @@
 import type { Vector3Tuple } from 'three'
 import { readText, writeFile, type Folder } from '../folder/files'
+import type { Props, Value } from '../kit/adjustable'
 import type { SceneError } from '../runtime/errors'
 
 export const LAYOUT = 'layout.json'
@@ -9,10 +10,10 @@ export type Placement = { at: Vector3Tuple, turn: number, copyOf?: string, stowe
 export type Layout = {
   objects: Record<string, Placement>
   groups: Record<string, string[]>
-  lights: Record<string, number>
+  props: Record<string, Props>
 }
 
-export const emptyLayout: Layout = { objects: {}, groups: {}, lights: {} }
+export const emptyLayout: Layout = { objects: {}, groups: {}, props: {} }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -34,12 +35,21 @@ function readPlacement(value: unknown): Placement | null {
   }
 }
 
+function readProps(value: Record<string, unknown>): Props {
+  return Object.fromEntries(Object.entries(value)
+    .filter((entry): entry is [string, Value] => ['boolean', 'number', 'string'].includes(typeof entry[1])))
+}
+
+const readDimmed = (lights: Record<string, unknown>): Layout['props'] =>
+  Object.fromEntries(Object.entries(lights).flatMap(([name, share]) => typeof share === 'number' ? [[name, { brightness: Math.round(share * 100) }]] : []))
+
 function parseLayout(text: string): Layout {
   const parsed = JSON.parse(text)
   if (!isRecord(parsed)) throw new Error('layout.json must be an object with “objects” and “groups”.')
 
   const objects = isRecord(parsed.objects) ? parsed.objects : {}
   const groups = isRecord(parsed.groups) ? parsed.groups : {}
+  const props = isRecord(parsed.props) ? parsed.props : {}
   const lights = isRecord(parsed.lights) ? parsed.lights : {}
 
   return {
@@ -48,8 +58,10 @@ function parseLayout(text: string): Layout {
       .filter((entry): entry is [string, Placement] => entry[1] !== null)),
     groups: Object.fromEntries(Object.entries(groups)
       .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].every(member => typeof member === 'string'))),
-    lights: Object.fromEntries(Object.entries(lights)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] >= 0)),
+    props: {
+      ...readDimmed(lights),
+      ...Object.fromEntries(Object.entries(props).flatMap(([name, value]) => isRecord(value) ? [[name, readProps(value)]] : [])),
+    },
   }
 }
 
@@ -86,17 +98,17 @@ function leave(groups: Layout['groups'], stays: (name: string) => boolean): Layo
     .filter(([, members]) => members.length > 1))
 }
 
-export function without({ objects, groups, lights }: Layout, names: string[]): Layout {
+export function without({ objects, groups, props }: Layout, names: string[]): Layout {
   const goes = (name: string) => names.includes(name) || names.includes(objects[name]?.copyOf ?? '')
 
   return {
     objects: Object.fromEntries(Object.entries(objects).filter(([name]) => !goes(name))),
     groups: leave(groups, name => !goes(name)),
-    lights: Object.fromEntries(Object.entries(lights).filter(([name]) => !goes(name))),
+    props: Object.fromEntries(Object.entries(props).filter(([name]) => !goes(name))),
   }
 }
 
-export function stowed({ objects, groups, lights }: Layout, names: string[]): Layout {
+export function stowed({ objects, groups, props }: Layout, names: string[]): Layout {
   const isDeleted = (name: string) => names.includes(name) && Boolean(objects[name]?.copyOf)
 
   return {
@@ -104,7 +116,7 @@ export function stowed({ objects, groups, lights }: Layout, names: string[]): La
       .filter(([name]) => !isDeleted(name))
       .map(([name, place]) => [name, names.includes(name) ? { ...place, stowed: true as const } : place])),
     groups: leave(groups, name => !names.includes(name)),
-    lights: Object.fromEntries(Object.entries(lights).filter(([name]) => !isDeleted(name))),
+    props: Object.fromEntries(Object.entries(props).filter(([name]) => !isDeleted(name))),
   }
 }
 
@@ -131,7 +143,7 @@ export function placement(at: Vector3Tuple, turn: number): Placement {
 
 const name = (value: string) => JSON.stringify(value)
 
-function formatLayout({ objects, groups, lights }: Layout) {
+function formatLayout({ objects, groups, props }: Layout) {
   const placed = Object.entries(objects).map(([object, { at, turn, copyOf, stowed }]) => {
     const fields = [
       `"at": [${at.join(', ')}]`,
@@ -142,10 +154,11 @@ function formatLayout({ objects, groups, lights }: Layout) {
     return `    ${name(object)}: { ${fields.join(', ')} }`
   })
   const grouped = Object.entries(groups).map(([group, members]) => `    ${name(group)}: [${members.map(name).join(', ')}]`)
-  const dimmed = Object.entries(lights).map(([object, brightness]) => `    ${name(object)}: ${brightness}`)
+  const adjusted = Object.entries(props).map(([object, values]) =>
+    `    ${name(object)}: { ${Object.entries(values).map(([key, value]) => `${name(key)}: ${JSON.stringify(value)}`).join(', ')} }`)
 
   const section = (lines: string[]) => lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
-  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}${dimmed.length ? `,\n  "lights": ${section(dimmed)}` : ''}\n}\n`
+  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}${adjusted.length ? `,\n  "props": ${section(adjusted)}` : ''}\n}\n`
 }
 
 export async function writeLayout(folder: Folder, layout: Layout) {

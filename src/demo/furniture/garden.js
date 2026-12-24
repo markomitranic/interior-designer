@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
+import { brightness, dimmed } from '../light.js'
 import * as look from '../materials.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { model } from '../models.js'
@@ -26,13 +28,17 @@ export function tarnoChair() {
   })
 }
 
-export function gronsprot(name, [x, y, z], turn) {
+export const gronsprot = (name, [x, y, z], turn) =>
+  place(adjustable({ brightness }, ({ brightness }) => wallLight(name, y, brightness)), [x, 0, z], [0, turn, 0])
+
+function wallLight(name, y, brightness) {
+  const glow = dimmed(look.glow, brightness)
   const radius = 0.0375
   const tall = 0.28
   const out = 0.12 - radius
 
   const lens = side => {
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.006, radius - 0.006, 0.004, 40), look.glow)
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.006, radius - 0.006, 0.004, 40), glow)
     glass.position.set(0, y + side * (tall / 2 - 0.006), out)
     glass.userData.shadow = false
     return glass
@@ -46,13 +52,13 @@ export function gronsprot(name, [x, y, z], turn) {
   }
 
   const beam = side => {
-    const light = new THREE.SpotLight('#ffd6a0', 4, 4.5, 0.32, 0.7, 2)
+    const light = new THREE.SpotLight('#ffd6a0', 4 * brightness / 100, 4.5, 0.32, 0.7, 2)
     light.position.set(0, y + side * tall / 2, out)
     light.target.position.set(0, y + side * 3, out - 0.02)
     return [light, light.target]
   }
 
-  const lamp = named(name, [
+  return named(name, [
     soft([0.06, 0.11, 0.012], [0, y - 0.055, 0.006], look.powderBlack, 0.003),
     soft([0.028, 0.028, out], [0, y - 0.014, out / 2], look.powderBlack, 0.004),
     rod(tall, radius, [0, y - tall / 2, out], look.powderBlack),
@@ -64,13 +70,13 @@ export function gronsprot(name, [x, y, z], turn) {
     seam(-1),
     ...beam(1),
     ...beam(-1),
-  ], [x, z], turn)
-
-  lamp.userData.wall = true
-  return lamp
+  ])
 }
 
-export function festoon(name, from, to, sag, count) {
+export const festoon = (name, ...hanging) => adjustable({ brightness }, ({ brightness }) => lightString(name, brightness, ...hanging))
+
+function lightString(name, brightness, from, to, sag, count) {
+  const glow = dimmed(look.glow, brightness)
   const start = new THREE.Vector3(...from)
   const end = new THREE.Vector3(...to)
   const along = t => start.clone().lerp(end, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0))
@@ -78,7 +84,7 @@ export function festoon(name, from, to, sag, count) {
 
   const bulbs = Array.from({ length: count }, (_, index) => {
     const at = along((index + 0.5) / count)
-    const bulb = place(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), look.glow), [at.x, at.y - 0.07, at.z])
+    const bulb = place(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), glow), [at.x, at.y - 0.07, at.z])
     bulb.scale.y = 1.25
     bulb.userData.shadow = false
     return [
@@ -92,7 +98,7 @@ export function festoon(name, from, to, sag, count) {
   return named(name, [
     swept(cable, 0.003, look.cord, 48),
     ...bulbs,
-    place(new THREE.PointLight('#ffcf94', 2.5, 6, 2), [middle.x, middle.y - 0.15, middle.z]),
+    place(new THREE.PointLight('#ffcf94', 2.5 * brightness / 100, 6, 2), [middle.x, middle.y - 0.15, middle.z]),
   ])
 }
 

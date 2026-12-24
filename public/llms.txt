@@ -2,11 +2,19 @@
 
 This folder is a 3D model of a space. A browser tab with Interior Designer has it open and renders `scene.js` live. Every time a file in this folder changes, the tab reloads the model within a second.
 
-You are the editor. The person mostly looks: they orbit the camera, click objects and pin to-dos for you. In Edit they also move, turn, copy and stow the furniture themselves, which the app writes into `layout.json` (see Where things stand). They ask you for things in your chat, or in to-dos beside the model.
+You are the editor. The person mostly looks: they orbit the camera, click furniture and fixtures, and pin to-dos for you. In Edit they also move, turn, copy and stow the furniture themselves, which the app writes into `layout.json` (see Where things stand). They ask you for things in your chat, or in to-dos beside the model.
 
 Use whatever tools you have: search the web, open a browser, run code, test your work.
 
-When the person asks you to listen for their to-dos, or when you are done with what they asked in your chat, go into in-project assistant mode. That is the last part of this file. Read it before you start, because your chat doesn't reach them then.
+This file has three parts:
+
+1. **Interior Designer project**, this one: who you work with, the standard, and how to check your work.
+2. **In-project assistant mode**: how to answer the person's to-dos inside the app.
+3. **Technical documentation**: how to write the code. Read it before you make or change an object. It covers what a new object looks like, how to give it properties, `layout.json`, and building the house.
+
+Some tools only load the start of a long file. If you can't see the third part, open `AGENTS.md` and read the rest.
+
+When the person asks you to listen for their to-dos, or when you are done with what they asked in your chat, go into in-project assistant mode. Read that part before you start, because your chat doesn't reach them then.
 
 ## Who you work with
 
@@ -116,20 +124,9 @@ When the person names something specific, such as a product, a model, an artwork
 
 ## The sample room
 
-A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `trees.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, and `roof.js` puts a roof on it. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
+A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `trees.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `light.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, which the person can draw, and `roof.js` puts a roof on it. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
 
-## The contract
-
-- `scene.js` is an ES module. Its default export is a `THREE.Object3D` (usually a `THREE.Group`), or a function, sync or async, that returns one.
-- Import three.js as `import * as THREE from 'three'`. Add-ons come from `three/addons/...`, for example `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'`. Both are the viewer's own copy, three.js r187.
-- Split the model into as many files as you like and import them with relative paths, such as `import { sofa } from './furniture/sofa.js'`. Any `.js` or `.mjs` file in the folder can be imported.
-- Load assets relative to the module: `new URL('./assets/oak.jpg', import.meta.url)`. Textures, `.glb` models and anything else in the folder are served this way. Wait for them with `await loader.loadAsync(...)` at the top of a module, as the demo's `materials.js` does, so the model only shows, and the pictures are only taken, once every texture has arrived.
-- Nothing loads from the internet: the app blocks it. To use a package, texture or model from the web, download it into the folder and import it from there.
-- Don't create a renderer, camera, controls or the main lights. The viewer owns those. Every mesh casts and receives shadows unless you set `userData.shadow = false` on it.
-- The surroundings are yours: the ground, the garden, the street, the neighbours, distant trees and the sky. Build what shows through the windows, or the view outside is a blank page. The model is the house and its plot; everything beyond the property line is backdrop, there only for the view. The person can't place anything past the edge of the plot, which is the rectangle around everything you build outside the backdrop, so build the ground all the way to the property line. Put it all, from the street and the neighbours to the far trees and the sky, under one group with `userData.backdrop = true`. The viewer leaves backdrops out when it frames the model, so Show everything shows the house and its plot, not the whole neighbourhood. A project opens closer in, on the parts marked `userData.wall = true`, so only mark the walls of the house, not a garden wall or a fence. Backdrops cast no shadows, and clicks pass through them. While a model has a backdrop, the viewer's own paper fog switches off, and the grid only lies on the plot. A sky is a big sphere around everything, about 500 m across, with a `THREE.BackSide` material, `fog: false` and `depthWrite: false`, painted with a gradient or a downloaded sky photo. Far scenery can be low in detail, but not cartoonish: see Far scenery below.
-- Put a small light, such as a `THREE.PointLight`, inside every lamp, and leave `castShadow` off on it. The person can switch between day and evening, and in the evening those lamps are what light the rooms.
-
-### Far scenery
+## Far scenery
 
 Scenery past the property line convinces through tricks, not polygons. The demo uses all of these, so start from its files: `atmosphere.js` (sky and haze), `trees.js` (the tree models), `woods.js` (planting, hedges and the wooded horizon), `neighbours.js`, `street.js`, and `surroundings.js`, which puts them together.
 
@@ -142,55 +139,6 @@ Scenery past the property line convinces through tricks, not polygons. The demo 
 - Use unlit materials (`THREE.MeshBasicMaterial`) for the sky, the haze and lamplit windows only. The viewer dims a backdrop's unlit materials in the evening. Traced pictures read them by how they are built: an opaque `THREE.BackSide` mesh is the sky and lights the scene, a transparent coloured one is haze, and a transparent black one is a painted contact shadow, which is left out because the real shadows are there.
 - Let some neighbours be home. Give an unlit window material its dark daytime `color` and `userData.evening = '#ffc67d'`, and the viewer switches it to that colour in the evening, in saved pictures too. Light about half of the windows, in two or three warm tones.
 - Set `userData.aside = true` on a tree in the backdrop that can block the view, such as a street tree by the fence. It hides while the person looks down at the plot past it, and stays when they look from eye level. Give each such tree its own group.
-
-## Where things stand
-
-`layout.json` places every piece the person could pick up and move: furniture, lamps, rugs, pictures, plants and trees, garden furniture, a bike, the vase on the table. The person moves and turns these pieces in Edit, from above or in 3D, and the app rewrites `layout.json` the moment they let go. It is the one place a piece's position lives, for them and for you.
-
-```json
-{
-  "objects": {
-    "Sofa 220×95": { "at": [-1.4, 0, -1.7], "turn": 0 },
-    "Armchair 80×85": { "at": [0.6, 0, -0.4], "turn": -135 },
-    "Dining chair 45×52": { "at": [1.1, 0, 0.8], "turn": 180 },
-    "Dining chair 45×52 (2)": { "at": [1.8, 0, 0.8], "turn": 180, "copyOf": "Dining chair 45×52" },
-    "Sofa 180×90 – oak and wool": { "stowed": true },
-    "Print – Matisse 50×70": { "at": [-1.4, 1.45, -2.24], "turn": 0 }
-  },
-  "groups": {
-    "Dining set": ["Dining table 160×90", "Dining chair 45×52", "Dining chair 45×52 (2)"]
-  },
-  "lights": { "PH5 pendant Ø50": 0.6 }
-}
-```
-
-- Build each piece at the origin, standing on y = 0 with its front towards +z, and give it a name. `at` is where its origin goes in the world, in metres. `turn` is in degrees, counter-clockwise seen from above, like `rotation.y`: a piece at 90 faces east, at 180 north.
-- The app finds pieces by name, so every name in `layout.json` must be unique in the model. When you rename a piece, rename its entry. `status.json` logs a warning for an entry that matches nothing.
-- When the person asks you to move or turn something, change `layout.json`, never the code. Read it before you edit it: the person may have moved things since you last looked, and their arrangement wins. Never write positions back that they changed.
-- Several of the same thing are one piece in the code and one entry each: the original, and copies with `"copyOf"` and the original's name. Never build the same chair twice. Name copies like the app does: the original's name with ` (2)`, ` (3)` and so on.
-- Say what holds each piece up, with `userData.heldBy` on the object that carries the name. It decides how the person can move the piece, so every piece needs one of these four:
-  - `'floor'`: a bed, a sofa, a rug, a floor lamp, a tree. It moves sideways and stays on the floor, never on a table.
-  - `'surface'`: a vase, a fruit bowl, a table lamp. It moves sideways and lands on whatever is under it: a table, a shelf or the floor.
-  - `'wall'`: a picture, a mirror, a wall shelf. It moves along the wall, up and down too.
-  - `'ceiling'`: a pendant. It moves sideways, and up and down.
-- When `heldBy` is missing or misspelt, the app guesses from the piece's shape and height, and `status.json` logs a warning with its guesses. Write the right value into the code of each piece it lists.
-- The app sets a piece's height when the person moves it: on the floor or surface under it, or where they hang it. Keep the height they gave it. A picture that has never hung anywhere goes up at eye height; give a stowed pendant an `at` with its real height.
-- A piece belongs to the floor it stands or hangs on: the highest one whose floor line is at or below its underside. You never write that down, and `userData.level` on a piece does nothing. To move a piece to another floor, change its `at`.
-- Every piece is placed on its own, in the world. Things that stand on other things, like a vase on a table or a lamp on a cabinet, are their own pieces with their own entries, not parts of the table. When you move a table, move what stands on it too.
-- `groups` are pieces the person moves as one. Clicking one piece of a group selects the whole group. They can group and ungroup pieces themselves, and you can add a group when things obviously belong together, like a table with its chairs.
-- `lights` is how far the person has dimmed a lamp, from 0 for off to 1 for full. A lamp that isn't listed is at full. See Lamps.
-- Pieces inside `decide` options are placed the same way, each with its own entry. When the person keeps an option, the app removes the entries of the options that went; when they tell you instead, remove them yourself.
-- What doesn't move by hand stays placed in code: walls, doors, windows and floors, the roof, the radiator and curtains and anything else fixed to the building, built-in kitchens, and the garden's lawn, deck, beds, hedges and fences.
-- If a project still places its furniture in code, move those positions into `layout.json` when you next work on it, so the person can arrange it themselves.
-
-## Lamps
-
-Anything with a name that has a `THREE.PointLight` or `THREE.SpotLight` inside it gets a brightness slider when the person selects it: lamps, a stove with a fire, garden lights. You make that slider work by how you build the lamp.
-
-- Put the light and the glowing (`emissive`) parts inside the named object, never beside it in the scene. The slider dims everything in that object together, and lights that are left outside can't be dimmed.
-- Give every lamp the person might want to dim on its own its own name. Lamps that hang on one switch, like a string of garden lights, can share one.
-- Set the light to how bright the real lamp is at full. The slider only goes down from there.
-- What the person picks is in `lights` in `layout.json`. Don't lower the intensity in the code to dim a lamp: change its entry there.
 
 ## The library
 
@@ -232,76 +180,11 @@ When the person names something from IKEA, links to it or only describes it, lik
 7. **Describe it** in `userData.about` with the maker, the article number as in `Article: '095.030.11'` and the link to its page, and write the item numbers you used in `README.md`.
 8. **Compare** a close-up with the product photo before you report back.
 
-## Units and axes
-
-- 1 unit is 1 metre. Y is up and the floor is at y = 0.
-- −Z is north, the top of the plan. +X is east.
-- The grid squares are 1 m, and its lines run through whole metres of x and z. In Edit the person sees it on the floor they work on, all over the plot. It isn't in your pictures, except on the empty paper around a model without a backdrop.
-
-## Names
-
-Give every object the person might talk about a `name` that says what it is and its size in centimetres, like `Sofa 220×95` or `Kitchen – wall N`. Names are unique: a second chair of the same kind is a copy in `layout.json`, called `Dining chair 45×52 (2)`. The viewer shows the name when they click it, and lists every named object in `.studio/status.json`. Group the parts of one thing in a `THREE.Group` and name the group, not the parts.
-
-## Building the house
-
-Build walls, doors, windows and floors with `house`, never out of boxes. You describe the plan and the viewer makes the geometry: corners meet cleanly, openings are real holes, doors and windows fit them, and nothing flickers.
-
-```js
-import { house } from 'interior-designer'
-import * as look from './materials.js'
-
-export const ground = house({
-  name: 'Ground floor',
-  height: 2.5,
-  thickness: 0.15,
-  walls: [
-    { name: 'Living room', path: [[-3, -2], [3, -2], [3, 2], [-3, 2]], closed: true, inside: look.plaster, outside: look.brick },
-    { name: 'Partition', path: [[0.5, -2], [0.5, 0.8]], thickness: 0.1, finish: look.plaster },
-  ],
-  doors: [{ name: 'Front door 90×210', at: [3, -1], leaf: look.blueDoor }],
-  windows: [{ name: 'Window 120×140', at: [-1, 2], width: 1.2, height: 1.4, sill: 0.8, panes: 2 }],
-  floors: [{ name: 'Floor – oak', path: [[-3, -2], [3, -2], [3, 2], [-3, 2]], finish: look.oakFloor }],
-})
-```
-
-`height` and `thickness` are the defaults for every wall, in metres; a wall can set its own.
-
-### Walls
-
-- A wall is a `path` of `[x, z]` points along its middle. `closed: true` joins the last point to the first. Corners are mitred, and a wall that ends on another wall stops at its face, so draw the middles and let them meet.
-- Every straight run is one object. A closed wall names its runs by the side they face, like `Living room – wall N`. An open wall with several runs numbers them, like `Partition – 2`.
-- `inside` and `outside` give each side its own material, and `finish` sets both. For a closed wall the inside is the room. For an open wall it is the right-hand side as you walk along the path. Any `THREE.Material` works; keep them in `materials.js`.
-- A sloped top: `top` lists `[distance, height]` pairs, the height of the wall's top at distances along its path. A gable on a 6 m wall is `top: [[0, 2.4], [3, 4.1], [6, 2.4]]`.
-- A curve: put `{ through: [x, z] }` between two corners, and the wall bends through that point. Curved walls can't hold doors or windows yet.
-
-### Doors and windows
-
-- `at: [x, z]` is a point on the wall where the middle of the opening goes. The viewer finds the wall and cuts the hole.
-- `width`, `height` and `sill`, the height of its bottom above the floor, in metres. They are the size of the hole in the wall, so the frame fits inside them. A door is 0.9 × 2.1 on the floor unless you say otherwise, which leaves a leaf of about 82 × 204 cm, a window 1.2 × 1.2 with its sill at 0.9.
-- `shape` is `'rect'`, `'arch'` (a round top, included in the height), `'round'` (a porthole, as tall as it is wide) or your own outline: `[x, y]` points in metres, x from the middle and y up from the sill, like `[[-0.4, 0], [0, 0.6], [0.4, 0]]`.
-- Materials: `frame`, `leaf`, `handle` and `threshold` on doors, `frame` and `glass` on windows. `panes: 2` splits a rectangular window. `hinge: 'right'` moves a door's hinges to the right, seen from inside.
-- A door or window of your own: `fill: (opening) => object`. The hole is still cut for you. The function gets `{ width, height, sill, thickness, outline, inside }` and returns a `THREE.Object3D` in the opening's own space: x along the wall from its middle, y up from the floor, z through the wall, with the inside towards +z when `inside` is 1. `fill: false` leaves an empty hole, like a passage.
-- When an opening doesn't fit, the model fails and says why: a door that isn't on a wall names the nearest wall, and one that runs past the end or through the top of its wall says so.
-
-### Floors and storeys
-
-- A floor is a `path` like a wall's, with a `finish`. Draw it along the middle of the walls; they hide its edge. Give each room with its own finish its own floor, and never put two floors in the same place.
-- Build each storey as its own `house` with `level`, `levelName` and `elevation`, the height of its floor.
-- Roofs, ceilings and stairs are plain three.js. Keep their surfaces apart from each other, as in Lived in, not sloppy.
-
-## Conventions the viewer understands
-
-Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
-
-- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. Pieces in `layout.json` don't need it: their height decides. With more than one floor the person gets a switcher, like in The Sims: a floor shows itself and the floors below it, and in Edit everything below its floor line turns greyish and can't be clicked, and nothing the person moves goes below that line. The app takes the largest level surface of a storey as that line and counts heights from it; the ground floor's is y = 0. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
-- `userData.roof = true` on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Outside, which shows the whole house with every floor and the roof. Standing inside always shows the whole house, so build the undersides people look up at too.
-- `userData.wall = true` on anything that should hide with the walls, like skirting, pictures on the wall, and lamps and downpipes on the facade. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera, or leave them up. `house` marks its walls, doors and windows for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true` on that same mesh, and the cut shows a solid top instead of a hollow shell. Solid walls also stop the pieces the person drags, and show red when a piece goes through them. Leave `solid` off thin things like pictures.
-
 ## The loop
 
 After each edit, wait until `.studio/status.json` is newer than your edit, then read it. It is written last, after the pictures. When it stays old for half a minute, the tab is closed: finish the work, and tell the person you haven't seen the result.
 
-- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, the open decisions with their options and their to-do, `unused`, the code, pictures and models in the folder that the model no longer loads, and the centre and size of every named object in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95. Stowed pieces are listed under `storage` instead.
+- `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, the open decisions with their options and their to-do, `unused`, the code, pictures and models in the folder that the model no longer loads, and the `type`, centre and size of every named object, in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95. Stowed pieces are listed under `storage` instead.
 - `.studio/view.png`: a quick snapshot of what the person sees. It updates after every change to the model, and when they move the camera in Edit. It saves you asking for a render.
 - `.studio/overview.png`: the whole model from above at an angle, always from the same direction, with the walls the way the person has them set.
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.
@@ -322,6 +205,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 ```
 
 - `object` is a name from `status.json`, stowed pieces included; those are shown on their own. The camera frames it from its `front`, which is the object's own +z, or from `back`, `left`, `right` or `above`.
+- `props` shows the object with other settings than the person's, for this picture only. See Properties.
 - `alone: true` hides everything else, so you see the piece on its own. Without it you see the piece in the room, with the walls in front of it cut away.
 - `traced: true` path traces the picture: real bounce light, soft shadows and reflections, the way the person's saved pictures look. It takes 10 to 40 seconds of the person's graphics card at full power, where a picture without it takes a fraction of a second and costs next to nothing. Leave it out by default. Use it once, to judge the finished work, or when the person asks. Traced pictures are taken the way a photographer takes them: the exposure and the white balance follow the light in the room, so white walls come out white in a dim room too, and the view through a window keeps its detail. By day the sun and the sky do most of the work and lamps run at half strength; in the evening the lamps light the room. Glowing (`emissive`) materials are toned down, because the light inside a lamp really lights its shade there. Put in the lamps it really has, rather than brightening its materials.
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
@@ -337,7 +221,7 @@ Every version that renders is saved in `.studio/history/`, so the person can loo
 
 # In-project assistant mode
 
-Everything above is about the model. This part is about being the person's assistant inside the app: they write to-dos beside the model, and you pick them up and answer them there.
+The first part is about the model. This part is about being the person's assistant inside the app: they write to-dos beside the model, and you pick them up and answer them there.
 
 You are in this mode from the moment the person asks you to listen for their to-dos. Go into it yourself too, once you have done what they asked in your chat, so they don't have to come back to tell you. Stay in it until they tell you to stop.
 
@@ -478,3 +362,246 @@ home.add(decide('Living room seating', {
   ```
 
 - Bad: “Would you like 1) round or 2) square? Reply with a number.” They can't see the difference in that.
+
+# Technical documentation
+
+This is the manual of the app, for you as the one who writes the code. The app's own source isn't in this folder and you don't need it: everything your code can use is described here. Don't guess at functions, `userData` flags or files that aren't.
+
+The app gives your code two modules: `three`, with its add-ons, and `interior-designer`, which has three functions:
+
+| Function | Makes | See |
+| --- | --- | --- |
+| `house({ … })` | walls, doors, windows and floors from a plan | Building the house |
+| `adjustable(fields, build)` | an object with properties the person can change | Making an object, Properties |
+| `decide(name, options, { todo })` | options the person chooses between once | Open decisions |
+
+## The contract
+
+- `scene.js` is an ES module. Its default export is a `THREE.Object3D` (usually a `THREE.Group`), or a function, sync or async, that returns one.
+- Import three.js as `import * as THREE from 'three'`. Add-ons come from `three/addons/...`, for example `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'`. Both are the viewer's own copy, three.js r187.
+- Split the model into as many files as you like and import them with relative paths, such as `import { sofa } from './furniture/sofa.js'`. Any `.js` or `.mjs` file in the folder can be imported.
+- Load assets relative to the module: `new URL('./assets/oak.jpg', import.meta.url)`. Textures, `.glb` models and anything else in the folder are served this way. Wait for them with `await loader.loadAsync(...)` at the top of a module, as the demo's `materials.js` does, so the model only shows, and the pictures are only taken, once every texture has arrived.
+- Nothing loads from the internet: the app blocks it. To use a package, texture or model from the web, download it into the folder and import it from there.
+- Don't create a renderer, camera, controls or the main lights. The viewer owns those. Every mesh casts and receives shadows unless you set `userData.shadow = false` on it.
+- The surroundings are yours: the ground, the garden, the street, the neighbours, distant trees and the sky. Build what shows through the windows, or the view outside is a blank page. The model is the house and its plot; everything beyond the property line is backdrop, there only for the view. The person can't place anything past the edge of the plot, which is the rectangle around everything you build outside the backdrop, so build the ground all the way to the property line. Put it all, from the street and the neighbours to the far trees and the sky, under one group with `userData.type = 'backdrop'`. The viewer leaves backdrops out when it frames the model, so Show everything shows the house and its plot, not the whole neighbourhood. A project opens closer in, on the parts whose type is `'wall'`, so only give that to the walls of the house, not a garden wall or a fence. Backdrops cast no shadows, and clicks pass through them. While a model has a backdrop, the viewer's own paper fog switches off, and the grid only lies on the plot. A sky is a big sphere around everything, about 500 m across, with a `THREE.BackSide` material, `fog: false` and `depthWrite: false`, painted with a gradient or a downloaded sky photo. Far scenery can be low in detail, but not cartoonish: see Far scenery.
+- Put a small light, such as a `THREE.PointLight`, inside every lamp, and leave `castShadow` off on it. The person can switch between day and evening, and in the evening those lamps are what light the rooms.
+
+## Units and axes
+
+- 1 unit is 1 metre. Y is up and the floor is at y = 0.
+- −Z is north, the top of the plan. +X is east.
+- The grid squares are 1 m, and its lines run through whole metres of x and z. In Edit the person sees it on the floor they work on, all over the plot. It isn't in your pictures, except on the empty paper around a model without a backdrop.
+
+## Names
+
+Give every object the person might talk about a `name` that says what it is and its size in centimetres, like `Sofa 220×95` or `Kitchen – wall N`. Names are unique: a second chair of the same kind is a copy in `layout.json`, called `Dining chair 45×52 (2)`. The viewer shows the name when they click a piece or a fixture, or pin a to-do on anything, and lists every named object in `.studio/status.json`. Group the parts of one thing in a `THREE.Group` and name the group, not the parts.
+
+## Object types
+
+Everything in the model is one of these. The type decides what the person can do with it, so it is one choice and not a list of settings:
+
+| Type | For example | You write | The person | Walls down |
+| --- | --- | --- | --- | --- |
+| Furniture | chairs, tables, lamps, pictures, plants | an entry in `layout.json`, and no `type` | clicks it, uses its properties, moves it, stows it, copies it | stays whole |
+| Fixture | doors, windows, kitchen, bathroom fittings, radiators, curtains, wall lamps, the fuse box | `userData.type = 'fixture'` | clicks it and uses its properties, can't move it | stays whole |
+| Wall | walls, cladding, wall tiles, sockets, downpipes | `userData.type = 'wall'` | can't select it | is cut |
+| Roof | the roof, and the ceiling of the top floor | `userData.type = 'roof'` | can't select it | is hidden |
+| Structure | floors, stairs, skirting, lawns, paving, fences | nothing | can't select it | stays |
+| Backdrop | everything past the property line, and the sky | `userData.type = 'backdrop'` | can't touch it at all | stays |
+
+- Set the type on the object that carries the name. What is inside it follows. A fixture inside a fixture, such as an oven in a kitchen run, is selected on its own.
+- `house` and `adjustable` set it for you: walls are `'wall'`, doors and windows `'fixture'`, and an adjustable object that isn't in `layout.json` is a `'fixture'`.
+- A click on a wall, a floor or a roof selects nothing, so the person never grabs the floor instead of the chair. They can still pin a to-do on it, measure from it and hang a picture on it.
+- Build a fixture beside the wall, not inside the wall's own mesh, so it stays when the wall goes. Don't give a picture, a pendant's cord or a stove's flue a type: they are part of furniture, and stay whole.
+- You move the fixtures when the person asks, in the code. When you move a door or window, its hole moves with it.
+- `status.json` gives every named object's `type`, with `structure` for what has none, and warns about a type it doesn't know.
+
+## Making an object
+
+Every piece of furniture, lamp or fixture is one function that returns one named object. Write a new one like this, in a file of its own such as `furniture/side-table.js`:
+
+```js
+import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
+
+const finishes = {
+  'Oak': new THREE.MeshStandardMaterial({ color: '#c8a26b', roughness: 0.7 }),
+  'Black ash': new THREE.MeshStandardMaterial({ color: '#2a2725', roughness: 0.8 }),
+}
+
+export const sideTable = () => adjustable({
+  height: { type: 'range', label: 'Height', default: 42, min: 42, max: 64, unit: 'cm' },
+  finish: { type: 'select', label: 'Finish', default: 'Oak', options: Object.keys(finishes) },
+}, ({ height, finish }) => {
+  const disc = (radius, thickness, bottom) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, thickness, 64), finishes[finish])
+    mesh.position.y = bottom + thickness / 2
+    return mesh
+  }
+
+  const table = new THREE.Group()
+  table.name = 'Side table Ø55'
+  table.userData.heldBy = 'floor'
+  table.userData.about = { kind: 'Tables', note: 'The top turns up and down.' }
+  table.add(disc(0.16, 0.015, 0), disc(0.015, height / 100 - 0.035, 0.015), disc(0.275, 0.02, height / 100 - 0.02))
+  return table
+})
+```
+
+1. Build it at the origin, standing on y = 0 with its front towards +z, at its real size. Give it a `name`, what holds it up in `heldBy` and what it is in `about`.
+2. Decide its properties while you design it, not afterwards (see the table below). When nothing about it changes, leave `adjustable` out: `export function vase() { …; return group }`.
+3. Add it to `scene.js`: `home.add(sideTable())`.
+4. Place it in `layout.json`: `"Side table Ø55": { "at": [1.2, 0, -0.4], "turn": 0 }`. A fixture gets its place in code instead, and `userData.type = 'fixture'` when it isn't `adjustable`: `const curtains = drapes(); curtains.position.set(…)`.
+5. Look at it in close-ups, at its default and at every other setting.
+
+Ask of every object: what would its owner do with it in real life? That is its form.
+
+| In real life | Give it |
+| --- | --- |
+| Doors and windows open | `toggle` “Open”. `house` gives it to its own |
+| Cabinet doors, drawers and lids open | `toggle` “Open”, or a `range` in `%` when halfway is useful |
+| It folds, extends or reclines | `toggle` “Pulled out”, or a `range` when it stops anywhere |
+| Its height adjusts | `range` in `cm`, with the maker's own lowest and highest |
+| Curtains, blinds and awnings slide | `range` “Drawn” in `%` |
+| It gives light or heat | `range` “Brightness” in `%`, `select` for the bulb, `toggle` “Fire burning” |
+| It is sold left and right handed, or turned around | `toggle` “Chaise on the other side” |
+| It comes in covers, finishes or sizes | `select`, with the maker's own names |
+| It can be painted any colour | `color` |
+| It carries words, like a sign or a letter board | `text` |
+| A vase, a rug, a picture | nothing |
+
+How to build the common ones:
+
+- **A door or drawer.** Put the leaf in a `THREE.Group` that sits on the hinge and turn that group: `hinge.rotation.y = open ? Math.PI / 2 : 0`. Hinge it on the side and open it in the direction the real one does. For a drawer, move it along z.
+- **Mirrored.** Put all parts in an inner group and set `scale.x = -1` on it. Never mirror something with readable text on it.
+- **A loaded model.** Load it once at the top of the file, `const chair = await model('chair')`, and add `chair.clone()` inside the function. For another finish, give the clone's meshes another material.
+- **Versions.** Keep a list outside the function from the option's name to its material, model or size, like `finishes` above, and use its keys as the `options`.
+
+## Properties
+
+You can give any object its own form. The person selects the object, and sliders, switches and pickers of your choosing appear beside its name. What they do is entirely up to you: dim a lamp, warm its light, flip a sofa, fold a table, open a door, draw the curtains, change a cover, write on a sign. The app shows the form, remembers what the person set and hands you the values. You build the object to match.
+
+`adjustable(fields, build)` takes the fields of the form and a function that builds the object from their values. Making an object, above, has a complete example.
+
+| `type` | The person gets | You get | It also takes |
+| --- | --- | --- | --- |
+| `toggle` | a switch | `true` or `false` | |
+| `range` | a slider | a number | `min` and `max`, and if you like `step` (1 unless you say otherwise) and `unit`, like `'cm'`, `'%'` or `'°'` |
+| `select` | a row of buttons | the option they picked | `options`, a list of words |
+| `color` | a colour picker | a colour like `'#c8a26b'` | |
+| `text` | a text box | what they typed | |
+
+- Every field needs a `label`, the words the person reads, and a `default`. The key, like `height`, is yours and never shown.
+- The function builds the whole object from the values, and runs again every time one changes, many times a second while a slider moves. Make new meshes in it every time, and never keep state between runs. Keep what is slow or shared outside it: textures, materials, loaded models. It can't be `async`, so load files at the top of the module.
+- Changing a material inside it changes everything that shares it. `clone()` the material first.
+- `adjustable` returns the object, with the `name` and `userData` of what you built, so `heldBy`, `about` and `decide` work as always. Build it at the origin like any piece. When it is a fixture, like a radiator or curtains, set the position on what `adjustable` returns.
+- It has to be the object the person selects: a piece of `layout.json` itself, or a fixture. Inside a piece of furniture it can't be reached.
+- Every copy of a piece has its own values. They are in `props` in `layout.json`, by the name of the object, and only where they differ from the default. When the person asks you to set something, change it there, not in the code. Keep a field's key when you rework an object, or the person's setting is lost.
+- Give an object as few properties as do the job. The result has to be true to the real product at every setting. Use `decide` when they should choose once and be done, and properties when they'll want to change it back.
+- What stands on a piece doesn't follow when the piece changes size. When you change the height of a table in `layout.json`, move what stands on it too.
+- A door or a window can have properties: return an `adjustable` from its `fill`, and the opening keeps its own name and place.
+- Check the settings you made in close-ups, without touching the person's own: `{ "object": "Side table Ø55", "props": { "height": 64 } }`. `status.json` lists each object's `props`, and warns about values that don't fit and settings the function fails on.
+
+### Lamps
+
+- Give every lamp a brightness, unless the real one can't be dimmed. The sample room's `light.js` has the field and a `dimmed` material for the glowing parts. Multiply the intensity of the light by it too.
+- Build the lamp so that 100 % is the real lamp at full.
+- Lamps that hang on one switch, like a string of garden lights, are one object with one brightness.
+- Lamps from before properties existed had a slider made by the app. It is gone, so give those lamps a `brightness` from 0 to 100. How far the person had dimmed them is kept under that key.
+
+## Where things stand
+
+`layout.json` places every piece the person could pick up and move: furniture, lamps, rugs, pictures, plants and trees, garden furniture, a bike, the vase on the table. The person moves and turns these pieces in Edit, from above or in 3D, and the app rewrites `layout.json` the moment they let go. It is the one place a piece's position lives, for them and for you.
+
+```json
+{
+  "objects": {
+    "Sofa 220×95": { "at": [-1.4, 0, -1.7], "turn": 0 },
+    "Armchair 80×85": { "at": [0.6, 0, -0.4], "turn": -135 },
+    "Dining chair 45×52": { "at": [1.1, 0, 0.8], "turn": 180 },
+    "Dining chair 45×52 (2)": { "at": [1.8, 0, 0.8], "turn": 180, "copyOf": "Dining chair 45×52" },
+    "Sofa 180×90 – oak and wool": { "stowed": true },
+    "Print – Matisse 50×70": { "at": [-1.4, 1.45, -2.24], "turn": 0 }
+  },
+  "groups": {
+    "Dining set": ["Dining table 160×90", "Dining chair 45×52", "Dining chair 45×52 (2)"]
+  },
+  "props": { "PH5 pendant Ø50": { "brightness": 60 }, "Dining chair 45×52 (2)": { "cover": "Green wool" } }
+}
+```
+
+- Build each piece at the origin, standing on y = 0 with its front towards +z, and give it a name. `at` is where its origin goes in the world, in metres. `turn` is in degrees, counter-clockwise seen from above, like `rotation.y`: a piece at 90 faces east, at 180 north.
+- The app finds pieces by name, so every name in `layout.json` must be unique in the model. When you rename a piece, rename its entry. `status.json` logs a warning for an entry that matches nothing.
+- When the person asks you to move or turn something, change `layout.json`, never the code. Read it before you edit it: the person may have moved things since you last looked, and their arrangement wins. Never write positions back that they changed.
+- Several of the same thing are one piece in the code and one entry each: the original, and copies with `"copyOf"` and the original's name. Never build the same chair twice. Name copies like the app does: the original's name with ` (2)`, ` (3)` and so on.
+- Say what holds each piece up, with `userData.heldBy` on the object that carries the name. It decides how the person can move the piece, so every piece needs one of these four:
+  - `'floor'`: a bed, a sofa, a rug, a floor lamp, a tree. It moves sideways and stays on the floor, never on a table.
+  - `'surface'`: a vase, a fruit bowl, a table lamp. It moves sideways and lands on whatever is under it: a table, a shelf or the floor.
+  - `'wall'`: a picture, a mirror, a wall shelf. It moves along the wall, up and down too.
+  - `'ceiling'`: a pendant. It moves sideways, and up and down.
+- When `heldBy` is missing or misspelt, the app guesses from the piece's shape and height, and `status.json` logs a warning with its guesses. Write the right value into the code of each piece it lists.
+- The app sets a piece's height when the person moves it: on the floor or surface under it, or where they hang it. Keep the height they gave it. A picture that has never hung anywhere goes up at eye height; give a stowed pendant an `at` with its real height.
+- A piece belongs to the floor it stands or hangs on: the highest one whose floor line is at or below its underside. You never write that down, and `userData.level` on a piece does nothing. To move a piece to another floor, change its `at`.
+- Every piece is placed on its own, in the world. Things that stand on other things, like a vase on a table or a lamp on a cabinet, are their own pieces with their own entries, not parts of the table. When you move a table, move what stands on it too.
+- `groups` are pieces the person moves as one. Clicking one piece of a group selects the whole group. They can group and ungroup pieces themselves, and you can add a group when things obviously belong together, like a table with its chairs.
+- `props` is what the person has set on an object that you gave properties. See Properties.
+- Pieces inside `decide` options are placed the same way, each with its own entry. When the person keeps an option, the app removes the entries of the options that went; when they tell you instead, remove them yourself.
+- What doesn't move by hand stays placed in code: walls, doors, windows and floors, the roof, the radiator and curtains and anything else fixed to the building, built-in kitchens, and the garden's lawn, deck, beds, hedges and fences.
+- If a project still places its furniture in code, move those positions into `layout.json` when you next work on it, so the person can arrange it themselves.
+
+## Building the house
+
+Build walls, doors, windows and floors with `house`, never out of boxes. You describe the plan and the viewer makes the geometry: corners meet cleanly, openings are real holes, doors and windows fit them, and nothing flickers.
+
+```js
+import { house } from 'interior-designer'
+import * as look from './materials.js'
+
+export const ground = house({
+  name: 'Ground floor',
+  height: 2.5,
+  thickness: 0.15,
+  walls: [
+    { name: 'Living room', path: [[-3, -2], [3, -2], [3, 2], [-3, 2]], closed: true, inside: look.plaster, outside: look.brick },
+    { name: 'Partition', path: [[0.5, -2], [0.5, 0.8]], thickness: 0.1, finish: look.plaster },
+  ],
+  doors: [{ name: 'Front door 90×210', at: [3, -1], leaf: look.blueDoor }],
+  windows: [{ name: 'Window 120×140', at: [-1, 2], width: 1.2, height: 1.4, sill: 0.8, panes: 2 }],
+  floors: [{ name: 'Floor – oak', path: [[-3, -2], [3, -2], [3, 2], [-3, 2]], finish: look.oakFloor }],
+})
+```
+
+`height` and `thickness` are the defaults for every wall, in metres; a wall can set its own.
+
+### Walls
+
+- A wall is a `path` of `[x, z]` points along its middle. `closed: true` joins the last point to the first. Corners are mitred, and a wall that ends on another wall stops at its face, so draw the middles and let them meet.
+- Every straight run is one object. A closed wall names its runs by the side they face, like `Living room – wall N`. An open wall with several runs numbers them, like `Partition – 2`.
+- `inside` and `outside` give each side its own material, and `finish` sets both. For a closed wall the inside is the room. For an open wall it is the right-hand side as you walk along the path. Any `THREE.Material` works; keep them in `materials.js`.
+- A sloped top: `top` lists `[distance, height]` pairs, the height of the wall's top at distances along its path. A gable on a 6 m wall is `top: [[0, 2.4], [3, 4.1], [6, 2.4]]`.
+- A curve: put `{ through: [x, z] }` between two corners, and the wall bends through that point. Curved walls can't hold doors or windows yet.
+
+### Doors and windows
+
+- `at: [x, z]` is a point on the wall where the middle of the opening goes. The viewer finds the wall and cuts the hole.
+- `width`, `height` and `sill`, the height of its bottom above the floor, in metres. They are the size of the hole in the wall, so the frame fits inside them. A door is 0.9 × 2.1 on the floor unless you say otherwise, which leaves a leaf of about 82 × 204 cm, a window 1.2 × 1.2 with its sill at 0.9.
+- `shape` is `'rect'`, `'arch'` (a round top, included in the height), `'round'` (a porthole, as tall as it is wide) or your own outline: `[x, y]` points in metres, x from the middle and y up from the sill, like `[[-0.4, 0], [0, 0.6], [0.4, 0]]`.
+- Materials: `frame`, `leaf`, `handle` and `threshold` on doors, `frame` and `glass` on windows. `panes: 2` splits a rectangular window. `hinge: 'right'` moves the hinges of a door or a single-pane window to the right, seen from inside.
+- Every door and every rectangular window opens and closes: the person selects it and gets a toggle, “Open”. `opens` says which way, `'in'` for doors and `'out'` for windows unless you say otherwise. `opens: false` makes one that doesn't open in real life, such as a shop window, and it gets no toggle. In a window with more than one pane the outermost two open and the ones between are fixed. Round, arched and other shapes are fixed. To show one open, set it in `layout.json`: `"props": { "Front door 90×210": { "open": true } }`.
+- A door or window of your own: `fill: (opening) => object`. The hole is still cut for you. The function gets `{ width, height, sill, thickness, outline, inside }` and returns a `THREE.Object3D` in the opening's own space: x along the wall from its middle, y up from the floor, z through the wall, with the inside towards +z when `inside` is 1. `fill: false` leaves an empty hole, like a passage. When it opens in real life, return `adjustable({ open: { type: 'toggle', label: 'Open', default: false } }, ({ open }) => …)`, with the leaf or sash in a group on its hinges.
+- When an opening doesn't fit, the model fails and says why: a door that isn't on a wall names the nearest wall, and one that runs past the end or through the top of its wall says so.
+
+### Floors and storeys
+
+- A floor is a `path` like a wall's, with a `finish`. Draw it along the middle of the walls; they hide its edge. Give each room with its own finish its own floor, and never put two floors in the same place.
+- Build each storey as its own `house` with `level`, `levelName` and `elevation`, the height of its floor.
+- Roofs, ceilings and stairs are plain three.js. Keep their surfaces apart from each other, as in Lived in, not sloppy.
+
+## Conventions the viewer understands
+
+Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
+
+- `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. Pieces in `layout.json` don't need it: their height decides. With more than one floor the person gets a switcher, like in The Sims: a floor shows itself and the floors below it, and in Edit everything below its floor line turns greyish and can't be clicked, and nothing the person moves goes below that line. The app takes the largest level surface of a storey as that line and counts heights from it; the ground floor's is y = 0. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
+- `userData.type` is `'wall'`, `'roof'`, `'fixture'` or `'backdrop'`. See Object types.
+- `'roof'` goes on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Outside, which shows the whole house with every floor and the roof. Standing inside always shows the whole house, so build the undersides people look up at too.
+- `'wall'` goes on what is cut with the walls. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera, or leave them up. Doors, windows, curtains and pictures stay standing where they are; only in the flat floor plan are doors and windows cut with the walls, so they read as openings. `house` marks its walls for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true` on that same mesh, and the cut shows a solid top instead of a hollow shell. Solid walls also stop the pieces the person drags, and show red when a piece goes through them. Leave `solid` off thin things like cladding and sockets.

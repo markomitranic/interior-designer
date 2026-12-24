@@ -1,8 +1,8 @@
 import { ArrowUpRight, Copy, CopyPlus, Group, PackageOpen, PackagePlus, Trash2, Undo2, Ungroup, X } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import type { Item } from '../viewer/viewer'
+import { Fields } from './Fields'
 import { Portrait } from './Portrait'
-import { Slider } from './Slider'
 import { toast } from './toast'
 import './Details.css'
 
@@ -47,18 +47,7 @@ export function Details({ session, state }: { session: Session, state: SessionSt
         ? <Members names={selected} />
         : <About item={item} size={selection?.size ?? item!.size} />}
 
-      {!several && typeof selection?.brightness === 'number' && (
-        <Slider
-          label="Brightness"
-          value={Math.round(selection.brightness * 100)}
-          shown={selection.brightness ? `${Math.round(selection.brightness * 100)}%` : 'Off'}
-          min={0}
-          max={100}
-          step={5}
-          onInput={percent => session.dim(percent / 100)}
-          onSettle={session.keepBrightness}
-        />
-      )}
+      {!several && selection?.fields && <Fields session={session} fields={selection.fields} props={selection.props!} disabled={state.preview !== null} />}
 
       <Actions session={session} state={state} item={item} />
     </section>

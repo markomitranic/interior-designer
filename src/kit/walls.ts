@@ -271,17 +271,19 @@ function meshOf(segment: Segment) {
   const mesh = new THREE.Mesh(geometryOf(segment), segment.materials)
   mesh.position.set(segment.start.x, 0, segment.start.y)
   mesh.rotation.y = Math.atan2(-segment.direction.y, segment.direction.x)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   mesh.userData.solid = true
   if (!segment.curve) mesh.name = segment.name
-
-  for (const hole of segment.holes) {
-    if (!hole.fill) continue
-    hole.fill.position.x = hole.centre
-    mesh.add(hole.fill)
-  }
-
   return mesh
+}
+
+function fillsOf(segment: Segment, wall: THREE.Mesh) {
+  return segment.holes.flatMap(({ centre, fill }) => {
+    if (!fill) return []
+    fill.position.set(centre, 0, 0).applyEuler(wall.rotation).add(wall.position)
+    fill.rotation.y = wall.rotation.y
+    return fill
+  })
 }
 
 export function buildWalls(segments: Segment[]) {
@@ -291,14 +293,14 @@ export function buildWalls(segments: Segment[]) {
   for (const segment of segments) {
     const mesh = meshOf(segment)
     if (!segment.curve) {
-      built.push(mesh)
+      built.push(mesh, ...fillsOf(segment, mesh))
       continue
     }
 
     if (!curves.has(segment.curve)) {
       const group = new THREE.Group()
       group.name = segment.curve
-      group.userData.wall = true
+      group.userData.type = 'wall'
       curves.set(segment.curve, group)
       built.push(group)
     }

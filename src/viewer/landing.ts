@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import type { Placement } from '../studio/layout'
-import { boxAround, footOf, inBackdrop, measuredBox, pushInto, undersideOf } from './bounds'
+import { boxAround, footOf, measuredBox, pushInto, undersideOf } from './bounds'
 import { hangs, heldBy } from './held'
 import { againstWall, createHold, GAP, type Hold } from './hold'
 import { storeyAt, type Storey } from './levels'
 import { placementOf, put, type Pieces } from './pieces'
+import { inBackdrop } from './types'
 import { isCutAway } from './walls'
 
 type Options = {
@@ -34,8 +35,6 @@ const UNDERFOOT = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 function normalOf(hit: THREE.Intersection) {
   return (hit.face?.normal ?? UP).clone().transformDirection(hit.object.matrixWorld)
 }
-
-const isWall = (mesh: THREE.Mesh) => mesh.userData.wall === true
 
 const materialsOf = (mesh: THREE.Mesh) => [mesh.material].flat()
 
@@ -88,7 +87,7 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
 
   function slide(piece: THREE.Object3D, clientX: number, clientY: number) {
     const storey = storeyOf(piece)
-    const walls = surfacesAround(piece).filter(isWall)
+    const walls = surfacesAround(piece).filter(pieces.isWall)
     const start = onWall(rayAt(clientX, clientY), walls, storey)
     if (!start) return null
 
@@ -167,7 +166,7 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
 
   function dropping(piece: THREE.Object3D, storey: Storey, lift = 0) {
     const surfaces = surfacesAround(piece)
-    const walls = surfaces.filter(isWall)
+    const walls = surfaces.filter(pieces.isWall)
     const { at: [, stands], turn } = placementOf(piece)
     const box = measuredBox(piece)
     const hung = hangs(piece)

@@ -14,7 +14,7 @@ Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](pub
 - A named product is that exact product. Use the maker's own model (IKEA's rotera endpoint in `llms.txt`, Herman Miller's planning files converted with Blender) and load it through `src/demo/models.js`. Never swap in a lookalike, and never rename an object to hide a swap. When no model exists, build it from the maker's measured drawings and photos, and say what you couldn't match.
 - Work in this order: shape and proportions, then clutter and composition, then light, and textures last.
 - Research before you build. Find photos of the real product, the real style or the real kind of place, such as a Danish villa road or a 1970s Danish modernist house, and build to them. The owner's own house is a source only for what they point at.
-- The model is the house and its plot. Everything beyond the property line sits in one group with `userData.backdrop = true`, so Show everything frames the plot and not the neighbourhood.
+- The model is the house and its plot. Everything beyond the property line sits in one group with `userData.type = 'backdrop'`, so Show everything frames the plot and not the neighbourhood.
 - You own the framework. When a helper in `src/demo/shapes.js`, the kit in `src/kit/` or the viewer can't do what a product needs, change it; don't settle for a rough likeness.
 
 ## Checking your work
@@ -25,5 +25,7 @@ Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](pub
 - `bun run typecheck` and `bun run test` must pass.
 
 ## Changing the guide
+
+An agent in a project never sees this codebase. The guide's third part, Technical documentation, is the only documentation it has, so every function in `src/kit/`, every `userData` flag and every file the app reads has to be explained there, with an example that runs.
 
 When you change something an agent in a project relies on, such as the contract, the viewer's conventions or what the demo shows, update `public/llms.txt` in the same change.

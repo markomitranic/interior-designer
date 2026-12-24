@@ -2,6 +2,7 @@ import type { Object3D, Vector3Tuple } from 'three'
 import { watch } from '../bridge/watch'
 import { readFile, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
+import type { Fields, Value } from '../kit/adjustable'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
@@ -14,11 +15,12 @@ import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '.
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { holders } from '../viewer/held'
+import { types } from '../viewer/types'
 import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
-export type Selection = Described & { point: Vector3Tuple, brightness: number | null }
+export type Selection = Described & { point: Vector3Tuple, fields: Fields | null }
 
 export type ShownError = SceneError & { excerpt: { number: number, text: string }[] | null }
 
@@ -196,7 +198,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let past: Layout[] = []
   let future: Layout[] = []
   let loaded: Loaded = { logs: [], levels: [], decisions: [], served: new Set() }
-  let findings: Arranged = { unplaced: [], guessed: {} }
+  let findings: Arranged = { unplaced: [], guessed: {}, misfits: {} }
   let folding = false
   let settlements = 0
   let disposed = false
@@ -298,8 +300,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const previous = store.get().selection
     const described = focus && viewer.describe(focus)
     const at = point === undefined && previous?.name === described?.name ? previous?.point : point
-    const brightness = focus && viewer.emits(focus) ? layout.lights[focus.name] ?? 1 : null
-    const selection = described && { ...described, point: at ?? described.centre, brightness }
+    const selection = described && { ...described, point: at ?? described.centre, fields: viewer.fieldsOf(focus) }
     const group = Object.keys(layout.groups).find(name => sameNames(layout.groups[name], selected)) ?? null
 
     viewer.highlight(objects)
@@ -330,7 +331,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function setLayout(next: Layout) {
     layout = next
-    viewer.arrange(next)
+    findings = viewer.arrange(next)
     reselect(true)
     store.set({ changed: true, canUndo: past.length > 0, canRedo: future.length > 0 })
     enqueue(async () => { written = await writeLayout(folder, next) })
@@ -390,18 +391,18 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const { x, z } = viewer.beside()
     const objects = { ...layout.objects }
-    const lights = { ...layout.lights }
+    const props = { ...layout.props }
     const copies = names.map(name => {
       const { at, ...from } = objects[name]
       const original = from.copyOf ?? name
       const copy = freeCopyName(objects, original)
       objects[copy] = { ...from, ...placed([at[0] + x, at[1], at[2] + z], from.turn), copyOf: original }
-      if (name in lights) lights[copy] = lights[name]
+      if (name in props) props[copy] = props[name]
       return copy
     })
 
     const groups = copies.length > 1 && store.get().group ? { ...layout.groups, [freeGroupName(layout.groups)]: copies } : layout.groups
-    commit({ objects, groups, lights })
+    commit({ objects, groups, props })
     select(copies)
   }
 
@@ -442,7 +443,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     objects: { ...layout.objects, ...Object.fromEntries(Object.entries(placements).map(([name, placement]) => [name, { ...layout.objects[name], ...placement }])) },
   }))
 
-  function arrangedLogs({ unplaced, guessed }: Arranged): Log[] {
+  function arrangedLogs({ unplaced, guessed, misfits }: Arranged): Log[] {
     const missing = unplaced.map((name): Log => {
       const original = layout.objects[name]?.copyOf
       const text = original
@@ -451,9 +452,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       return { level: 'warn', text }
     })
 
+    const unfit = Object.values(misfits).flat().map((text): Log => ({ level: 'warn', text }))
     const guesses = Object.entries(guessed).map(([name, held]) => `“${name}”: '${held}'`)
-    if (!guesses.length) return missing
-    return [...missing, { level: 'warn', text: `userData.heldBy is missing or isn’t one of ${holders.map(holder => `'${holder}'`).join(', ')}, so the app guessed. Set the right one in the code of each piece: ${guesses.join(', ')}.` }]
+    if (!guesses.length) return [...missing, ...unfit]
+    return [...missing, ...unfit, { level: 'warn', text: `userData.heldBy is missing or isn’t one of ${holders.map(holder => `'${holder}'`).join(', ')}, so the app guessed. Set the right one in the code of each piece: ${guesses.join(', ')}.` }]
   }
 
   const looseLogs = () => looseIn({ decisions: loaded.decisions, todos: store.get().todos }).map(({ name }): Log =>
@@ -504,7 +506,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       talk: talk.at === 'decision' && !looseIn({ decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
     }))
 
-    return { ...result, levels: shown.levels, decisions: shown.decisions }
+    const mistyped = shown.unknownTypes.map((text): Log => ({ level: 'warn', text: `userData.type is one of ${types.map(type => `'${type}'`).join(', ')}, but it isn’t on ${text}.` }))
+    return { ...result, logs: [...result.logs, ...mistyped], levels: shown.levels, decisions: shown.decisions }
   }
 
   async function reload() {
@@ -609,7 +612,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const hit = viewer.pick(clientX, clientY)
 
     if (store.get().talk.at === 'placing') {
-      if (hit) store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
+      if (hit) store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.part?.name ?? null) } })
       return
     }
 
@@ -816,7 +819,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
     if (!hit) return
     viewer.stopWalking()
-    store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.object?.name ?? null) } })
+    store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.part?.name ?? null) } })
   }
 
   function toggleRuler() {
@@ -887,20 +890,26 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ fieldOfView })
   }
 
-  function dim(brightness: number) {
-    const { selection } = store.get()
-    if (!selection) return
+  function adjust(key: string, value: Value) {
+    const { selection, preview } = store.get()
+    if (!selection || preview) return true
 
-    viewer.setLights({ ...layout.lights, [selection.name]: brightness })
-    store.set({ selection: { ...selection, brightness } })
+    const { name, props } = selection
+    const misfits = viewer.setProps({ ...layout.props, [name]: { ...props, [key]: value } })[name]
+    store.set({ selection: { ...selection, ...viewer.describe(viewer.findByName(name)!) } })
+    return misfits.length === 0
   }
 
-  function keepBrightness() {
-    const { selection } = store.get()
-    if (!selection || selection.brightness === null || selection.brightness === (layout.lights[selection.name] ?? 1)) return
+  function keepProps() {
+    const { selection, preview } = store.get()
+    if (!selection?.fields || preview) return
 
-    const { [selection.name]: _, ...lights } = layout.lights
-    commit({ ...layout, lights: selection.brightness === 1 ? lights : { ...lights, [selection.name]: selection.brightness } })
+    const { name, fields, props = {} } = selection
+    const { [name]: before = {}, ...others } = layout.props
+    const changed = Object.fromEntries(Object.entries(props).filter(([key, value]) => value !== fields[key].default))
+    if (JSON.stringify(changed) === JSON.stringify(before)) return
+
+    commit({ ...layout, props: Object.keys(changed).length ? { ...others, [name]: changed } : others })
   }
 
   canvas.addEventListener('pointerdown', press)
@@ -943,8 +952,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       setFieldOfView(FIELD_OF_VIEW)
       viewer.resetCamera()
     },
-    dim,
-    keepBrightness,
+    adjust,
+    keepProps,
     toggleSidebar: () => openSidebar(!store.get().sidebarOpen),
     pickTab(panel: Panel) {
       const { panel: current, sidebarOpen } = store.get()

@@ -1,4 +1,5 @@
 import { Box3, Vector3, type InstancedMesh, type Mesh, type Object3D } from 'three'
+import { ownType } from './types'
 
 const SMALLEST_FLOOR = 1
 const LEVEL_ENOUGH = 0.99
@@ -29,17 +30,17 @@ function findLevels(model: Object3D) {
 
 export function isRoof(object: Object3D) {
   for (let current: Object3D | null = object; current; current = current.parent) {
-    if (current.userData.roof === true) return true
+    if (ownType(current) === 'roof') return true
   }
 
   return false
 }
 
-export const followsLevel = (object: Object3D) => own(object) !== null || object.userData.roof === true
+export const followsLevel = (object: Object3D) => own(object) !== null || ownType(object) === 'roof'
 
 export function levelShows(object: Object3D, active: number) {
   const level = own(object)
-  return object.userData.roof !== true && (level === null || level <= active)
+  return ownType(object) !== 'roof' && (level === null || level <= active)
 }
 
 export function levelNames(model: Object3D) {

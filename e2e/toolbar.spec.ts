@@ -14,7 +14,7 @@ const wall = (name, [x, z]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 2.5, 0.1), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   return mesh
 }
 
@@ -163,7 +163,7 @@ const wall = (name, [x, z]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 2.5, 0.1), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   return mesh
 }
 

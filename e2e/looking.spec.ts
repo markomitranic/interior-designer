@@ -8,13 +8,14 @@ const wall = (name, [width, depth], [x, z]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 4, depth), plaster)
   mesh.name = name
   mesh.position.set(x, 2, z)
-  mesh.userData.wall = true
+  mesh.userData.type = 'wall'
   return mesh
 }
 
 const column = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), plaster)
 column.name = 'Column'
 column.position.y = 1.5
+column.userData.type = 'fixture'
 
 const room = new THREE.Group()
 room.add(
@@ -33,6 +34,7 @@ const block = (name, level, bottom) => {
   mesh.name = name
   mesh.position.y = bottom + 0.6
   mesh.userData.level = level
+  mesh.userData.type = 'fixture'
   return mesh
 }
 
@@ -47,6 +49,7 @@ test('clicking an object shows its size and tells the agent what was clicked', a
 const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial())
 wardrobe.name = 'Wardrobe 220×60'
 wardrobe.position.y = 1.05
+wardrobe.userData.type = 'fixture'
 export default wardrobe
 `),
   })
@@ -72,6 +75,7 @@ const box = (name, x) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.x = x
+  mesh.userData.type = 'fixture'
   return mesh
 }
 
@@ -98,10 +102,9 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
 
   await togglePlan(page)
   await pickWalls(page, 'Walls up')
-  await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height * 0.7)
-  await expect(page.getByTestId('details')).toContainText(/Wall [SE]/)
+  await clickCentre(page)
+  await expect(page.getByTestId('details')).toBeHidden()
 
-  await page.keyboard.press('Escape')
   await pickWalls(page, 'Dollhouse')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
@@ -132,7 +135,7 @@ test('a model with levels gets a floor switcher that hides the floors above', as
 test('Outside puts the roof on the whole house, and picking a floor takes it off again', async ({ page }) => {
   const project = await openProject(page, 'Roofed', {
     'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
-roof.userData.roof = true
+roof.userData.type = 'roof'
 house.add(roof)
 export default house`),
   })
@@ -141,8 +144,7 @@ export default house`),
 
   await pickWalls(page, 'Outside, with the roof on')
   await clickCentre(page)
-  await expect(page.getByTestId('details')).toContainText('Roof')
-  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('details')).toBeHidden()
 
   await page.getByRole('button', { name: 'Ground' }).click()
   await clickCentre(page)
@@ -250,7 +252,7 @@ tree.position.set(0, 4, 9)
 tree.userData.aside = true
 
 const backdrop = new THREE.Group().add(sky, tree)
-backdrop.userData.backdrop = true
+backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
 
@@ -323,54 +325,6 @@ test('the sky outside gets dark in the evening', async ({ page }) => {
   expect(evening.red).toBeLessThan(170)
 })
 
-test('dimming a lamp darkens what it lights, is kept in layout.json, and can be undone', async ({ page }) => {
-  const project = await openProject(page, 'Dimmer', {
-    'scene.js': scene(`
-const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), new THREE.MeshStandardMaterial({ color: '#ffffff' }))
-floor.name = 'Floor'
-
-const bulb = new THREE.PointLight('#ff2000', 60)
-const shade = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), new THREE.MeshStandardMaterial())
-shade.position.y = 0.3
-const lamp = new THREE.Group().add(shade, bulb)
-lamp.name = 'Pendant'
-lamp.position.y = 2
-export default new THREE.Group().add(floor, lamp)
-`),
-  })
-  await project.rendered()
-  const floor = { from: [3, 1, 3], at: [1, 0, 1] }
-  const lights = async () => JSON.parse(await project.read('layout.json') ?? '{}').lights
-  const warmth = async () => {
-    const { red, blue } = await middleOf(page, project, floor)
-    return red - blue
-  }
-
-  const bright = await warmth()
-  await clickCentre(page)
-  await expect(page.getByTestId('details')).toContainText('Pendant')
-  await page.getByRole('slider', { name: 'Brightness' }).fill('0')
-  await expect.poll(lights).toEqual({ Pendant: 0 })
-  const dark = await warmth()
-
-  await page.keyboard.press('ControlOrMeta+z')
-  await expect.poll(lights).toBeUndefined()
-  const again = await warmth()
-
-  expect(bright).toBeGreaterThan(60)
-  expect(dark).toBeLessThan(30)
-  expect(again).toBeCloseTo(bright, -1)
-})
-
-test('only something that gives light has a brightness', async ({ page }) => {
-  const project = await openProject(page, 'No lamp', { 'scene.js': house })
-  await project.rendered()
-
-  await clickCentre(page)
-  await expect(page.getByTestId('details')).toContainText('Ground block')
-  await expect(page.getByRole('slider', { name: 'Brightness' })).toHaveCount(0)
-})
-
 test('a neighbour’s lamplit window is dark by day and glows in the evening', async ({ page }) => {
   const street = scene(`
 const plot = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial())
@@ -378,7 +332,7 @@ const pane = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 0.2), new THREE.MeshBasi
 pane.position.set(0, 4, -20)
 
 const backdrop = new THREE.Group().add(pane)
-backdrop.userData.backdrop = true
+backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
   const project = await openProject(page, 'Lamplight', { 'scene.js': street })

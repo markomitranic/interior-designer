@@ -5,7 +5,7 @@ export type Files = Record<string, string>
 export type Layout = {
   objects: Record<string, { at: [number, number, number], turn: number, copyOf?: string, stowed?: boolean }>
   groups: Record<string, string[]>
-  lights?: Record<string, number>
+  props?: Record<string, Record<string, boolean | number | string>>
 }
 
 export type Status = {
@@ -14,7 +14,7 @@ export type Status = {
   error?: { message: string, file: string | null, line: number | null, column: number | null }
   logs: { level: string, text: string }[]
   decisions?: { name: string, options: string[], todo?: string }[]
-  objects?: { name: string, centre: number[], size: number[], level?: number }[]
+  objects?: { name: string, type: string, centre: number[], size: number[], level?: number, props?: Record<string, boolean | number | string> }[]
   storage?: { name: string, size: number[] }[]
   unused?: string[]
 }

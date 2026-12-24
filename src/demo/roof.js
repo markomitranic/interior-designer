@@ -50,7 +50,7 @@ export function roof(size, drainAt) {
     block([width, 0.02, depth], [0, height, 0], look.paint),
   ])
 
-  group.userData.roof = true
+  group.userData.type = 'roof'
   return group
 }
 
@@ -102,6 +102,6 @@ export function downpipe(x, size, ground) {
     ...[0.5, 1.2, 1.8].map(y => block([0.1, 0.025, 0.06], [x, y, wall - 0.05], look.zinc)),
   ])
 
-  group.userData.wall = true
+  group.userData.type = 'wall'
   return group
 }

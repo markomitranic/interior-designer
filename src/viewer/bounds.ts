@@ -1,11 +1,13 @@
 import * as THREE from 'three'
+import { inBackdrop, ownType } from './types'
 
-export function inBackdrop(object: THREE.Object3D) {
-  for (let current: THREE.Object3D | null = object; current; current = current.parent) {
-    if (current.userData.backdrop === true) return true
-  }
-
-  return false
+export function shade(object: THREE.Object3D) {
+  object.traverse(node => {
+    if (!(node as THREE.Mesh).isMesh) return
+    const shadow = node.userData.shadow !== false && !inBackdrop(node)
+    node.castShadow = shadow
+    node.receiveShadow = shadow
+  })
 }
 
 export function isShown(object: THREE.Object3D) {
@@ -17,7 +19,7 @@ export function isShown(object: THREE.Object3D) {
 }
 
 export function onThePlot(object: THREE.Object3D): THREE.Object3D[] {
-  if (!object.visible || object.userData.backdrop === true) return []
+  if (!object.visible || ownType(object) === 'backdrop') return []
   return [object, ...object.children.flatMap(onThePlot)]
 }
 

@@ -280,7 +280,7 @@ export default new THREE.Group().add(box([8, 0.1, 8], [0, -0.05, 0]), cabinet, l
 test('nothing can be dragged, dropped, copied or turned past the edge of the plot', async ({ page }) => {
   const project = await openFurnished(page, 'Property line', upstairsAndDown, furnished.replace(
     "  piece('Bed'",
-    `  Object.assign(new THREE.Mesh(new THREE.BoxGeometry(60, 0.1, 60).translate(0, -0.2, 0), material), { userData: { backdrop: true } }),
+    `  Object.assign(new THREE.Mesh(new THREE.BoxGeometry(60, 0.1, 60).translate(0, -0.2, 0), material), { userData: { type: 'backdrop' } }),
   piece('Bed'`,
   ))
   const metre = await project.metre()

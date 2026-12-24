@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { levelOf } from './levels'
+import { inBackdrop, ownType, typeOf } from './types'
 
 export type WallMode = 'down' | 'cutaway' | 'up' | 'roof'
 
@@ -8,6 +9,7 @@ type Wall = {
   box: THREE.Box3
   centre: THREE.Vector3
   level: number
+  opening: boolean
   outer: boolean
   cut: boolean
 }
@@ -17,7 +19,7 @@ type Floor = { plane: THREE.Plane, height: { value: number }, bottom: number, ce
 const STUB = 0.2
 const PLAN_CUT = 1.2
 const OUTER_MARGIN = 0.4
-const FIXTURE = 1
+const SHORT = 1
 
 const lidColor = { value: new THREE.Color('#c9c1b4') }
 
@@ -38,7 +40,7 @@ if (!gl_FrontFacing && abs(toward.y) > 0.0001) {
 }
 `
 
-const isWallRoot = (object: THREE.Object3D) => object.userData.wall === true && !object.parent?.userData.wall
+const isWallRoot = (object: THREE.Object3D) => ownType(object) === 'wall' && !(object.parent && typeOf(object.parent) === 'wall')
 
 function cutMaterial(material: THREE.Material, floor: Floor, solid: boolean) {
   const clone = material.clone()
@@ -62,11 +64,11 @@ function isOuter(box: THREE.Box3, around: THREE.Box3) {
   const northOrSouth = box.min.z <= around.min.z + OUTER_MARGIN || box.max.z >= around.max.z - OUTER_MARGIN
   const eastOrWest = box.min.x <= around.min.x + OUTER_MARGIN || box.max.x >= around.max.x - OUTER_MARGIN
 
-  if (Math.max(size.x, size.z) < FIXTURE) return northOrSouth || eastOrWest
+  if (Math.max(size.x, size.z) < SHORT) return northOrSouth || eastOrWest
   return size.x >= size.z ? northOrSouth : eastOrWest
 }
 
-export function createWalls(model: THREE.Object3D, lowest: number, recast: () => void) {
+export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh: THREE.Object3D) => boolean, recast: () => void) {
   const walls: Wall[] = []
   const floors = new Map<number, Floor>()
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
@@ -88,23 +90,28 @@ export function createWalls(model: THREE.Object3D, lowest: number, recast: () =>
     model.updateMatrixWorld(true)
 
     model.traverse(object => {
-      if (!isWallRoot(object)) return
+      const opening = object.userData.opening === true && !inBackdrop(object)
+      if (!opening && !isWallRoot(object)) return
 
       const meshes: THREE.Mesh[] = []
       object.traverse(child => {
-        if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh)
+        if ((child as THREE.Mesh).isMesh && (opening || isWall(child))) meshes.push(child as THREE.Mesh)
       })
 
       const box = new THREE.Box3().setFromObject(object)
       if (meshes.length && !box.isEmpty()) {
-        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object) ?? lowest, outer: false, cut: false })
+        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object) ?? lowest, opening, outer: false, cut: false })
       }
     })
 
     for (const level of new Set(walls.map(wall => wall.level))) {
+      const onLevel = walls.filter(wall => wall.level === level)
+      const standing = onLevel.filter(wall => !wall.opening)
+      const solid = standing.filter(wall => wall.meshes.some(mesh => mesh.userData.solid === true))
+
       const around = new THREE.Box3()
-      for (const wall of walls) if (wall.level === level) around.union(wall.box)
-      for (const wall of walls) if (wall.level === level) wall.outer = isOuter(wall.box, around)
+      for (const wall of solid.length ? solid : standing) around.union(wall.box)
+      for (const wall of onLevel) wall.outer = isOuter(wall.box, around)
 
       const floor = floorFor(level)
       floor.bottom = around.min.y
@@ -159,7 +166,7 @@ export function createWalls(model: THREE.Object3D, lowest: number, recast: () =>
       const onLevel = wall.level === level
       const floor = floors.get(wall.level)!
 
-      if (!onLevel) setCut(wall, false)
+      if (!onLevel || (wall.opening && !plan)) setCut(wall, false)
       else if (plan || mode === 'down') setCut(wall, true)
       else if (mode === 'up' || mode === 'roof') setCut(wall, false)
       else setCut(wall, !wall.outer || facesCamera(wall, floor))

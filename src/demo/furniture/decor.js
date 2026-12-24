@@ -147,7 +147,7 @@ function print(name, artwork, [width, height]) {
   const mat = 0.06
   const picture = [width - moulding * 2 - mat * 2, height - moulding * 2 - mat * 2]
 
-  const group = named(name, [
+  return about(named(name, [
     soft([width, moulding, 0.03], [0, height / 2 - moulding, 0.015], look.oak, 0.003),
     soft([width, moulding, 0.03], [0, -height / 2, 0.015], look.oak, 0.003),
     soft([moulding, height - moulding * 2, 0.03], [-width / 2 + moulding / 2, -height / 2 + moulding, 0.015], look.oak, 0.003),
@@ -155,10 +155,7 @@ function print(name, artwork, [width, height]) {
     block([width - moulding * 2, height - moulding * 2, 0.003], [0, -height / 2 + moulding, 0.012], look.passepartout),
     place(new THREE.Mesh(new THREE.PlaneGeometry(...picture), artwork), [0, 0, 0.0141]),
     block([width - moulding * 2, height - moulding * 2, 0.002], [0, -height / 2 + moulding, 0.022], look.pictureGlass),
-  ])
-
-  group.userData.wall = true
-  return about(group, { heldBy: 'wall', kind: 'Pictures', facts: { Artist: 'Vilhelm Lundstrøm', Frame: 'Oak, 22 mm' } })
+  ]), { heldBy: 'wall', kind: 'Pictures', facts: { Artist: 'Vilhelm Lundstrøm', Frame: 'Oak, 22 mm' } })
 }
 
 export function prints() {

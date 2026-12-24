@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
+import { brightness, dimmed } from '../light.js'
 import * as look from '../materials.js'
 import { about, lathe, named, place, rod, swept } from '../shapes.js'
 
@@ -37,7 +39,9 @@ function rounded(corners) {
   })
 }
 
-export function millie() {
+export const millie = () => adjustable({ brightness }, ({ brightness }) => lamp(brightness))
+
+function lamp(brightness) {
   const shade = lathe(rounded([
     [0.0455, 0.18],
     [0.049, 0.18, 0.0015],
@@ -52,7 +56,7 @@ export function millie() {
     [0.0405, 0.365, 0.003],
     [0.0405, 0.387, 0.008],
     [0, 0.387],
-  ]), glass, 96)
+  ]), dimmed(glass, brightness), 96)
 
   const lining = lathe(rounded([
     [0.0455, 0.18],
@@ -68,7 +72,7 @@ export function millie() {
     [0.037, 0.362, 0.003],
     [0.037, 0.384, 0.005],
     [0, 0.384],
-  ]), opal, 64)
+  ]), dimmed(opal, brightness), 64)
   lining.userData.shadow = false
 
   const base = lathe([[0, 0], [0.073, 0], [0.075, 0.0015], [0.075, 0.0035], [0.073, 0.005], [0, 0.005]], steel, 64)
@@ -89,7 +93,7 @@ export function millie() {
     [-0.21, -0.7, 0.02],
   ], 0.0025, look.cord, 96)
 
-  const light = place(new THREE.PointLight('#ffc48a', 0.45, 3, 2), [0, bulb, 0])
+  const light = place(new THREE.PointLight('#ffc48a', 0.45 * brightness / 100, 3, 2), [0, bulb, 0])
 
   return about(named('Millie glass table lamp Ø30×40', [shade, lining, base, stem, cap, cable, light]), { heldBy: 'surface', kind: 'Lighting' })
 }

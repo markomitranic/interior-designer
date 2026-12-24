@@ -14,7 +14,7 @@ const shim = [
 
 const kit = [
   'const kit = globalThis.__kit',
-  'export const { decide, house } = kit',
+  'export const { adjustable, decide, house } = kit',
   '',
 ].join('\n')
 

@@ -24,7 +24,6 @@ export function guessHeldBy(piece: THREE.Object3D, floor: number, stowed: boolea
   const stands = originOf(piece) - floor
   const small = Math.max(across, deep) <= TABLETOP.across && box.max.y <= TABLETOP.tall
 
-  if (piece.userData.wall === true) return 'wall'
   if (above > HUNG && deep < FLAT && deep * 2 <= across) return 'wall'
   if (small && (stowed || (stands > RAISED && stands < CEILING))) return 'surface'
   if (above > HUNG) return 'ceiling'

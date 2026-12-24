@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HEIGHT } from '../room.js'
 import * as look from '../materials.js'
@@ -97,8 +98,8 @@ function logStore() {
   return store
 }
 
-function fire() {
-  const bed = place(new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), look.ember), [0, 0.457, 0.03], [-Math.PI / 2, 0, 0])
+function fire(burning) {
+  const bed = place(new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), burning ? look.ember : look.charred), [0, 0.457, 0.03], [-Math.PI / 2, 0, 0])
 
   const fuel = logs([0.28, 0.06], look.charred, [
     [0.02, 0.48, -0.06, Math.PI / 2 + 0.35, 2.2],
@@ -121,8 +122,7 @@ function fire() {
     place(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.47, 6, 1, false, Math.PI / 6), look.firebox), [0, 0.69, 0.03]),
     bed,
     fuel,
-    flames,
-    place(new THREE.PointLight('#ff7a30', 0.08, 0.4, 2), [0, 0.8, 0.1]),
+    ...burning ? [flames, place(new THREE.PointLight('#ff7a30', 0.08, 0.4, 2), [0, 0.8, 0.1])] : [],
   ]
 }
 
@@ -147,12 +147,15 @@ function glow() {
   return [light, light.target]
 }
 
-export function stove() {
-  const pipe = new THREE.Group().add(
+export const stove = () => adjustable({
+  burning: { type: 'toggle', label: 'Fire burning', default: true },
+}, ({ burning }) => contura(burning))
+
+function contura(burning) {
+  const pipe = [
     rod(HEIGHT + 0.01 - TOP, 0.075, [0, TOP, -0.05], look.stoveIron),
     lathe([[0.076, HEIGHT - 0.014], [0.13, HEIGHT - 0.012], [0.132, HEIGHT - 0.008], [0.132, HEIGHT - 0.003], [0.076, HEIGHT - 0.003]], look.stoveIron, 64).translateZ(-0.05),
-  )
-  pipe.userData.wall = true
+  ]
 
   return about(named('Contura 510 Style stove 50×44', [
     place(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.006, 72), look.glass), [0, 0.003, 0.1]),
@@ -167,9 +170,9 @@ export function stove() {
     lathe([[0.075, TOP], [0.118, TOP], [0.122, TOP + 0.003], [0.118, TOP + 0.005], [0.075, TOP + 0.005]], look.stoveIron, 64).translateZ(-0.05),
     logStore(),
     ...door(),
-    ...fire(),
-    ...glow(),
-    pipe,
+    ...fire(burning),
+    ...burning ? glow() : [],
+    ...pipe,
   ]), {
     heldBy: 'floor',
     kind: 'Heating',

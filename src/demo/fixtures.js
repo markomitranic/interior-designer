@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as look from './materials.js'
 import { block, lathe, named, place, random, rod, soft, tube } from './shapes.js'
@@ -160,7 +161,7 @@ export function radiator(x, z, turn) {
   const fins = convectorFins(0.011)
   fins.position.set(0, LIFT + HEIGHT / 2 - 0.004, MIDDLE)
 
-  return named('Radiator 180×20 – low panel convector on floor stands', [
+  const group = named('Radiator 180×20 – low panel convector on floor stands', [
     panel(FRONT, [HEIGHT * 0.32, HEIGHT * 0.68]),
     panel(BACK + SHEET, []),
     fins,
@@ -171,6 +172,8 @@ export function radiator(x, z, turn) {
     ...thermostaticValve(),
     ...lockshieldValve(),
   ], [x, z], turn)
+  group.userData.type = 'fixture'
+  return group
 }
 
 const TOP = 2.4
@@ -275,16 +278,19 @@ function curtainRod(from, to) {
   return [bar, finial(-1), finial(1), ...bracket(from + 0.08), ...bracket(to - 0.08), ...bracket((from + to) / 2)]
 }
 
-export function curtains(x, z, turn) {
-  const half = 1.75
-  const group = named('Curtains – cream voile on a brass rod', [
-    ...curtainRod(-half, half),
-    sheet(half - 0.06, 1.12, 7, { folds: 11, sweep: 0.14, sway: 0.03 }),
-    rings(1.12, half - 0.06, 11),
-    sheet(-half + 0.06, -1.07, 19, { folds: 12, sweep: 0.3, sway: 0.045 }),
-    rings(-half + 0.06, -1.07, 12),
-  ], [x, z], turn)
+export const curtains = (x, z, turn) => place(adjustable({
+  drawn: { type: 'range', label: 'Drawn', default: 0, min: 0, max: 100, step: 5, unit: '%' },
+}, ({ drawn }) => voile(drawn / 100)), [x, 0, z], [0, turn, 0])
 
-  group.userData.wall = true
-  return group
+function voile(drawn) {
+  const half = 1.75
+  const right = 1.12 * (1 - drawn)
+  const left = -1.07 * (1 - drawn)
+  return named('Curtains – cream voile on a brass rod', [
+    ...curtainRod(-half, half),
+    sheet(half - 0.06, right, 7, { folds: 11, sweep: 0.14 * (1 - drawn), sway: 0.03 }),
+    rings(right, half - 0.06, 11),
+    sheet(-half + 0.06, left, 19, { folds: 12, sweep: 0.3 * (1 - drawn), sway: 0.045 }),
+    rings(-half + 0.06, left, 12),
+  ])
 }

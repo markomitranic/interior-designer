@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { adjustable } from 'interior-designer'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as look from '../materials.js'
 import { model } from '../models.js'
@@ -103,18 +104,26 @@ function throwBlanket() {
   return new THREE.Mesh(geometry, look.boucle)
 }
 
-export function soderhamn() {
+export const soderhamn = () => adjustable({
+  flipped: { type: 'toggle', label: 'Chaise on the other side', default: false },
+}, ({ flipped }) => sofaWithChaise(flipped))
+
+function sofaWithChaise(flipped) {
   const sofa = ikea.clone()
   sofa.scale.x = -1
   sofa.position.z = BACK + 0.772
 
-  return about(named('Söderhamn 4-seat sofa with chaise 291×151', [
+  const sections = new THREE.Group()
+  sections.scale.x = flipped ? -1 : 1
+  sections.add(
     sofa,
     place(pillow([0.45, 0.45, 0.17], look.velvet, 51), [WIDTH / 2 - ARM - 0.2, SEAT + 0.27, BACK + FRAME + 0.34], [-0.42, -0.55, 0.12]),
     place(pillow([0.5, 0.5, 0.16], look.corduroy, 53), [CENTRES[0] + 0.12, SEAT + 0.095, BACK + 1.05], [-Math.PI / 2 + 0.12, 0, 0.6]),
     place(pillow([0.4, 0.4, 0.15], look.navyLinen, 57), [-SECTION / 2 + 0.06, SEAT + 0.22, BACK + FRAME + 0.33], [-0.5, 0.35, -0.22]),
     throwBlanket(),
-  ]), {
+  )
+
+  return about(named('Söderhamn 4-seat sofa with chaise 291×151', [sections]), {
     heldBy: 'floor',
     kind: 'Seating',
     note: 'Four sections with a chaise longue and an open end, in Viarp beige-brown.',

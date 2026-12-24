@@ -250,7 +250,7 @@ function beyondThePlot() {
     hedge('Beech hedge across the street – east', [7.4, STREET.far + 0.45], [34, STREET.far + 0.45], 99),
     surroundings(GROUND),
   ])
-  group.userData.backdrop = true
+  group.userData.type = 'backdrop'
   return group
 }
 

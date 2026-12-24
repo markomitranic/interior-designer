@@ -8,6 +8,7 @@ const wardrobe = (name, colour) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial({ color: colour }))
   mesh.name = name
   mesh.position.y = 1.05
+  mesh.userData.type = 'fixture'
   return mesh
 }
 
@@ -30,6 +31,7 @@ const wardrobe = (name, colour) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial({ color: colour }))
   mesh.name = name
   mesh.position.y = 1.05
+  mesh.userData.type = 'fixture'
   return mesh
 }
 

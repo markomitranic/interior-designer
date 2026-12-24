@@ -1,10 +1,12 @@
 import * as THREE from 'three'
+import { adjust, another, discard, isAdjustable } from '../kit/adjustable'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { aboutOf, type About } from './about'
-import { footOf, isShown, sizeOf } from './bounds'
+import { footOf, isShown, shade, sizeOf } from './bounds'
 import { isOption } from './decisions'
 import { guessHeldBy, saysHeldBy, type HeldBy } from './held'
 import { levelOf, storeyAt, type Storey } from './levels'
+import { typeOf } from './types'
 
 export type Item = {
   name: string
@@ -14,7 +16,9 @@ export type Item = {
   about: About
 }
 
-export type Arranged = { unplaced: string[], guessed: Record<string, HeldBy> }
+export type Misfits = Record<string, string[]>
+
+export type Arranged = { unplaced: string[], guessed: Record<string, HeldBy>, misfits: Misfits }
 
 type Original = { object: THREE.Object3D, parent: THREE.Object3D }
 
@@ -47,7 +51,7 @@ function nodesOf(object: THREE.Object3D) {
 }
 
 export function copyPiece(source: THREE.Object3D) {
-  const copy = source.clone(true)
+  const copy = another(source)
   copy.rotation.copy(source.rotation)
   const from = nodesOf(source)
   const to = nodesOf(copy)
@@ -60,6 +64,7 @@ export function copyPiece(source: THREE.Object3D) {
   delete copy.userData.decision
   delete copy.userData.option
   copy.visible = true
+  shade(copy)
   return copy
 }
 
@@ -96,10 +101,31 @@ export function createPieces() {
     put(object, place)
   }
 
-  function copyOf(name: string, { object }: Original, place: Placement) {
+  function fit(object: THREE.Object3D, props: Layout['props'], misfits: Misfits) {
+    if (!isAdjustable(object) || object.name in misfits) return
+    misfits[object.name] = object.name ? adjust(object, props[object.name]) : ['Something adjustable has no name, so nobody can select it. Name the object its function returns.']
+    shade(object)
+  }
+
+  function fitAll(props: Layout['props']) {
+    const misfits: Misfits = {}
+    originals.forEach(({ object }) => fit(object, props, misfits))
+    const standing: THREE.Object3D[] = []
+    root.traverse(node => standing.push(node))
+    standing.forEach(object => fit(object, props, misfits))
+    return misfits
+  }
+
+  function withStrays(misfits: Misfits, props: Layout['props']) {
+    for (const name of Object.keys(props)) misfits[name] ??= [`layout.json has props for “${name}”, but nothing adjustable in the model has that name.`]
+    return misfits
+  }
+
+  function copyOf(name: string, { object }: Original, place: Placement, dress: (copy: THREE.Object3D) => void) {
     const copy = copies.get(name) ?? copyPiece(object)
     copy.name = name
     copies.set(name, copy)
+    dress(copy)
     seat(copy, root, place)
     return copy
   }
@@ -124,8 +150,11 @@ export function createPieces() {
     for (const [name, copy] of copies) {
       if (layout[name]?.copyOf) continue
       copy.removeFromParent()
+      discard(copy)
       copies.delete(name)
     }
+
+    const misfits = fitAll(next.props)
 
     for (const [name, place] of Object.entries(layout)) {
       if (place.copyOf) continue
@@ -148,11 +177,11 @@ export function createPieces() {
       if (!place.copyOf) continue
 
       const original = originals.get(place.copyOf)
-      if (original) standing.set(copyOf(name, original, place), name)
+      if (original) standing.set(copyOf(name, original, place, copy => fit(copy, next.props, misfits)), name)
       else unplaced.push(name)
     }
 
-    return { unplaced, guessed }
+    return { unplaced, guessed, misfits: withStrays(misfits, next.props) }
   }
 
   function load(model: THREE.Object3D, next: Layout, standsIn: Storey[]) {
@@ -211,7 +240,9 @@ export function createPieces() {
     return meshes
   }
 
-  const isSolidWall = (mesh: THREE.Mesh) => mesh.userData.wall === true && mesh.userData.solid === true && !pieceOf(mesh)
+  const isWall = (mesh: THREE.Object3D) => typeOf(mesh) === 'wall' && !pieceOf(mesh)
+
+  const isSolidWall = (mesh: THREE.Mesh) => mesh.userData.solid === true && isWall(mesh)
 
   function stowed() {
     return Object.entries(layout).flatMap(([name, place]) => place.stowed ? originals.get(name)?.object ?? [] : [])
@@ -220,10 +251,12 @@ export function createPieces() {
   return {
     load,
     arrange,
+    adjust: (props: Layout['props']) => withStrays(fitAll(props), props),
     pieceOf,
     items,
     namesIn,
     surfaces,
+    isWall,
     isSolidWall,
     stowed,
     isStanding: (object: THREE.Object3D) => standing.has(object),

@@ -182,7 +182,7 @@ export function surroundings(ground) {
 
   const group = new THREE.Group()
   group.name = 'Surroundings'
-  group.userData.backdrop = true
+  group.userData.type = 'backdrop'
   group.add(
     sky(),
     fields(ground),
