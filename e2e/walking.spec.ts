@@ -336,18 +336,62 @@ test('nobody gets shorter than 15 cm, with the slider or with the keys', async (
   await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThan(50)
 })
 
-test('N while walking pins a to-do on what you are looking at', async ({ page }) => {
-  const project = await openInView(page, 'Pointing')
+test('R in View opens the camera and frees the cursor, and closing it puts you back where you stood', async ({ page }) => {
+  const project = await openInView(page, 'Camera in View', roofed)
+  const camera = page.getByRole('dialog', { name: 'Take a picture' })
+  const locked = () => page.evaluate(() => document.pointerLockElement !== null)
+  const seen = () => page.locator('canvas.stage').evaluate((canvas: HTMLCanvasElement) => {
+    const paper = new OffscreenCanvas(320, 200).getContext('2d')!
+    paper.drawImage(canvas, 0, 0, 320, 200)
+    return [...paper.getImageData(0, 0, 320, 200).data]
+  })
+  const changed = async (before: number[]) => (await seen()).filter((value, index) => Math.abs(value - before[index]) > 20).length
+  await page.mouse.move(400, 700, { steps: 10 })
+  await page.waitForTimeout(400)
+  const before = await seen()
+
+  await page.keyboard.press('r')
+  await expect(camera).toBeVisible()
+  expect(await locked()).toBe(false)
+  await expect(camera.getByRole('img', { name: 'What the picture will show' })).toBeVisible()
+  await camera.getByRole('button', { name: 'Evening' }).click()
+  await expect(camera.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
+  await camera.getByRole('button', { name: 'Auto' }).click()
+  await page.keyboard.press('w', { delay: 300 })
+  await page.mouse.move(700, 300, { steps: 10 })
+
+  await camera.getByRole('button', { name: 'Close' }).click()
+  await expect(camera).toBeHidden()
+  await expect.poll(locked).toBe(true)
+  await expect(page.getByTestId('walking')).toBeVisible()
+  await page.waitForTimeout(400)
+  expect(await changed(before)).toBe(0)
+  await page.mouse.move(712, 300)
+  await expect.poll(() => changed(before)).toBeGreaterThan(0)
 
   await page.keyboard.press('n')
-  await expect(page.getByTestId('walking')).toBeHidden()
-  await page.getByPlaceholder('What should change here?').fill('Paint this white')
-  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('walking')).toBeVisible()
+  expect(await project.list('notes')).toEqual([])
+})
 
-  await expect.poll(() => project.list('notes')).toHaveLength(1)
-  const [id] = await project.list('notes')
-  await expect.poll(() => project.read(`notes/${id}/1-you.md`)).toBe('Paint this white\n')
-  expect(JSON.parse((await project.read(`notes/${id}/pin.json`))!)).toEqual(expect.objectContaining({ object: 'Inner wall' }))
+test('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
+  test.slow()
+  await openInView(page, 'Rendering in View', roofed)
+  const camera = page.getByRole('dialog', { name: 'Take a picture' })
+
+  await page.keyboard.press('r')
+  await camera.getByRole('button', { name: 'Render' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(camera).toBeVisible()
+
+  await camera.getByRole('button', { name: 'Render' }).click()
+  const ready = page.getByRole('dialog', { name: 'Your picture is ready' })
+  await expect(ready.getByRole('button', { name: 'Download' })).toBeVisible({ timeout: 90_000 })
+  await page.keyboard.press('Escape')
+  await expect(ready).toBeHidden()
+  await expect(camera).toBeHidden()
+  await expect(page.getByTestId('walking')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null)).toBe(true)
 })
 
 const twoStoreys = scene(`

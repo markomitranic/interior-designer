@@ -1,9 +1,9 @@
-import { Camera, Copy, Download, Zap } from 'lucide-react'
-import { useState } from 'react'
+import { Camera, Copy, Download, X, Zap } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '../session/session'
 import type { TraceProgress } from '../viewer/trace'
-import { MakePhoto } from './MakePhoto'
+import { MakePhoto, PictureToPhoto } from './MakePhoto'
 import { toast } from './toast'
 import { useEscape } from './useEscape'
 import './SavePicture.css'
@@ -52,7 +52,7 @@ async function copy(canvas: HTMLCanvasElement) {
   }
 }
 
-export function SavePicture({ session, name, disabled }: Props) {
+export function usePicture(session: Session, name: string) {
   const [job, setJob] = useState<Job | null>(null)
 
   async function render() {
@@ -83,8 +83,9 @@ export function SavePicture({ session, name, disabled }: Props) {
       const picture = await session.viewer.screenshot({ canvas, onProgress, signal: controller.signal })
       setJob(current => current?.canvas === canvas ? { ...current, picture } : current)
     } catch (error) {
+      if (controller.signal.aborted) return
       setJob(null)
-      if (!controller.signal.aborted) toast(`Couldn’t render the picture: ${(error as Error).message}`, { failed: true })
+      toast(`Couldn’t render the picture: ${(error as Error).message}`, { failed: true })
     }
   }
 
@@ -97,55 +98,89 @@ export function SavePicture({ session, name, disabled }: Props) {
     }
   }
 
+  function drop() {
+    job?.controller.abort()
+    setJob(null)
+  }
+
+  return { job, render, snap, drop }
+}
+
+export function PictureButtons({ onRender, onSnap, disabled, autoFocus }: { onRender: () => void, onSnap: () => void, disabled?: boolean, autoFocus?: boolean }) {
+  return (
+    <div className="save-picture">
+      <button className="button primary" onClick={onRender} disabled={disabled} autoFocus={autoFocus} title="Real light and reflections, takes under a minute">
+        <Camera size={18} />
+        Render
+      </button>
+      <button className="button primary" onClick={onSnap} disabled={disabled} title="The view as it is on screen, right away">
+        <Zap size={16} />
+        Snapshot
+      </button>
+    </div>
+  )
+}
+
+export function SavePicture({ session, name, disabled }: Props) {
+  const { job, render, snap, drop } = usePicture(session, name)
+
   return (
     <>
-      <div className="save-picture">
-        <button className="button primary" onClick={render} disabled={disabled || Boolean(job)} title="Real light and reflections, takes under a minute">
-          <Camera size={18} />
-          Render
-        </button>
-        <button className="button primary" onClick={snap} disabled={disabled || Boolean(job)} title="The view as it is on screen, right away">
-          <Zap size={16} />
-          Snapshot
-        </button>
-      </div>
-      {job && createPortal(<Curtain job={job} name={name} onClose={() => job.picture ? setJob(null) : job.controller.abort()} />, document.body)}
+      <PictureButtons onRender={render} onSnap={snap} disabled={disabled || Boolean(job)} />
+      {job && <PictureJob job={job} name={name} onClose={drop} onCancel={drop} />}
     </>
   )
 }
 
-function Curtain({ job, name, onClose }: { job: Job, name: string, onClose: () => void }) {
-  const { canvas, picture } = job
+type CurtainProps = { title: string, aspect: number, picture: ReactNode, beside?: ReactNode, side: ReactNode, onClose: () => void, onEscape: () => void, children?: ReactNode }
 
-  useEscape(onClose)
+export function Curtain({ title, aspect, picture, beside, side, onClose, onEscape, children }: CurtainProps) {
+  useEscape(onEscape)
+
+  return createPortal(
+    <div className="curtain">
+      <div className="curtain-card" role="dialog" aria-modal="true" aria-labelledby="curtain-title">
+        <div>
+          <div className="curtain-picture" style={{ aspectRatio: aspect }}>{picture}</div>
+          <header>
+            <h2 id="curtain-title">{title}</h2>
+            {beside}
+          </header>
+          {children}
+        </div>
+        {side}
+        <button className="icon-button small curtain-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export function PictureJob({ job, name, onClose, onCancel }: { job: Job, name: string, onClose: () => void, onCancel: () => void }) {
+  const { canvas, picture } = job
+  const print = <div className={`curtain-print ${picture ? '' : 'developing'}`} ref={node => { node?.replaceChildren(canvas) }} />
+  const aspect = canvas.height ? canvas.width / canvas.height : innerWidth / innerHeight
+
+  if (picture) {
+    const keep = (
+      <div className="curtain-keep">
+        <button className="button primary small" onClick={() => copy(canvas)}><Copy size={14} />Copy picture</button>
+        <button className="button secondary small" onClick={() => download(picture, fileName(name))}><Download size={14} />Download</button>
+      </div>
+    )
+    return <Curtain title="Your picture is ready" aspect={aspect} picture={print} beside={keep} side={<MakePhoto />} onClose={onClose} onEscape={onClose} />
+  }
 
   return (
-    <div className="curtain">
-      <div className={`curtain-card ${picture ? 'ready' : ''}`} role="dialog" aria-modal="true" aria-labelledby="curtain-title">
-        <div className="curtain-picture" style={{ aspectRatio: `${canvas.width || innerWidth} / ${canvas.height || innerHeight}` }} ref={node => { node?.replaceChildren(canvas) }} />
-
-        <header>
-          <h2 id="curtain-title">{picture ? 'Your picture is ready' : 'Rendering your picture'}</h2>
-          {picture ? (
-            <div className="curtain-keep">
-              <button className="button primary small" onClick={() => copy(canvas)}><Copy size={14} />Copy picture</button>
-              <button className="button secondary small" onClick={() => download(picture, fileName(name))}><Download size={14} />Download</button>
-            </div>
-          ) : <span className="curtain-eta">{eta(job)}</span>}
-        </header>
-
-        {picture ? <MakePhoto /> : (
-          <div className="curtain-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
-            <span style={{ transform: `scaleX(${job.progress})` }} />
-          </div>
-        )}
-
-        <footer>
-          {!picture && <span className="curtain-stage">{STAGES[job.stage].label}</span>}
-          <button className="button quiet" onClick={onClose}>{picture ? 'Close' : 'Cancel'} <kbd>Esc</kbd></button>
-        </footer>
+    <Curtain title="Rendering your picture" aspect={aspect} picture={print} beside={<span className="curtain-eta">{eta(job)}</span>} side={<PictureToPhoto />} onClose={onClose} onEscape={onCancel}>
+      <div className="curtain-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(job.progress * 100)}>
+        <span style={{ transform: `scaleX(${job.progress})` }} />
       </div>
-    </div>
+      <footer>
+        <span className="curtain-stage">{STAGES[job.stage].label}</span>
+        <button className="button quiet" onClick={onCancel}>Cancel <kbd>Esc</kbd></button>
+      </footer>
+    </Curtain>
   )
 }
 

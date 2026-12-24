@@ -17,6 +17,11 @@
   text-wrap: pretty;
 }
 
+.make-photo strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
 .make-photo .prompt {
   margin-top: 10px;
 }

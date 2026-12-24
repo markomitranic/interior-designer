@@ -6,7 +6,7 @@ import './Help.css'
 
 const anywhere = [
   ['F', 'Show everything'],
-  ['R', 'Reset camera'],
+  ['R', 'Reset camera, or take a picture in View'],
   ['V', 'Floor plan, and back'],
   ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light'],

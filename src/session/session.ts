@@ -51,6 +51,7 @@ export type SessionState = {
   wantFlat: boolean
   panning: boolean
   mode: Mode
+  framing: boolean
   panel: Panel
   inside: boolean
   items: Item[]
@@ -164,6 +165,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     wantFlat: true,
     panning: false,
     mode: 'edit',
+    framing: false,
     panel: 'todo',
     inside: false,
     items: [],
@@ -808,12 +810,16 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function beginTodo() {
     setPanning(false)
     if (demo) return showTodos()
-    if (!viewer.isWalking()) return store.set({ talk: { at: 'placing' }, ruler: null })
+    store.set({ talk: { at: 'placing' }, ruler: null })
+  }
 
-    const hit = viewer.pick(innerWidth / 2, innerHeight / 2)
-    if (!hit) return
-    viewer.stopWalking()
-    store.set({ talk: { at: 'spot', spot: spotAt(hit.point, hit.part?.name ?? null) } })
+  function openCamera() {
+    if (viewer.pauseWalking()) store.set({ framing: true })
+  }
+
+  function closeCamera() {
+    store.set({ framing: false })
+    viewer.resumeWalking()
   }
 
   function toggleRuler() {
@@ -941,6 +947,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setFlat,
     setPanel,
     setFieldOfView,
+    openCamera,
+    closeCamera,
     resetCamera() {
       setFieldOfView(FIELD_OF_VIEW)
       viewer.resetCamera()

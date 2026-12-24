@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, lockPointerInPage, openProject, scene } from './folder'
+import { dismissMovingHint, lockPointerInPage, note, openLibrary, openProject, scene } from './folder'
 
 test.beforeEach(({ page }) => lockPointerInPage(page))
 
@@ -58,15 +58,17 @@ test('the X turns the hint off for good', async ({ page }) => {
   await expect(hint(page)).toBeHidden()
 })
 
-test('the hint stays out of the way of a to-do written where you were looking', async ({ page }) => {
-  await open(page, 'Writing first')
-  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' }).click()
-  await expect(page.getByTestId('walking')).toBeVisible()
-  await page.waitForTimeout(800)
-  await page.keyboard.press('n')
-  await page.getByPlaceholder('What should change here?').pressSequentially('wasd')
+test('the hint stays out of the way of a to-do open in the model', async ({ page }) => {
+  const project = await openProject(page, 'Writing first', { 'scene.js': room })
+  await project.rendered()
+  await project.fill(note('a', 'Paint it green', { object: 'Wall', at: [0, 1.5, -3.95] }))
+  await openLibrary(page)
+  await expect(hint(page)).toBeVisible()
+
+  await page.getByRole('button', { name: 'To-do 1' }).click()
+  await page.getByPlaceholder('Add something…').pressSequentially('wasd')
   await expect(hint(page)).toBeHidden()
 
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(hint(page)).toBeVisible()
 })

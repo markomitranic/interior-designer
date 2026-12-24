@@ -17,6 +17,7 @@ import { ProjectBar } from './ProjectBar'
 import { Ruler } from './Ruler'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
+import { TakePicture } from './TakePicture'
 import { Tapes } from './Tapes'
 import { Toolbar } from './Toolbar'
 import { useAnswers } from './Todos'
@@ -83,6 +84,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <ViewBar session={session} state={state} />}
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
+      {state.framing && <TakePicture session={session} state={state} name={project.name} />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} />}
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}

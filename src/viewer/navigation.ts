@@ -125,6 +125,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   let ceiling = Infinity
   let walking = false
   let walkAsked: number | null = null
+  let paused = false
   let fieldOfView = FIELD_OF_VIEW
   let last = performance.now()
 
@@ -286,6 +287,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function move(event: PointerEvent) {
+    if (paused) return
     if (walking) return lookAhead(event)
     if (!drag) return
 
@@ -325,10 +327,31 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   function stopWalking() {
     walkAsked = null
     if (locked()) document.exitPointerLock()
+    else if (paused) endPause()
     notify()
   }
 
+  function pauseWalking() {
+    if (!walking || paused) return false
+    paused = true
+    keys.clear()
+    document.exitPointerLock()
+    return true
+  }
+
+  function resumeWalking() {
+    walkAsked = performance.now()
+    requestLock()
+  }
+
+  function endPause() {
+    paused = false
+    lockChanged()
+  }
+
   function lockChanged() {
+    if (paused && !locked()) return
+    paused = false
     const before = walking
     if (!locked()) walkAsked = null
     if (locked() && walkAsked === null && !drag) document.exitPointerLock()
@@ -376,6 +399,8 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   canvas.addEventListener('wheel', wheel, { passive: false })
 
   function fly(delta: number) {
+    if (paused) return
+
     const upward = held('ArrowUp') - held('ArrowDown')
     const forward = held('KeyW') - held('KeyS') + (flat ? upward : 0)
     const strafe = held('KeyD') - held('KeyA') + (flat ? held('ArrowRight') - held('ArrowLeft') : 0)
@@ -695,6 +720,8 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     stepDown,
     walk,
     stopWalking,
+    pauseWalking,
+    resumeWalking,
     isWalking: () => walkAsked !== null,
     setHeight,
     setFieldOfView,

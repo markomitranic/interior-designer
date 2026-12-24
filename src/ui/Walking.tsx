@@ -65,18 +65,14 @@ export function WalkingKeys({ held }: Held) {
         <dd>Look around</dd>
       </div>
       <div>
-        <dt>{cap('↑', 'ArrowUp')}</dt>
-        <dd>Go up</dd>
+        <dt className="height-keys">{cap('↑', 'ArrowUp')}{cap('↓', 'ArrowDown')}</dt>
+        <dd>Change height</dd>
       </div>
       <div>
-        <dt>{cap('↓', 'ArrowDown')}</dt>
-        <dd>Go down</dd>
+        <dt>{cap('R', 'KeyR')}</dt>
+        <dd>Render</dd>
       </div>
-      <div>
-        <dt>{cap('N', 'KeyN')}</dt>
-        <dd>Add a to-do</dd>
-      </div>
-      <div>
+      <div className="walk-exit">
         <dt className="walk-stop"><MousePointerClick strokeWidth={1.5} />{cap('Esc', 'Escape')}</dt>
         <dd>Click to exit</dd>
       </div>

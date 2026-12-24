@@ -33,15 +33,6 @@
   font-size: 13px;
 }
 
-.camera-panel .segmented button {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 6px;
-}
-
 .camera-panel footer {
   display: grid;
   grid-template-columns: 1fr 1fr;

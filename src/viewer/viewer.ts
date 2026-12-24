@@ -690,7 +690,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function screenshot(watch: Watch) {
+  let lastShot: Promise<unknown> = Promise.resolve()
+
+  function screenshot(watch: Watch) {
+    const shot = lastShot.then(() => takeShot(watch))
+    lastShot = shot.catch(() => {})
+    return shot
+  }
+
+  async function takeShot(watch: Watch) {
+    watch.signal?.throwIfAborted()
     const mode = wallMode
     if (navigation.isInside()) wallMode = 'roof'
 
@@ -799,6 +808,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     },
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
+    pauseWalking: navigation.pauseWalking,
+    resumeWalking: navigation.resumeWalking,
     isWalking: navigation.isWalking,
     pick,
     measure,

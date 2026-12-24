@@ -20,6 +20,17 @@ export function MakePhoto() {
   )
 }
 
+export function PictureToPhoto() {
+  return (
+    <section className="make-photo" aria-labelledby="picture-to-photo-title">
+      <h3 id="picture-to-photo-title">From your room to a photo</h3>
+      <RenderToPhoto />
+      <p><strong>Render</strong> draws what you see again, with real light, shadows and reflections. It takes about a minute. Then Gemini, ChatGPT or any other AI can turn it into a photo.</p>
+      <p><strong>Snapshot</strong> downloads the view exactly as it is, right away.</p>
+    </section>
+  )
+}
+
 export function RenderToPhoto() {
   return (
     <svg className="render-to-photo" viewBox="0 0 360 122" role="img" aria-label="A render goes into Gemini or ChatGPT, and comes out as a photo">

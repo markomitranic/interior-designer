@@ -91,6 +91,28 @@
   transition: background 0.1s, color 0.1s, transform 0.1s;
 }
 
+.height-keys kbd {
+  height: 1.3em;
+  font-size: 1em;
+  line-height: 1;
+}
+
+.height-keys kbd:first-child {
+  border-bottom-width: 0;
+  border-radius: 0.45em 0.45em 0 0;
+}
+
+.height-keys kbd:last-child {
+  border-radius: 0 0 0.45em 0.45em;
+}
+
+.key-strip .walk-exit {
+  align-self: stretch;
+  align-content: end;
+  padding-left: 2.15em;
+  border-left: 1px solid rgba(255, 255, 255, 0.4);
+}
+
 .key-strip kbd.held {
   border-color: #fff;
   background: var(--enamel);

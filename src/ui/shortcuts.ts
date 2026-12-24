@@ -5,7 +5,7 @@ import { removeTape } from './Tapes'
 import type { Daylight, WallMode } from '../viewer/viewer'
 
 const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
-const needsCursor = ['h', '?', 'f', 'r', 'v', 'b']
+const needsCursor = ['h', '?', 'f', 'v', 'b']
 const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
 
 export function useShortcuts(session: Session, showingHistory: boolean, showHistory: (showing: boolean) => void) {
@@ -76,7 +76,8 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.viewer.frame()
           break
         case 'r':
-          session.resetCamera()
+          if (state.mode === 'view') session.openCamera()
+          else session.resetCamera()
           break
         case 'p':
           session.setMode(state.mode === 'edit' ? 'view' : 'edit')
@@ -96,6 +97,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           session.setDaylight(nextDaylight[state.daylight])
           break
         case 'n':
+          if (state.mode === 'view') return
           session.startTodo()
           break
         case 'm':
