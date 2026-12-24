@@ -170,7 +170,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const landing = createLanding({ canvas, camera, pieces, storeys: () => storeys })
-  const carrying = createCarry({ canvas, pieces, landing, storey: () => shownStorey(), plot: () => grounds(), invalidate })
+  const carrying = createCarry({ canvas, pieces, landing, storey: () => storeyOn(level), plot: () => grounds(), invalidate })
   const arrange = createArrange({
     canvas,
     camera,
@@ -320,18 +320,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   const storeyOn = (level: number) => storeys.find(storey => storey.level === level)!
 
-  const shownStorey = () => storeyOn(whole && wallMode === 'roof' ? 0 : level)
-
-  const greysBelow = () => !navigation.isWalking() && shownStorey().level > 0
+  const greysBelow = () => !navigation.isWalking() && level > 0
 
   const grounds = () => stage.hasBackdrop() ? plot : plot.clone().expandByVector(new THREE.Vector3(PAPER_GRID, 0, PAPER_GRID))
 
   function isGreyed(point: THREE.Vector3) {
-    return greysBelow() && (point.y < shownStorey().from || pushInto(grounds(), new THREE.Box3(point, point)).length() > EDGE)
+    return greysBelow() && (point.y < storeyOn(level).from || pushInto(grounds(), new THREE.Box3(point, point)).length() > EDGE)
   }
 
   function floorPlane(): FloorPlane {
-    return { height: shownStorey().line, plot, fade: stage.hasBackdrop() ? PAST_THE_PLOT : PAPER_GRID, greysBelow: greysBelow(), onSurfaces: true }
+    return { height: storeyOn(level).line, plot, fade: stage.hasBackdrop() ? PAST_THE_PLOT : PAPER_GRID, greysBelow: greysBelow(), onSurfaces: true }
   }
 
   function paperGrid(): FloorPlane | null {

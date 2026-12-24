@@ -726,16 +726,13 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function showFloorOf(object: Object3D) {
-    const { level, walls } = store.get()
     const floor = viewer.levelOf(object) ?? 0
-
-    if (viewer.isRoof(object)) setWalls('roof')
-    else if (floor !== level || walls === 'roof') setLevel(floor)
+    if (floor !== store.get().level) viewer.setLevel(floor)
   }
 
   function showPiece(name: string) {
     const piece = viewer.findByName(name)
-    if (piece && store.get().walls !== 'roof') showFloorOf(piece)
+    if (piece) showFloorOf(piece)
   }
 
   function goToTodo(todo: Todo) {
@@ -744,6 +741,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const object = todo.pin.object ? viewer.findByName(todo.pin.object) : null
     if (object) showFloorOf(object)
+    if (object && viewer.isRoof(object)) setWalls('roof')
     viewer.goTo(viewer.pointOf(todo.pin), object)
   }
 
@@ -778,11 +776,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function setWalls(walls: WallMode) {
     viewer.setWalls(walls)
     store.set({ walls })
-  }
-
-  function setLevel(level: number) {
-    viewer.setLevel(level)
-    if (store.get().walls === 'roof') setWalls('cutaway')
   }
 
   function standOn(level: number) {
@@ -932,7 +925,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     showItem,
     carry,
     setWalls,
-    setLevel,
+    setLevel: viewer.setLevel,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
       store.set({ daylight })

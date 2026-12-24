@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, openLibrary, openProject, scene, togglePlan } from './folder'
+import { dismissMovingHint, openLibrary, openProject, pickWalls, pickedWalls, scene, togglePlan } from './folder'
 
 const house = scene(`
 const slab = (name, level, across, top, thickness, color) => {
@@ -168,6 +168,60 @@ test('upstairs, a piece dragged or dropped past the edge of the floor stays up o
   await drag(page, { x: box.x + box.width / 2, y: box.y + 20 }, { x: middle.x, y: middle.y - metre * 3.5 })
   await expect.poll(async () => (await placed())['Bench (2)']?.at[1]).toBeCloseTo(2.6, 3)
   await expect.poll(() => project.levelOf('Bench (2)')).toBe(1)
+})
+
+const roofed = furnished.replace("  piece('Bed'", `  Object.assign(new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 4).translate(0, 5, 0), material), { userData: { type: 'roof' } }),
+  piece('Vase', 'surface', [0.2, 0.3, 0.2]),
+  piece('Bed'`)
+
+const withVase = upstairsAndDown.replace('"Bed"', '"Vase":{"at":[5,0,5],"turn":0},"Bed"')
+
+for (const [floor, height] of [['Ground', 0], ['1st', 2.6]] as const) {
+  test(`the walls you see never decide where a piece lands: always on ${floor} when that is picked`, async ({ page }) => {
+    const project = await openFurnished(page, `Any walls ${floor}`, withVase, roofed)
+    await togglePlan(page)
+    const placed = async () => (await project.layout()).objects
+
+    for (const piece of ['Bench', 'Vase']) {
+      const spots = []
+      for (const walls of ['Walls down', 'Dollhouse', 'Walls up', 'Full']) {
+        await floorButton(page, floor).click()
+        await pickWalls(page, walls)
+        const box = (await tile(page, piece).boundingBox())!
+        await drag(page, { x: box.x + box.width / 2, y: box.y + 20 }, { x: middle.x - 60, y: middle.y + 40 })
+        await expect.poll(async () => (await placed())[`${piece} (2)`]).toBeDefined()
+        await expect(floorButton(page, floor)).toHaveAttribute('aria-pressed', 'true')
+        spots.push((await placed())[`${piece} (2)`].at)
+
+        await page.keyboard.press('ControlOrMeta+z')
+        await expect.poll(async () => (await placed())[`${piece} (2)`]).toBeUndefined()
+      }
+
+      expect(spots[0][1]).toBeCloseTo(height, 3)
+      expect(spots).toEqual(Array(4).fill(spots[0]))
+    }
+  })
+}
+
+test('with the roof on, what is below your floor still can’t be clicked, and the library still goes to a piece’s floor', async ({ page }) => {
+  await openFurnished(page, 'Full', upstairsAndDown, roofed.replace("slab('Garden', 0, 12, 0)", "Object.assign(slab('Garden', 0, 12, 0), { userData: { level: 0, type: 'fixture' } })"))
+  await togglePlan(page)
+  await pickWalls(page, 'Full')
+  const details = page.getByTestId('details')
+  const garden = { x: middle.x, y: 700 }
+
+  await page.mouse.click(garden.x, garden.y)
+  await expect(details).toContainText('Garden')
+
+  await floorButton(page, '1st').click()
+  await expect(details).toBeHidden()
+  await page.mouse.click(garden.x, garden.y)
+  await page.waitForTimeout(300)
+  await expect(details).toBeHidden()
+
+  await tile(page, 'Bench').click()
+  await expect(floorButton(page, 'Ground')).toHaveAttribute('aria-pressed', 'true')
+  await expect(pickedWalls(page)).toHaveAccessibleName('Full')
 })
 
 test('what is greyed can’t be clicked, and picking it in the library goes to its floor', async ({ page }) => {

@@ -132,7 +132,7 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await expect(page.getByTestId('details')).toContainText('Upper block')
 })
 
-test('Full puts the roof on the whole house, and picking a floor takes it off again', async ({ page }) => {
+test('Full puts the roof on the whole house, and picking a floor leaves it on', async ({ page }) => {
   const project = await openProject(page, 'Roofed', {
     'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
 roof.userData.type = 'roof'
@@ -146,7 +146,15 @@ export default house`),
   await clickCentre(page)
   await expect(page.getByTestId('details')).toBeHidden()
 
-  await page.getByRole('button', { name: 'Ground' }).click()
+  for (const floor of ['1st', 'Ground']) {
+    await page.getByRole('button', { name: floor }).click()
+    await expect(page.getByRole('button', { name: floor })).toHaveAttribute('aria-pressed', 'true')
+    await expect(pickedWalls(page)).toHaveAccessibleName('Full')
+    await clickCentre(page)
+    await expect(page.getByTestId('details')).toBeHidden()
+  }
+
+  await pickWalls(page, 'Dollhouse')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Ground block')
 })

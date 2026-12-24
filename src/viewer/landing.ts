@@ -4,7 +4,7 @@ import type { Placement } from '../studio/layout'
 import { boxAround, footOf, measuredBox, pushInto, undersideOf } from './bounds'
 import { hangs, heldBy } from './held'
 import { againstWall, createHold, GAP, type Hold } from './hold'
-import { storeyAt, type Storey } from './levels'
+import { isRoof, levelOf, storeyAt, type Storey } from './levels'
 import { placementOf, put, type Pieces } from './pieces'
 import { inBackdrop } from './types'
 import { isCutAway } from './walls'
@@ -68,7 +68,8 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
 
   const storeyOf = (piece: THREE.Object3D) => storeyAt(storeys(), footOf(piece))
 
-  const surfacesAround = (piece: THREE.Object3D) => pieces.surfaces(mesh => pieces.pieceOf(mesh) !== piece && !inBackdrop(mesh))
+  const surfacesAround = (piece: THREE.Object3D, { level }: Storey) =>
+    pieces.surfaces(mesh => pieces.pieceOf(mesh) !== piece && !inBackdrop(mesh) && !isRoof(mesh) && (levelOf(mesh) ?? level) <= level)
 
   function onWall(ray: THREE.Raycaster, surfaces: THREE.Object3D[], { from }: Storey) {
     const hit = ray.intersectObjects(surfaces, false).find(({ object, point }) => point.y >= from && !isCutAway(object, point))
@@ -87,7 +88,7 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
 
   function slide(piece: THREE.Object3D, clientX: number, clientY: number) {
     const storey = storeyOf(piece)
-    const walls = surfacesAround(piece).filter(pieces.isWall)
+    const walls = surfacesAround(piece, storey).filter(pieces.isWall)
     const start = onWall(rayAt(clientX, clientY), walls, storey)
     if (!start) return null
 
@@ -131,7 +132,7 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
   }
 
   function surfaceUnder(piece: THREE.Object3D, storey: Storey) {
-    const surfaces = surfacesAround(piece)
+    const surfaces = surfacesAround(piece, storey)
     const holds = standsOn(piece, storey)
 
     return (near: number) => {
@@ -165,7 +166,7 @@ export function createLanding({ canvas, camera, pieces, storeys }: Options) {
   }
 
   function dropping(piece: THREE.Object3D, storey: Storey, lift = 0) {
-    const surfaces = surfacesAround(piece)
+    const surfaces = surfacesAround(piece, storey)
     const walls = surfaces.filter(pieces.isWall)
     const { at: [, stands], turn } = placementOf(piece)
     const box = measuredBox(piece)
