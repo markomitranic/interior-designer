@@ -64,6 +64,41 @@ function unlitAsLight(scene: THREE.Scene) {
   }
 }
 
+function gatherByMaterial(geometry: THREE.BufferGeometry) {
+  const { groups, index } = geometry
+  const materials = new Set(groups.map(group => group.materialIndex))
+  if (materials.size === groups.length) return
+
+  const total = index?.count ?? geometry.attributes.position.count
+  const corners: number[] = []
+  geometry.clearGroups()
+
+  for (const material of materials) {
+    const start = corners.length
+    for (const group of groups) {
+      if (group.materialIndex !== material) continue
+      const end = Math.min(group.start + group.count, total)
+      for (let corner = group.start; corner < end; corner++) corners.push(index ? index.getX(corner) : corner)
+    }
+    geometry.addGroup(start, corners.length - start, material)
+  }
+
+  geometry.setIndex(corners)
+  geometry.boundsTree = undefined
+}
+
+function oneGroupPerMaterial(scene: THREE.Scene) {
+  const plain = new Set<THREE.BufferGeometry>()
+  const painted = new Set<THREE.BufferGeometry>()
+  scene.traverse(node => {
+    const mesh = node as THREE.Mesh
+    if (mesh.isMesh) (Array.isArray(mesh.material) ? painted : plain).add(mesh.geometry)
+  })
+
+  painted.forEach(gatherByMaterial)
+  plain.forEach(geometry => { if (!painted.has(geometry)) geometry.clearGroups() })
+}
+
 function patchLight({ pixels, width, height }: Negative) {
   const across = Math.floor(width / PATCH)
   const patches = new Float32Array(across * Math.floor(height / PATCH))
@@ -134,6 +169,7 @@ export async function trace(scene: THREE.Scene, camera: THREE.Camera, { width, h
     material.dispose()
   }
   tracer.setDenoiser(denoiser)
+  oneGroupPerMaterial(scene)
   const restore = unlitAsLight(scene)
 
   async function readNegative(output: 'accumulated' | 'beauty') {
