@@ -162,3 +162,21 @@ export default new THREE.Group().add(floor, tower)`),
   const fresh = await picture()
   expect(moved.filter((value, index) => Math.abs(value - fresh[index]) > 20)).toHaveLength(0)
 })
+
+test('a material that plays keeps the picture moving', async ({ page }) => {
+  const project = await openProject(page, 'Playing', {
+    'scene.js': scene(`
+const material = new THREE.MeshBasicMaterial()
+material.userData.play = seconds => material.color.setHSL(seconds % 1, 1, 0.5)
+const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), material)
+box.name = 'Box 200×100'
+box.position.y = 0.5
+export default box
+`),
+  })
+  await project.rendered()
+
+  const picture = () => page.locator('canvas').first().screenshot()
+  const before = await picture()
+  await expect.poll(async () => before.equals(await picture())).toBe(false)
+})

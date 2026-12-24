@@ -65,6 +65,7 @@ export type Described = {
 }
 
 const SETTLE_FRAMES = 32
+const PLAY_MS = 1000 / 24
 const PORTRAITS_WAIT_MS = 250
 
 const NEARBY = 4
@@ -292,6 +293,28 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return !still
   }
 
+  let playedAt = 0
+
+  function play(now: number) {
+    if (tracing || now - playedAt < PLAY_MS) return
+    playedAt = now
+    const playing = new Set<THREE.Material>()
+    model?.traverseVisible(node => {
+      for (const material of [(node as THREE.Mesh).material].flat()) if (material?.userData.play) playing.add(material)
+    })
+    if (!playing.size) return
+
+    for (const material of playing) {
+      try {
+        material.userData.play(now / 1000)
+      } catch (error) {
+        delete material.userData.play
+        console.warn(error)
+      }
+    }
+    shown.settling = Math.max(shown.settling, 1)
+  }
+
   function draw() {
     if (tracing) return
     const camera = navigation.camera()
@@ -351,6 +374,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   renderer.setAnimationLoop(now => {
     navigation.tick(now)
+    play(now)
     highlighted.forEach((object, index) => wrap(outlines[index], object))
     draw()
     frameListeners.forEach(listener => listener())
