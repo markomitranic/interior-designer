@@ -1,14 +1,24 @@
-.workspace:has(.overlays.planning:not(.panning)) .stage,
-.workspace:has(.overlays.planning:not(.panning)) .stage:active {
+.workspace:has(.overlays.tool-select) .stage,
+.workspace:has(.overlays.tool-select) .stage:active {
   cursor: none;
 }
 
-.workspace:has(.overlays.building:not(.panning)) .stage,
-.workspace:has(.overlays.building:not(.panning)) .stage:active {
+.workspace:has(.overlays.building.tool-select) .stage,
+.workspace:has(.overlays.building.tool-select) .stage:active {
   cursor: url('./crosshair.svg') 16 16, crosshair;
 }
 
-.overlays.building .crosshair {
+.workspace:has(.overlays.tool-measure) .stage,
+.workspace:has(.overlays.tool-measure) .stage:active {
+  cursor: url('./measure.svg') 7 7, crosshair;
+}
+
+.workspace:has(.overlays.tool-note) .stage,
+.workspace:has(.overlays.tool-note) .stage:active {
+  cursor: url('./note.svg') 16 31, crosshair;
+}
+
+.overlays:is(.building, :not(.tool-select)) .crosshair {
   display: none;
 }
 

@@ -185,7 +185,7 @@ function Working(props: ItemProps) {
         <span>{title}</span>
         <small>{labels[todo.state]}</small>
       </button>
-      <button className="icon-button small" disabled={isSettling(state, todo, decisions)} onClick={() => settle(session, todo, decisions)} data-tip="Settle it now" data-tip-side="end" aria-label={`Settle to-do ${number}`}>
+      <button className="icon-button small" disabled={isSettling(state, todo, decisions)} onClick={() => settle(session, todo, decisions)} data-tip="Mark as done" data-tip-side="end" aria-label={`Mark to-do ${number} as done`}>
         <Check size={15} />
       </button>
 
@@ -218,8 +218,8 @@ function ChooseButton({ decisions, onClick }: { decisions: Decision[], onClick: 
 function Settled({ todos }: { todos: Todo[] }) {
   return (
     <details className="todos-settled">
-      <summary>{todos.length} settled<ChevronDown size={15} /></summary>
-      <ul aria-label="Settled">
+      <summary>{todos.length} done<ChevronDown size={15} /></summary>
+      <ul aria-label="Done">
         {todos.map(todo => (
           <li key={todo.id}>
             <Check size={14} strokeWidth={2.5} />

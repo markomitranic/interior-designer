@@ -25,10 +25,6 @@
   pointer-events: none;
 }
 
-.workspace:has(.overlays.placing) .stage {
-  cursor: crosshair;
-}
-
 .placing-hint {
   position: absolute;
   left: 50%;

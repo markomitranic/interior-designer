@@ -104,7 +104,7 @@ test('View from 2D goes straight into first person in the whole house, and a cli
   await expect(page.getByTestId('details')).toHaveCount(0)
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
 
-  await expect(pickedWalls(page)).toHaveText('Dollhouse')
+  await expect(pickedWalls(page)).toHaveAccessibleName('Dollhouse')
   await sees(page, project, 'blue')
 })
 
@@ -205,7 +205,7 @@ test('View from above comes down to eye height on the floor you are on, and show
 
   await leave(page)
   await expect.poll(() => shows(page, 'red')).toBe(false)
-  await expect(pickedWalls(page)).toHaveText('Walls down')
+  await expect(pickedWalls(page)).toHaveAccessibleName('Walls down')
 })
 
 test('View from far above an upper floor comes down to that floor', async ({ page }) => {

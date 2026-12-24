@@ -132,7 +132,6 @@ export async function togglePlan(page: Page) {
 }
 
 export async function pickWalls(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Edit' }).hover()
   await page.getByRole('group', { name: 'Walls' }).getByRole('button', { name }).click()
 }
 
@@ -141,7 +140,7 @@ export const inPerspective = async (page: Page, perspective: boolean) =>
 
 export const openLibrary = (page: Page) => page.getByRole('button', { name: 'Library', exact: true }).click()
 
-export const pickedWalls = (page: Page) => page.locator('.wall-menu [aria-pressed="true"]')
+export const pickedWalls = (page: Page) => page.locator('.wall-modes [aria-pressed="true"]')
 
 export const manifest = { 'interior-designer.json': '{ "version": 1 }' }
 

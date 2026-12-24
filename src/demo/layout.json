@@ -8,6 +8,7 @@
     "Eames lounge chair and ottoman 84×85": { "at": [-0.55, 0, 0.75], "turn": -149 },
     "Fiddle leaf fig 180 – reading corner": { "at": [-0.5, 0, 0.9], "turn": 0 },
     "Record cabinet 147×39": { "at": [-2.78, 0, 0.25], "turn": 90 },
+    "Turntable with record": { "at": [-2.755, 0.7, 0.71], "turn": 90 },
     "Millie glass table lamp Ø30×40": { "at": [-2.78, 0.7, -0.33], "turn": 0 },
     "Fiddle leaf fig 180 – south west corner": { "at": [-2.6, 0, 1.85], "turn": 0 },
     "Lisabo table 140×78": { "at": [1.45, 0, 0.35], "turn": 0 },
@@ -69,6 +70,7 @@
     "Birch by the west hedge": { "at": [-7.6, -0.16, 6.4], "turn": 0 }
   },
   "groups": {
-    "Dining set": ["Lisabo table 140×78", "Stoneware vase Ø12 with branches", "Ceramic bowl Ø24", "Cesca chair 46×57", "Cesca chair 46×57 (2)", "Cesca chair 46×57 (3)", "Cesca chair 46×57 (4)"]
+    "Dining set": ["Lisabo table 140×78", "Stoneware vase Ø12 with branches", "Ceramic bowl Ø24", "Cesca chair 46×57", "Cesca chair 46×57 (2)", "Cesca chair 46×57 (3)", "Cesca chair 46×57 (4)"],
+    "Record cabinet": ["Record cabinet 147×39", "Turntable with record"]
   }
 }

@@ -178,19 +178,18 @@
   transition-delay: 0.16s;
 }
 
-.workspace:has(.overlays.panning) .stage {
+.workspace:has(.overlays.tool-pan) .stage {
   cursor: grab;
 }
 
-.workspace:has(.overlays.panning) .stage:active {
+.workspace:has(.overlays.tool-pan) .stage:active {
   cursor: grabbing;
 }
 
-.overlays.panning .crosshair,
-.overlays.panning .handles {
+.overlays.tool-pan .handles {
   display: none;
 }
 
-.overlays.panning .pin {
+.overlays.tool-pan .pin {
   pointer-events: none;
 }

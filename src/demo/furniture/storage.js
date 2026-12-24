@@ -96,7 +96,7 @@ function lid() {
   return cover
 }
 
-function turntable() {
+export function turntable() {
   const foot = [[0, 0], [0.019, 0], [0.02, 0.002], [0.02, 0.01], [0.016, 0.012], [0.011, 0.02], [0, 0.02]]
   const platter = [-0.035, 0]
   const pivot = [0.144, -0.096]
@@ -105,7 +105,7 @@ function turntable() {
   arm.position.set(pivot[0], 0.088, pivot[1])
   arm.rotation.y = -0.44
 
-  return new THREE.Group().add(
+  return about(named('Turntable with record', [
     ...[[-0.165, 0.125], [0.165, 0.125], [-0.02, -0.12]].map(([x, z]) => place(lathe(foot, look.deckBlack, 32), [x, 0, z])),
     soft([0.42, 0.02, 0.33], [0, 0.02, 0], look.deckBlack, 0.0015),
     block([0.004, 0.008, 0.014], [-0.212, 0.026, 0.11], look.deckBlack),
@@ -122,7 +122,7 @@ function turntable() {
     rod(0.034, 0.003, [0.165, 0.04, 0.12], look.blackened),
     tube([[0.159, 0.084, 0.12], [0.159, 0.074, 0.12], [0.171, 0.074, 0.12], [0.171, 0.084, 0.12]], 0.0012, look.blackened, 0.003),
     lid(),
-  )
+  ]), { heldBy: 'surface', kind: 'Electronics' })
 }
 
 function sadeSleeve() {
@@ -196,7 +196,6 @@ export function recordCabinet() {
       { ...inside(3), fill: 0.8 },
     ], { width, lift, back: -depth / 2 }),
     place(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.3), look.blackened), [-width / 2 + 2.5 * cube, lift + 0.067, 0]),
-    place(turntable(), [-0.46, top, 0.025]),
     place(sadeSleeve(), [0.05, top, -0.156]),
   ]), { heldBy: 'floor', kind: 'Shelves and cabinets' })
 }

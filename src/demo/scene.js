@@ -7,7 +7,7 @@ import { cesca } from './furniture/cesca.js'
 import { lisabo, lisaboChair } from './furniture/table.js'
 import { arcLamp, ph5 } from './furniture/lamps.js'
 import { millie } from './furniture/millie.js'
-import { bookcase, recordCabinet } from './furniture/storage.js'
+import { bookcase, recordCabinet, turntable } from './furniture/storage.js'
 import { stove } from './furniture/stove.js'
 import { eamesLounge } from './furniture/lounge.js'
 import { ceramicBowl, fiddleLeafFig, lohalsRug, prints, stonewareVase } from './furniture/decor.js'
@@ -32,6 +32,7 @@ home.add(
     'Leave it open': () => new THREE.Group(),
   }, { todo: '2026-12-01_10-05-00-000' }),
   recordCabinet(),
+  turntable(),
   millie(),
   fiddleLeafFig('Fiddle leaf fig 180 – south west corner'),
 

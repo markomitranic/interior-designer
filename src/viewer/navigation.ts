@@ -30,9 +30,9 @@ export const FIELD_OF_VIEW = 105
 const WIDEST_VERTICAL = 100
 const NARROWEST = Math.tan(THREE.MathUtils.degToRad(1))
 const TOP = 0.01
-const CLEARANCE = 0.5
 const SNAPS_FLAT = THREE.MathUtils.degToRad(10)
 const FULLY_OPEN = THREE.MathUtils.degToRad(38)
+const CLEARANCE = 0.5
 const OFF_THE_WALLS = 1.5
 const FLATTEN_MS = 220
 const OPEN_MS = 250
@@ -114,6 +114,9 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   let flat = true
   let panning = false
   let tilted = false
+  let leaning = TILTED
+  let pivotAt = 0.5
+  let zoomed = false
   let drag: Drag | null = null
   let flight: Flight | null = null
   let farthest = 600
@@ -211,7 +214,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     flat = false
     tilted = false
     const reach = 1 / (plan.zoom * spread())
-    target.set(planTarget.x, Math.min(target.y, ground + reach / 2), planTarget.z)
+    target.set(planTarget.x, Math.min(target.y, ground + reach * pivotAt), planTarget.z)
     perspective.position.setFromSphericalCoords(reach - (target.y - ground), TOP, -heading).add(target)
   }
 
@@ -220,6 +223,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     flat = true
     flight = null
     heading = -new THREE.Spherical().setFromVector3(away).theta
+    pivotAt = Math.max(0.5, (target.y - ground) / toTheFloor(away))
     plan.zoom = 1 / (toTheFloor(away) * spread())
     plan.updateProjectionMatrix()
     shift(plan, planTarget, new THREE.Vector3(target.x - planTarget.x, 0, target.z - planTarget.z))
@@ -414,6 +418,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const scale = NOTCH ** -(event.deltaY * unit * pinch / 100)
 
     interrupt()
+    zoomed = true
     if (flat) zoomMap(underCursor(event), scale)
     else zoomCamera(scale)
     aim()
@@ -554,6 +559,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function frame(box: THREE.Box3, animate = true) {
+    zoomed = false
     if (flat) {
       flight = null
       planTarget.copy(fitPlan(plan, box, perspective.aspect))
@@ -573,6 +579,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   function reset(box: THREE.Box3, floor: number, animate = true) {
     heading = 0
     ground = floor
+    zoomed = false
 
     const centre = box.getCenter(new THREE.Vector3())
     const pivot = new THREE.Vector3(centre.x, floor + EYE, centre.z)
@@ -581,8 +588,8 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function toFloor(floor: number) {
+    raiseTo(target.y + floor - ground)
     ground = floor
-    raiseTo(floor + EYE)
     aim()
     notify()
   }
@@ -603,8 +610,9 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (flat) leavePlan()
     const around = isFirstPerson() ? fitDistance(perspective, box.getBoundingSphere(new THREE.Sphere())) : perspective.position.distanceTo(target)
     const overTheWalls = Math.min((ceiling + CLEARANCE - target.y) / Math.cos(TILTED), around + target.y - ground)
+    if (on) leaning = isFirstPerson() ? TILTED : Math.max(tilt(), SNAPS_FLAT)
     if (on) tiltTo(TOP, around, FLIGHT_MS)
-    else tiltTo(TILTED, Math.max(around, overTheWalls), FLIGHT_MS)
+    else tiltTo(leaning, zoomed ? around : Math.max(around, overTheWalls), FLIGHT_MS)
     aim()
     notify()
   }

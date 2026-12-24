@@ -10,7 +10,7 @@ const anywhere = [
   ['V', 'Floor plan, and back'],
   ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light'],
-  ['C', 'Walls down, dollhouse, up, or with the roof'],
+  ['C', 'Walls down, dollhouse, walls up or full, in 3D'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],
   ['M', 'Measure. ⇧ keeps it straight, Ctrl stops snapping'],

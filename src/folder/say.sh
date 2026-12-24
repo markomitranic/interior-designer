@@ -6,7 +6,7 @@ for claim in notes/*/working; do
 done
 
 if [ ! -e "$claim" ] || [ -e "${note}done" ] || [ -e "${note}inactive" ]; then
-  echo "No to-do is being worked on. If you were working on one, the person settled or deleted it: stop, put back anything half finished and don't create its folder again. Then run 'sh .studio/listen'."
+  echo "No to-do is being worked on. If you were working on one, the person marked it as done or deleted it: stop, put back anything half finished and don't create its folder again. Then run 'sh .studio/listen'."
   exit 0
 fi
 

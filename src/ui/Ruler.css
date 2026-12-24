@@ -32,7 +32,7 @@
   border-radius: 50%;
 }
 
-.overlays.measuring .pin {
+.overlays.tool-measure .pin {
   pointer-events: none;
 }
 

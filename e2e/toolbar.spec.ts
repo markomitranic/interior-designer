@@ -121,6 +121,32 @@ test('holding Space temporarily switches to Pan and releasing goes back to Selec
   await expect(page.locator('.stage')).toHaveCSS('cursor', 'none')
 })
 
+test('Measure and Note have their own cursors, also while a model builds, and only Select has the crosshair', async ({ page }) => {
+  const project = await openProject(page, 'Tool cursors', room)
+  await project.rendered()
+  const stage = page.locator('.stage')
+  const crosshair = page.locator('.crosshair-x')
+  const { width, height } = page.viewportSize()!
+
+  await page.mouse.move(width / 2, height / 2)
+  await expect(crosshair).toBeVisible()
+
+  await page.keyboard.press('m')
+  await expect(stage).toHaveCSS('cursor', /^url\(.*\) 7 7, crosshair$/)
+  await expect(crosshair).toBeHidden()
+
+  await page.keyboard.press('n')
+  await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 31, crosshair$/)
+  await expect(crosshair).toBeHidden()
+
+  await project.write('scene.js', room['scene.js'].replace(/^import .*$/m, line => `${line}\nawait new Promise(done => setTimeout(done, 1500))`))
+  await expect(page.locator('.overlays')).toHaveClass(/building/)
+  await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 31, crosshair$/)
+
+  await page.keyboard.press('Escape')
+  await expect(crosshair).toBeVisible()
+})
+
 test('Note pins a to-do on the model, and clicking Note again cancels placement', async ({ page }) => {
   const project = await openProject(page, 'Note tool', room)
   await project.rendered()

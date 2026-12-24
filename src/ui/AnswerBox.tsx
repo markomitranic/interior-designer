@@ -26,7 +26,7 @@ export async function settle(session: Session, todo: Todo | null, decisions: Dec
     const problem = await undo()
     if (problem) toast(problem, { failed: true })
   }
-  toast(kept ? `Kept ${kept}` : 'Settled', { action: { label: 'Undo', run: reopen } })
+  toast(kept ? `Kept ${kept}` : 'Marked as done', { action: { label: 'Undo', run: reopen } })
 }
 
 type Props = { session: Session, state: SessionState, todo: Todo | null, decisions: Decision[] }
@@ -40,7 +40,7 @@ export function SettleButton({ session, state, todo, decisions }: Props) {
   return (
     <button type="button" className="button primary small settle" disabled={saving} onClick={() => settle(session, todo, decisions)}>
       {saving ? <LoaderCircle className="saving" size={14} strokeWidth={2.5} /> : <Check size={14} strokeWidth={2.5} />}
-      <span>{saving ? 'Saving…' : kept ? `Keep ${kept}` : 'Settle'}</span>
+      <span>{saving ? 'Saving…' : kept ? `Keep ${kept}` : 'Mark as done'}</span>
     </button>
   )
 }

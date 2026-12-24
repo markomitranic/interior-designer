@@ -113,7 +113,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   await pickWalls(page, 'Walls up')
   await page.keyboard.press('c')
   await page.keyboard.press('c')
-  await expect(pickedWalls(page)).toHaveText('Walls down')
+  await expect(pickedWalls(page)).toHaveAccessibleName('Walls down')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Column')
 })
@@ -132,7 +132,7 @@ test('a model with levels gets a floor switcher that hides the floors above', as
   await expect(page.getByTestId('details')).toContainText('Upper block')
 })
 
-test('Outside puts the roof on the whole house, and picking a floor takes it off again', async ({ page }) => {
+test('Full puts the roof on the whole house, and picking a floor takes it off again', async ({ page }) => {
   const project = await openProject(page, 'Roofed', {
     'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
 roof.userData.type = 'roof'
@@ -142,7 +142,7 @@ export default house`),
   await project.rendered()
   await togglePlan(page)
 
-  await pickWalls(page, 'Outside, with the roof on')
+  await pickWalls(page, 'Full')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toBeHidden()
 
@@ -178,7 +178,7 @@ test('a project always opens on the ground floor, editing in 2D, with the light 
     await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Your AI', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await inPerspective(page, false)
-    await expect(pickedWalls(page)).toHaveText('Dollhouse')
+    await expect(pickedWalls(page)).toHaveAccessibleName('Dollhouse')
     await page.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
   }
@@ -493,29 +493,64 @@ export default new THREE.Group().add(slab('Floor', 8, -0.01, '#808080'), slab('R
   await page.mouse.up()
 })
 
-test('the wall settings open under Edit, and picking one shows it from the floor plan and from inside a room', async ({ page }) => {
-  const project = await openProject(page, 'Wall menu', { 'scene.js': room })
+test('changing the walls never moves the camera, not even right up close, and waits for 3D in the floor plan', async ({ page }) => {
+  const project = await openProject(page, 'Wall modes', { 'scene.js': room })
   await project.rendered()
-  const menu = page.getByRole('group', { name: 'Walls' })
-  const edit = page.getByRole('button', { name: 'Edit' })
+  await project.fill(note('a', 'Corner', { at: [1, 0, -1], object: null }))
+  const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
+  const dollhouse = page.getByRole('button', { name: 'Dollhouse' })
 
-  await expect(menu).toBeHidden()
-  await edit.hover()
-  await expect(menu.getByRole('button')).toHaveCount(4)
-  await expect(pickedWalls(page)).toHaveText('Dollhouse')
-  await menu.getByRole('button', { name: 'Walls up' }).click()
-  await expect(pickedWalls(page)).toHaveText('Walls up')
-  await expect(menu).toBeVisible()
-  await edit.click()
-  await page.mouse.move(640, 700)
-  await expect(menu).toBeHidden()
-  await expect(edit).not.toBeFocused()
+  await expect(pickedWalls(page)).toHaveAccessibleName('Dollhouse')
+  await expect(dollhouse).toBeDisabled()
+  await page.locator('.wall-mode').first().hover()
+  await expect(page.getByRole('tooltip', { name: 'Walls down' })).toContainText('Shows in 3D')
 
   await togglePlan(page)
-  await page.keyboard.press('p')
-  await page.waitForTimeout(900)
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('slider', { name: 'Your height' })).toBeVisible()
-  await pickWalls(page, 'Walls down')
-  await expect(pickedWalls(page)).toHaveText('Walls down')
+  await page.mouse.move(640, 400)
+  for (const notches of [0, 12]) {
+    for (let notch = 0; notch < notches; notch++) await page.mouse.wheel(0, -400)
+    await page.waitForTimeout(300)
+    const before = await pin()
+
+    for (const name of ['Walls down', 'Walls up', 'Full', 'Dollhouse']) {
+      await pickWalls(page, name)
+      await expect(pickedWalls(page)).toHaveAccessibleName(name)
+      await page.waitForTimeout(800)
+      expect(await pin()).toEqual(before)
+    }
+    await page.mouse.move(640, 400)
+  }
+})
+
+test('the floor plan and back keeps the zoom and the angle, and changing floors only goes up and down', async ({ page }) => {
+  const project = await openProject(page, 'Staying put', { 'scene.js': house })
+  await project.rendered()
+  await dismissMovingHint(page)
+  await project.fill(note('a', 'Ground', { at: [1, 0, -1], object: null }))
+  const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
+  const same = async (before: { x: number, y: number }) => {
+    const { x, y } = await pin()
+    expect(Math.hypot(x - before.x, y - before.y)).toBeLessThan(3)
+  }
+
+  await togglePlan(page)
+  await page.mouse.move(640, 700)
+  await page.mouse.down()
+  await page.mouse.move(700, 620, { steps: 20 })
+  await page.mouse.up()
+  await page.mouse.wheel(0, -300)
+  await page.waitForTimeout(400)
+  const before = await pin()
+
+  await togglePlan(page)
+  await inPerspective(page, false)
+  await togglePlan(page)
+  await inPerspective(page, true)
+  await same(before)
+
+  await page.getByRole('button', { name: '1st' }).click()
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Ground', exact: true }).click()
+  await page.waitForTimeout(300)
+  await same(before)
 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Opened } from '../folder/projects'
-import { createSession, isWritingInModel, type Session } from '../session/session'
+import { activeTool, createSession, isWritingInModel, type Session } from '../session/session'
 import { useStore } from '../session/store'
 import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
@@ -58,7 +58,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const [showingHistory, showHistory] = useState(false)
 
   const planning = state.mode === 'edit' && !state.preview
-  const panning = planning && state.panning
+  const tool = planning ? activeTool(state) : 'none'
   const viewing = state.mode === 'view'
   const placing = state.talk.at === 'placing'
 
@@ -68,7 +68,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const saving = useSaveDemo(session, project, onOpen)
 
   return (
-    <div className={`overlays ${(placing || state.ruler) && !panning ? 'placing' : ''} ${state.ruler && !panning ? 'measuring' : ''} ${state.ruler?.from && !panning ? 'stretching' : ''} ${planning ? 'planning' : ''} ${panning ? 'panning' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
+    <div className={`overlays tool-${tool} ${tool === 'measure' && state.ruler?.from ? 'stretching' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
       {planning && <Clashes session={session} />}
       <TodoHere session={session} state={state} />

@@ -85,12 +85,12 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
   await expect(page.getByText('Kept your picks')).toBeVisible()
   expect(await project.read('scene.js')).toBe(decided)
   expect(await project.read('notes/a/done')).toBe('White, No mirror')
-  await page.getByText('1 settled').click()
-  await expect(page.getByRole('list', { name: 'Settled' })).toHaveText(/Where do we put our clothes.*White, No mirror/)
+  await page.getByText('1 done').click()
+  await expect(page.getByRole('list', { name: 'Done' })).toHaveText(/Where do we put our clothes.*White, No mirror/)
   await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible()
 
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByText('1 settled')).toHaveCount(0)
+  await expect(page.getByText('1 done')).toHaveCount(0)
   expect(await project.read('scene.js')).toBe(bedroom)
   expect(await project.list('notes/a')).not.toContain('done')
 

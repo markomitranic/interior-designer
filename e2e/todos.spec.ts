@@ -108,12 +108,12 @@ test('a finished to-do is deleted the next time you open the project, unless you
   await project.rendered()
   await project.fill({ ...note('a', 'Paint it green'), ...note('b', 'Raise it 3 cm') })
 
-  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
+  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
   await expect(working(page)).toHaveText([/Raise it 3 cm/])
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
 
-  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
+  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
   await expect(working(page)).toHaveText([/Raise it 3 cm/])
   await page.reload()
   await expect.poll(() => project.list('notes')).toEqual(['b'])
@@ -173,7 +173,7 @@ test('a to-do can’t be finished while the model uses one of its files', async 
   await project.rendered()
   await project.fill({ ...note('2026-01-01_10-00-00-000', 'Use this fabric'), 'fabric.js': `export const fabric = './notes/2026-01-01_10-00-00-000/1.1-fabric.jpg'` })
 
-  await page.getByRole('button', { name: 'Settle to-do 1' }).click()
+  await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
   await expect(page.locator('.toast')).toContainText('fabric.js still uses a file from this to-do')
   await expect(working(page)).toHaveCount(1)
 })
@@ -422,7 +422,7 @@ test('with the roof on, only the to-dos outside keep their pins', async ({ page 
   await togglePlan(page)
   await expect(pins(page)).toHaveText(['1', '2'])
 
-  await pickWalls(page, 'Outside, with the roof on')
+  await pickWalls(page, 'Full')
   await expect(pins(page)).toHaveText(['2'])
 
   await pickWalls(page, 'Walls up')

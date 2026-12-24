@@ -3,7 +3,7 @@
   bottom: 14px;
   left: 14px;
   width: 288px;
-  max-height: calc(100% - 206px);
+  max-height: calc(100% - 210px);
   padding: 12px 14px 14px;
   overflow-y: auto;
   background: var(--card-solid);
@@ -11,8 +11,8 @@
   scrollbar-width: thin;
 }
 
-.view-bar ~ .details {
-  max-height: calc(100% - 300px);
+.view-bar:has(.segmented) ~ .details {
+  max-height: calc(100% - 340px);
 }
 
 .height ~ .details {

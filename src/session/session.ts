@@ -778,12 +778,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ walls })
   }
 
-  function showWalls(walls: WallMode) {
-    setWalls(walls)
-    if (store.get().flat) viewer.setFlat(false)
-    else if (store.get().inside) viewer.resetCamera()
-  }
-
   function setLevel(level: number) {
     viewer.setLevel(level)
     if (store.get().walls === 'roof') setWalls('cutaway')
@@ -932,7 +926,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     showItem,
     carry,
     setWalls,
-    showWalls,
     setLevel,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
