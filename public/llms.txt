@@ -602,6 +602,23 @@ export const ground = house({
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
 
 - `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. Pieces in `layout.json` don't need it: their height decides. With more than one floor the person gets a switcher, like in The Sims: a floor shows itself and the floors below it, and in Edit everything below its floor line turns greyish and can't be clicked, and nothing the person moves goes below that line. The app takes the largest level surface of a storey as that line and counts heights from it; the ground floor's is y = 0. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
+- `userData.play = seconds => { … }` on a material makes it move, for a film on a screen or a flickering fire. While a mesh that wears it shows, the viewer calls the function 24 times a second with the time in seconds and draws the picture again. Change the material or its texture in it, never the geometry. Every mesh that wears the material moves together, and `clone()` drops the function. Draw a first frame when you make it, since the library photo and saved pictures show whatever it holds then. It costs the person's graphics card all the time it shows, so give the object a toggle that turns it off.
+
+  ```js
+  const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 })
+  const pen = canvas.getContext('2d')
+  const picture = new THREE.CanvasTexture(canvas)
+  picture.colorSpace = THREE.SRGBColorSpace
+  const film = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: picture })
+  film.userData.play = seconds => {
+    pen.fillStyle = '#1d2b53'
+    pen.fillRect(0, 0, 320, 180)
+    pen.fillStyle = '#ffcf6b'
+    pen.fillRect((seconds * 60) % 320, 70, 40, 40)
+    picture.needsUpdate = true
+  }
+  film.userData.play(0)
+  ```
 - `userData.type` is `'wall'`, `'roof'`, `'fixture'` or `'backdrop'`. See Object types.
 - `'roof'` goes on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Outside, which shows the whole house with every floor and the roof. Standing inside always shows the whole house, so build the undersides people look up at too.
 - `'wall'` goes on what is cut with the walls. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera, or leave them up. Doors, windows, curtains and pictures stay standing where they are; only in the flat floor plan are doors and windows cut with the walls, so they read as openings. `house` marks its walls for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true` on that same mesh, and the cut shows a solid top instead of a hollow shell. Solid walls also stop the pieces the person drags, and show red when a piece goes through them. Leave `solid` off thin things like cladding and sockets.
