@@ -114,6 +114,19 @@ test('values an agent writes in layout.json show right away, and the ones that d
   expect(warnings).toContain('“Shelf”')
 })
 
+test('a value the agent writes and one the person picks at the same moment are both kept', async ({ page }) => {
+  const project = await open(page, 'Together')
+  await clickCentre(page)
+  const doors = properties(page).getByRole('switch', { name: 'Doors open' })
+  await expect(doors).toBeVisible()
+
+  await project.write('layout.json', placed({ props: { Cabinet: { width: 200 } } }))
+  await doors.click()
+
+  await expect.poll(() => propsIn(project)).toEqual({ Cabinet: { width: 200, open: true } })
+  await expect.poll(() => sizeOf(project, 'Cabinet')).toEqual([2, 1, 1.5])
+})
+
 test('a value the agent’s code fails on leaves the object as it was and tells you', async ({ page }) => {
   const project = await open(page, 'Failing')
   await clickCentre(page)

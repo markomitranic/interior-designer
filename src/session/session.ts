@@ -12,7 +12,7 @@ import { answerLooks, LOOK_REQUEST } from '../studio/look'
 import { activeIn, deleteTodo, isNote, markDone, NEW_FINISH, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
-import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
+import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { holders } from '../viewer/held'
 import { types } from '../viewer/types'
@@ -210,7 +210,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   const viewer = createViewer(canvas)
   viewer.chooseQuality(store.get().quality)
   let layout = emptyLayout
-  let written = ''
+  let filed = { layout: emptyLayout, text: '' }
   let past: Layout[] = []
   let future: Layout[] = []
   let loaded: Loaded = { logs: [], levels: [], decisions: [], served: new Set() }
@@ -335,22 +335,37 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function adopt(next: Layout, text: string) {
-    if (text === written) return false
+    if (text === filed.text) return false
 
-    written = text
-    layout = next
+    layout = withChanges(next, filed.layout, layout)
+    filed = { layout: next, text }
+    if (!isSame(layout, next)) enqueue(saveLayout)
     past = []
     future = []
     store.set({ canUndo: false, canRedo: false })
     return true
   }
 
+  function rearrange() {
+    findings = viewer.arrange(layout)
+    reselect(true)
+  }
+
+  async function saveLayout() {
+    const read = await readLayout(folder)
+    if (read.error) return
+    if (adopt(read.layout, read.text)) rearrange()
+    if (isSame(layout, filed.layout)) return
+
+    const next = layout
+    filed = { layout: next, text: await writeLayout(folder, next) }
+  }
+
   function setLayout(next: Layout) {
     layout = next
-    findings = viewer.arrange(next)
-    reselect(true)
+    rearrange()
     store.set({ changed: true, canUndo: past.length > 0, canRedo: future.length > 0 })
-    enqueue(async () => { written = await writeLayout(folder, next) })
+    enqueue(saveLayout)
   }
 
   function commit(next: Layout) {
@@ -556,10 +571,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const read = await readLayout(folder)
     if (read.error || error) return reload()
 
-    if (adopt(read.layout, read.text)) {
-      findings = viewer.arrange(layout)
-      reselect(true)
-    }
+    if (adopt(read.layout, read.text)) rearrange()
 
     await record(await readSources(folder), true)
   }

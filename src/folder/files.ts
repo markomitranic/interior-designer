@@ -17,8 +17,11 @@ export async function readFile(folder: Folder, path: string) {
 }
 
 export async function readText(folder: Folder, path: string) {
-  const file = await readFile(folder, path)
-  return file.text()
+  const read = async () => (await readFile(folder, path)).text()
+  return read().catch(error => {
+    if ((error as DOMException).name === 'NotReadableError') return read()
+    throw error
+  })
 }
 
 export async function writeFile(folder: Folder, path: string, content: Blob | string) {

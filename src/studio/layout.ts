@@ -87,13 +87,14 @@ function failed(text: string, thrown: unknown): SceneError {
 }
 
 export async function readLayout(folder: Folder) {
-  const text = await readText(folder, LAYOUT).catch(() => null)
-  if (text === null) return { layout: emptyLayout, text: '', error: null }
+  let text = ''
 
   try {
+    text = await readText(folder, LAYOUT)
     return { layout: parseLayout(text), text, error: null }
   } catch (thrown) {
-    return { layout: emptyLayout, text, error: failed(text, thrown) }
+    const isMissing = (thrown as DOMException).name === 'NotFoundError'
+    return { layout: emptyLayout, text, error: isMissing ? null : failed(text, thrown) }
   }
 }
 
@@ -125,6 +126,19 @@ export function stowed({ objects, groups, props, paint }: Layout, names: string[
     props: Object.fromEntries(Object.entries(props).filter(([name]) => !isDeleted(name))),
     paint,
   }
+}
+
+export const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other)
+
+export function withChanges<Part>(theirs: Part, before: Part, after: Part): Part {
+  if (isSame(before, after)) return theirs
+  if (!isRecord(theirs) || !isRecord(after)) return after
+  const was: Record<string, unknown> = isRecord(before) ? before : {}
+
+  return Object.fromEntries(Object.keys({ ...theirs, ...after }).flatMap(key => {
+    const value = withChanges(theirs[key], was[key], after[key])
+    return value === undefined ? [] : [[key, value]]
+  })) as Part
 }
 
 export function freeGroupName(groups: Layout['groups']) {

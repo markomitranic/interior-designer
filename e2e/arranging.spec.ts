@@ -93,6 +93,22 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   expect(await project.read('scene.js')).toBe(room)
 })
 
+test('a piece the agent moves while the person drags another one keeps its new place', async ({ page }) => {
+  const project = await open(page, 'Moving together')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+
+  await page.mouse.down()
+  await page.mouse.move(middle.x + 120, middle.y, { steps: 12 })
+  await project.write('layout.json', layoutOf([-1.2, 0, 1.2]))
+  await page.mouse.up()
+
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  expect((await project.layout()).objects['Stool 40×40'].at).toEqual([-1.2, 0, 1.2])
+  await expect.poll(async () => (await project.status())?.objects?.find(({ name }) => name === 'Stool 40×40')?.centre).toEqual([-1.2, 0.225, 1.2])
+})
+
 test('selecting a piece points the message box at it, and it still moves', async ({ page }) => {
   const project = await open(page, 'Pointing and moving')
   const middle = await centre(page)
@@ -413,6 +429,23 @@ test('a layout.json that can’t be read shows its error, and the arrangement co
   await project.edit('layout.json', layoutOf([-1, 0, 1]))
   await expect(page.getByTestId('error')).toBeHidden()
   expect((await project.status())?.objects?.find(({ name }) => name === 'Stool 40×40')?.centre).toEqual([-1, 0.225, 1])
+})
+
+test('a mistake in layout.json is left for the agent to fix, and what the person moved meanwhile is saved after it', async ({ page }) => {
+  const project = await open(page, 'Moving past a mistake')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(page.getByTestId('details')).toContainText('Table 120×80')
+
+  const mistaken = layoutOf([-1.2, 0, 1.2]).replace('"groups": {}', '"groups": {},')
+  await project.write('layout.json', mistaken)
+  await drag(page, middle, { x: 120, y: 0 })
+  await expect(page.getByTestId('error')).toContainText('layout.json')
+  expect(await project.read('layout.json')).toBe(mistaken)
+
+  await project.write('layout.json', layoutOf([-1.2, 0, 1.2]))
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
+  expect((await project.layout()).objects['Stool 40×40'].at).toEqual([-1.2, 0, 1.2])
 })
 
 async function stoolOnScreen(page: Page) {
