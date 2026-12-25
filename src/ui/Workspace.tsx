@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Opened } from '../folder/projects'
 import { activeTool, createSession, isWritingInModel, type Session } from '../session/session'
 import { useStore } from '../session/store'
+import { Brush } from './Brush'
 import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
 import { Drawing } from './Drawing'
@@ -81,6 +82,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <ModeSwitch session={session} state={state} />}
       {planning && <Tapes session={session} state={state} />}
       {state.ruler && <Ruler session={session} ruler={state.ruler} />}
+      {state.brush && <Brush session={session} state={state} brush={state.brush} />}
       {!state.preview && <ViewBar session={session} state={state} />}
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}

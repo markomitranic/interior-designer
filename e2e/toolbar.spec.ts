@@ -62,7 +62,7 @@ test('the question mark in each panel says what it is for, and closing it leaves
 
   for (const [tab, ask, title] of [
     ['Your AI', 'How this works with your AI', 'Tell your own AI what you want'],
-    ['Library', 'How the library works', 'All your furniture in one place'],
+    ['Library', 'How the library works', 'All your furniture and paint in one place'],
     ['Camera', 'How renders and photos work', 'From your model to a photo'],
   ]) {
     const button = page.getByTestId('sidebar').getByRole('button', { name: tab, exact: true })

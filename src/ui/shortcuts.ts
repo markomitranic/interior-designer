@@ -68,6 +68,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           else if (state.talk.at === 'placing' || state.talk.at === 'spot') session.closeTodo()
           else if (state.tape) session.openTape(null)
           else if (state.ruler) session.dropRuler()
+          else if (state.brush) session.pickBrush(state.brush.finish)
           else if (state.panning) session.setTool('select')
           else if (showingHistory) showHistory(false)
           else session.clearSelection()

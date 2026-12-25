@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { looks } from './looks'
+import type { Part, Sides } from './parts'
 import { rightOf, signedArea, trace, type Path, type Point } from './plan'
 
 export type WallSpec = {
@@ -78,7 +79,7 @@ function mitre(point: THREE.Vector2, away: THREE.Vector2, otherAway: THREE.Vecto
   return { point: point.clone(), direction }
 }
 
-function unique(names: string[]) {
+export function unique(names: string[]) {
   return names.map((name, index) => {
     const same = names.filter(other => other === name).length
     if (same === 1) return name
@@ -242,10 +243,33 @@ function elevation(segment: Segment) {
   return shape
 }
 
-function geometryOf(segment: Segment) {
-  const { thickness, length } = segment
-  const geometry = new THREE.ExtrudeGeometry(elevation(segment), { depth: thickness, bevelEnabled: false })
-  const position = geometry.attributes.position
+type Flat = [x: number, y: number]
+
+function beyond(polygon: Flat[], at: number, side: 1 | -1) {
+  return polygon.flatMap((point, index): Flat[] => {
+    const next = polygon[(index + 1) % polygon.length]
+    const [from, to] = [(point[0] - at) * side, (next[0] - at) * side]
+    const kept: Flat[] = from >= 0 ? [point] : []
+    return from * to < 0 ? [...kept, [at, point[1] + (next[1] - point[1]) * from / (from - to)]] : kept
+  })
+}
+
+function lid(triangles: Flat[][], parts: Part[]) {
+  return parts.map((part, index) => {
+    const from = index > 0 ? (parts[index - 1].to + part.from) / 2 : -Infinity
+    const to = index < parts.length - 1 ? (part.to + parts[index + 1].from) / 2 : Infinity
+
+    return triangles.flatMap(triangle => {
+      const polygon = beyond(beyond(triangle, from, 1), to, -1)
+      return polygon.slice(2).flatMap((corner, index) => [polygon[0], polygon[index + 1], corner])
+    })
+  })
+}
+
+function geometryOf(segment: Segment, { left, right }: Sides) {
+  const { thickness, length, distance } = segment
+  const extruded = new THREE.ExtrudeGeometry(elevation(segment), { depth: thickness, bevelEnabled: false })
+  const { position, uv } = extruded.attributes
 
   for (let index = 0; index < position.count; index++) {
     const along = position.getX(index)
@@ -257,22 +281,50 @@ function geometryOf(segment: Segment) {
     position.setXYZ(index, x, position.getY(index), across)
   }
 
-  geometry.computeVertexNormals()
+  const [faces, sides] = extruded.groups
+  const half = faces.count / 2
+  const trianglesFrom = (start: number) => Array.from({ length: half / 3 }, (_, triangle) =>
+    [0, 1, 2].map((corner): Flat => [position.getX(start + triangle * 3 + corner), position.getY(start + triangle * 3 + corner)]))
 
-  const [faces, sides] = geometry.groups
-  geometry.clearGroups()
-  geometry.addGroup(faces.start, faces.count / 2, 0)
-  geometry.addGroup(faces.start + faces.count / 2, faces.count / 2, 1)
-  geometry.addGroup(sides.start, sides.count, 2)
+  const positions: number[] = []
+  const uvs: number[] = []
+  const geometry = new THREE.BufferGeometry()
+
+  function group(count: number) {
+    geometry.addGroup(positions.length / 3 - count, count, geometry.groups.length)
+  }
+
+  function cover(corners: Flat[], side: 1 | -1) {
+    for (const [x, y] of corners) {
+      positions.push(x, y, side * thickness / 2)
+      uvs.push(side * (distance + x), y)
+    }
+    group(corners.length)
+  }
+
+  lid(trianglesFrom(faces.start), left).forEach(corners => cover(corners, -1))
+  lid(trianglesFrom(faces.start + half), right).forEach(corners => cover(corners, 1))
+  for (let index = sides.start; index < sides.start + sides.count; index++) {
+    positions.push(position.getX(index), position.getY(index), position.getZ(index))
+    uvs.push(uv.getX(index), uv.getY(index))
+  }
+  group(sides.count)
+
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.computeVertexNormals()
   return geometry
 }
 
-function meshOf(segment: Segment) {
-  const mesh = new THREE.Mesh(geometryOf(segment), segment.materials)
+function meshOf(segment: Segment, sides: Sides) {
+  const { left, right, edges } = sides
+  const [onTheLeft, onTheRight, onTheEdges] = segment.materials
+  const mesh = new THREE.Mesh(geometryOf(segment, sides), [...left.map(() => onTheLeft), ...right.map(() => onTheRight), onTheEdges])
   mesh.position.set(segment.start.x, 0, segment.start.y)
   mesh.rotation.y = Math.atan2(-segment.direction.y, segment.direction.x)
   mesh.userData.type = 'wall'
   mesh.userData.solid = true
+  mesh.userData.paintable = [...left, ...right].map(({ surface }) => surface).concat(edges)
   if (!segment.curve) mesh.name = segment.name
   return mesh
 }
@@ -286,12 +338,12 @@ function fillsOf(segment: Segment, wall: THREE.Mesh) {
   })
 }
 
-export function buildWalls(segments: Segment[]) {
+export function buildWalls(segments: Segment[], sides: Map<Segment, Sides>) {
   const built: THREE.Object3D[] = []
   const curves = new Map<string, THREE.Group>()
 
   for (const segment of segments) {
-    const mesh = meshOf(segment)
+    const mesh = meshOf(segment, sides.get(segment)!)
     if (!segment.curve) {
       built.push(mesh, ...fillsOf(segment, mesh))
       continue

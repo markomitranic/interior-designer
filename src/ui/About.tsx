@@ -27,11 +27,12 @@ const topics = {
   },
   library: {
     ask: 'How the library works',
-    title: 'All your furniture in one place',
+    title: 'All your furniture and paint in one place',
     picture: <Compare before={adviceBefore} after={adviceAfter} alt="The same living room with the sofa moved against the back wall and the walls painted green" rest={50} />,
     points: [
       ['Drag a piece into the model', 'Greyed pieces are already in it. Click one to find it.'],
       ['Put a piece away', 'Select it in the model and press ⌫. It waits here until you need it.'],
+      ['Paint your walls', 'Open Paint, pick a colour, wallpaper or tiles, and click a wall in 3D. Hold ⇧ for the whole room. Original takes it off again.'],
       ['Get something new', 'Press + to ask your AI for it, or type a name to look for it at IKEA.'],
     ],
   },

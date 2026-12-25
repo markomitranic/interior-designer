@@ -32,6 +32,12 @@ const arranging = [
   ['⌘ Z', 'Undo, ⇧ to redo'],
 ]
 
+const painting = [
+  ['Click', 'Paint what is under the brush'],
+  ['Shift-click', 'Paint every wall of the room'],
+  ['Esc', 'Put the brush away'],
+]
+
 type Props = { state: SessionState, showingHistory: boolean, toggleHistory: () => void }
 
 export function Help({ state, showingHistory, toggleHistory }: Props) {
@@ -71,6 +77,8 @@ export function Help({ state, showingHistory, toggleHistory }: Props) {
         <Keys rows={lookingAround} />
         <h3>Moving furniture, in Edit</h3>
         <Keys rows={arranging} />
+        <h3>Painting, with a paint from the Library</h3>
+        <Keys rows={painting} />
       </section>
     </div>
   )

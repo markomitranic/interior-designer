@@ -1,5 +1,3 @@
-import type { Object3D } from 'three'
-
 export type About = {
   kind: string | null
   note: string | null
@@ -11,8 +9,8 @@ const textOf = (value: unknown) => typeof value === 'string' && value.trim() ? v
 
 const entriesOf = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : []
 
-export function aboutOf(object: Object3D): About {
-  const about = Object(object.userData.about)
+export function aboutOf({ userData }: { userData: Record<string, unknown> }): About {
+  const about = Object(userData.about)
 
   return {
     kind: textOf(about.kind),

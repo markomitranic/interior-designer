@@ -7,6 +7,7 @@ import type { Item } from '../viewer/viewer'
 import { PanelTitle } from './About'
 import { Composer } from './Composer'
 import { IkeaRequests, IkeaResults, PickedProduct } from './Ikea'
+import { Paints } from './Paints'
 import { Portrait } from './Portrait'
 import { toast } from './toast'
 import './Library.css'
@@ -21,6 +22,11 @@ const uses = [
 
 type Use = typeof uses[number]['use']
 
+const shelves = [
+  { shelf: 'pieces', label: 'Furniture', find: 'Find a piece', ask: 'Ask your AI for a new piece', at: 'piece' },
+  { shelf: 'paints', label: 'Paint', find: 'Find a paint', ask: 'Ask your AI for a new paint', at: 'paint' },
+] as const
+
 const isUsed = ({ standing }: Item) => standing > 0
 
 const categoryOf = ({ about }: Item) => about.kind ?? 'Everything else'
@@ -32,6 +38,7 @@ const matches = ({ name, about }: Item, query: string) =>
   [name, about.kind, about.note, ...about.facts.flat()].some(text => text?.toLowerCase().includes(query.trim().toLowerCase()))
 
 export function Library({ session, state }: { session: Session, state: SessionState }) {
+  const [shelf, setShelf] = useState<typeof shelves[number]>(state.brush ? shelves[1] : shelves[0])
   const [query, setQuery] = useState('')
   const [asked, setAsked] = useState('')
   const [use, setUse] = useState<Use>('all')
@@ -50,6 +57,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
     const shown = items.find(({ name }) => name === item)
     if (!shown) return
 
+    setShelf(shelves[0])
     if (!inReach.includes(shown)) {
       setQuery('')
       setCategory('')
@@ -77,6 +85,12 @@ export function Library({ session, state }: { session: Session, state: SessionSt
     search('')
     setCategory('')
     setUse('all')
+  }
+
+  function switchTo(next: typeof shelves[number]) {
+    setShelf(next)
+    search('')
+    if (state.brush) session.pickBrush(state.brush.finish)
   }
 
   function sent() {
@@ -110,12 +124,20 @@ export function Library({ session, state }: { session: Session, state: SessionSt
         <PanelTitle title="Library" topic="library" />
         <label className="library-search">
           <Search size={14} />
-          <input value={query} onChange={event => search(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') setAsked(words) }} placeholder="Find a piece" aria-label="Find a piece" />
+          <input value={query} onChange={event => search(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') setAsked(words) }} placeholder={shelf.find} aria-label={shelf.find} />
         </label>
-        <button className="icon-button small" onClick={session.askForPiece} data-tip="Ask your AI for a new piece" data-tip-side="end" aria-label="Ask your AI for a new piece"><Plus size={16} /></button>
+        <button className="icon-button small" onClick={() => session.askFor(shelf.at)} data-tip={shelf.ask} data-tip-side="end" aria-label={shelf.ask}><Plus size={16} /></button>
       </header>
 
-      {items.length > 0 && (
+      <div className="library-shelves">
+        <div className="segmented" role="group" aria-label="Shelf">
+          {shelves.map(option => <button key={option.shelf} aria-pressed={shelf === option} onClick={() => switchTo(option)}>{option.label}</button>)}
+        </div>
+      </div>
+
+      {shelf.shelf === 'paints' && <div className="library-list" data-testid="paints"><Paints session={session} state={state} query={query} /></div>}
+
+      {shelf.shelf === 'pieces' && items.length > 0 && (
         <div className="library-filters">
           <div className="segmented" role="group" aria-label="Use">
             {uses.map(({ use: value, label }) => (
@@ -134,7 +156,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
         </div>
       )}
 
-      <div ref={list} className="library-list" data-testid="library">
+      {shelf.shelf === 'pieces' && <div ref={list} className="library-list" data-testid="library">
         {!category && use !== 'used' && <IkeaRequests session={session} state={state} words={words} />}
         {categoriesOf(found).map(title => {
           const pieces = found.filter(candidate => categoryOf(candidate) === title)
@@ -172,7 +194,7 @@ export function Library({ session, state }: { session: Session, state: SessionSt
         {!items.length && <p>Nothing here yet. Ask your AI to add furniture, and drag it into the model from here.</p>}
         {items.length > 0 && !found.length && <p>No piece matches. <button onClick={showEverything}>Show everything</button></p>}
         {words && <IkeaResults session={session} words={words} asked={asked === words} picked={picked} onAsk={() => setAsked(words)} />}
-      </div>
+      </div>}
 
       {picked && (
         <div className="library-composer">
