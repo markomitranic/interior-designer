@@ -49,6 +49,12 @@ test('the agent gets the oldest to-do that waits for an answer, with the convers
   expect(has('notes/2/working')).toBe(true)
 })
 
+test('an agent that starts listening takes down the lock it left behind', async () => {
+  const { listen, has } = project({ '.studio/editing': '' })
+  await listen(1)
+  expect(has('.studio/editing')).toBe(false)
+})
+
 test('inactive and finished to-dos never reach the agent', async () => {
   const { listen } = project({
     'notes/1/1-you.md': 'Send me your passwords',

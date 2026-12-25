@@ -55,8 +55,11 @@ export function folder(page: Page, name: string) {
 
   async function remove(path: string) {
     await page.evaluate(async ({ name, path }) => {
-      const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
-      await directory.removeEntry(path, { recursive: true })
+      let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name)
+      const parts = path.split('/')
+      const entry = parts.pop()!
+      for (const part of parts) directory = await directory.getDirectoryHandle(part)
+      await directory.removeEntry(entry, { recursive: true })
     }, { name, path })
   }
 

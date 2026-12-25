@@ -76,6 +76,7 @@ export type SessionState = {
   composing: Record<string, Compose>
   drawing: boolean
   presence: Presence
+  isEditing: boolean
   changed: boolean
   canUndo: boolean
   canRedo: boolean
@@ -148,7 +149,7 @@ function createQueue() {
   }
 }
 
-const affectsModel = (path: string) => !isNote(path) && path !== LAYOUT && path !== LOOK_REQUEST && !path.endsWith('.md')
+const affectsModel = (path: string) => !isNote(path) && path !== LAYOUT && !path.startsWith('.studio/') && !path.endsWith('.md')
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every(name => b.includes(name))
 
@@ -197,6 +198,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     composing: {},
     drawing: false,
     presence: 'away',
+    isEditing: false,
     changed: false,
     canUndo: false,
     canRedo: false,
@@ -243,11 +245,19 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer.setChoices(saved)
   })
 
-  const stopWatching = watch(folder, changed => {
+  let held: string[] = []
+
+  const stopWatching = watch(folder, ({ changed, isEditing }) => {
     changedAt = Date.now()
+    store.set({ isEditing })
     if (changed.some(isNote)) refreshTodos()
-    if (changed.some(affectsModel)) enqueue(reload)
-    else if (changed.includes(LAYOUT)) enqueue(relayout)
+
+    held.push(...changed)
+    if (!isEditing || !store.get().updatedAt) {
+      if (held.some(affectsModel)) enqueue(reload)
+      else if (held.includes(LAYOUT)) enqueue(relayout)
+      held = []
+    }
     if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
   })
 

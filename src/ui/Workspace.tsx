@@ -7,6 +7,7 @@ import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
 import { Drawing } from './Drawing'
 import { DemoNotice, useSaveDemo } from './SaveDemo'
+import { EditingBanner } from './EditingBanner'
 import { ErrorSheet } from './ErrorSheet'
 import { FrameRate } from './FrameRate'
 import { Height } from './Height'
@@ -77,7 +78,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} demo={project.demo} />
       <ProjectBar session={session} state={state} name={project.name} demo={project.demo} onLeave={onLeave} />
-      {state.preview && <PreviewBanner session={session} snapshot={state.preview} />}
+      {state.preview && <PreviewBanner session={session} snapshot={state.preview} isEditing={state.isEditing} />}
       {!state.preview && <Toolbar session={session} state={state} />}
       {!state.preview && <ModeSwitch session={session} state={state} />}
       {planning && <Tapes session={session} state={state} />}
@@ -91,6 +92,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
+      <EditingBanner isEditing={state.isEditing} />
       {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
       {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}

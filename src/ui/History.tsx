@@ -12,7 +12,7 @@ export function HistoryPanel({ session, state, onClose }: PanelProps) {
       <header>
         <div>
           <strong>History</strong>
-          <span>Every version that rendered, newest first. Click one to look at it.</span>
+          <span>{state.isEditing ? 'Can’t do this while your AI is making edits to the scene.' : 'Every version that rendered, newest first. Click one to look at it.'}</span>
         </div>
         <button className="icon-button small" onClick={onClose} aria-label="Close history">
           <X size={15} />
@@ -33,6 +33,7 @@ export function HistoryPanel({ session, state, onClose }: PanelProps) {
                   className={`version ${viewing ? 'viewing' : ''}`}
                   onClick={() => index === 0 ? session.backToLive() : session.preview(snapshot)}
                   aria-current={viewing}
+                  disabled={state.isEditing}
                 >
                   {snapshot.thumb ? <img src={snapshot.thumb} alt="" /> : <span className="version-blank" />}
                   <span className="version-time">{index === 0 ? 'Latest' : timeOf(snapshot.createdAt)}</span>
@@ -47,12 +48,12 @@ export function HistoryPanel({ session, state, onClose }: PanelProps) {
   )
 }
 
-export function PreviewBanner({ session, snapshot }: { session: Session, snapshot: Snapshot }) {
+export function PreviewBanner({ session, snapshot, isEditing }: { session: Session, snapshot: Snapshot, isEditing: boolean }) {
   return (
     <div className="preview-banner glass" role="status">
       <span>Viewing the version from <strong>{timeOf(snapshot.createdAt)}</strong></span>
-      <button className="button quiet small" onClick={session.backToLive}>Back to now</button>
-      <button className="button primary small" onClick={() => session.restore(snapshot)}>
+      <button className="button quiet small" onClick={session.backToLive} disabled={isEditing}>Back to now</button>
+      <button className="button primary small" onClick={() => session.restore(snapshot)} disabled={isEditing}>
         <RotateCcw size={14} />
         Restore this version
       </button>

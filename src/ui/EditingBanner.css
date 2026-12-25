@@ -1,0 +1,49 @@
+.editing-banner {
+  --light: #f7c325;
+
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px 14px 20px;
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 1s linear, visibility 0s 1s;
+}
+
+.editing-banner.on {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+
+.editing-banner i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--light) 28%, transparent), 0 0 18px 4px color-mix(in srgb, var(--light) 60%, transparent);
+}
+
+.editing-banner.on i {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+.editing-banner div {
+  display: grid;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.editing-banner strong {
+  font: 700 17px/1.25 var(--sign);
+}
+
+.editing-banner span {
+  color: var(--muted);
+  font-size: 13px;
+}

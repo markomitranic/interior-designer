@@ -251,9 +251,26 @@ When the person names something from IKEA, links to it or only describes it, lik
 7. **Describe it** in `userData.about` with the maker, the article number as in `Article: '095.030.11'` and the link to its page, and write the item numbers you used in `README.md`.
 8. **Compare** a close-up with the product photo before you report back.
 
+## Edit in one go
+
+The app follows every file you write, so a change to several files shows the person a half-finished model, or an error, until the last one is in. Put a lock up first and take it down when the files fit together again:
+
+```
+touch .studio/editing
+rm -f .studio/editing
+```
+
+While `.studio/editing` is there the app leaves the model as it is and tells the person “Your AI is making edits to the scene”. When you remove it, everything you changed shows up at once.
+
+- Use it whenever a change takes more than one write. A change you make in a single write doesn't need it.
+- Think, research, download and plan first, so it stays up for seconds. The app ignores a lock three minutes after you last touched it, so run `touch .studio/editing` again before each file when the writing takes longer.
+- Write `layout.json` last. The person can still move things meanwhile, so read it right before.
+- Take it down before you check your work, and also when you give up halfway. Until then `status.json` and the pictures show the old model.
+- Without a shell, leave it out if you can't delete files.
+
 ## The loop
 
-After each edit, wait until `.studio/status.json` is newer than your edit, then read it. It is written last, after the pictures. When it stays old for half a minute, the tab is closed: finish the work, and tell the person you haven't seen the result.
+After each edit, or after you took the lock down, wait until `.studio/status.json` is newer than that, then read it. It is written last, after the pictures. When it stays old for half a minute, the tab is closed: finish the work, and tell the person you haven't seen the result.
 
 - `.studio/status.json`: `ok`, the `error` with its `file`, `line` and `column` when the model failed, anything the model logged with `console.log`, the open decisions with their options and their to-do, the paintable `surfaces` and the `finishes` for them, `unused`, the code, pictures and models in the folder that the model no longer loads, `alwaysRemade`, the parts that make every edit slow (see Keeping it fast), and the `type`, centre and size of every named object, in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95. Stowed pieces are listed under `storage` instead.
 - `.studio/view.png`: a quick snapshot of what the person sees. It updates after every change to the model, and when they move the camera in Edit. It saves you asking for a render.
