@@ -509,7 +509,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     }))
 
     const mistyped = shown.unknownTypes.map((text): Log => ({ level: 'warn', text: `userData.type is one of ${types.map(type => `'${type}'`).join(', ')}, but it isn’t on ${text}.` }))
-    return { ...result, logs: [...result.logs, ...mistyped], levels: shown.levels, decisions: shown.decisions }
+    const bent = shown.bentMirrors.map((name): Log => ({ level: 'warn', text: `userData.mirror only works on flat glass, but part of “${name}” that has it is curved or thicker than 2 cm. Give the glass its own mesh and material.` }))
+    return { ...result, logs: [...result.logs, ...mistyped, ...bent], levels: shown.levels, decisions: shown.decisions }
   }
 
   async function reload() {

@@ -3,7 +3,9 @@ import * as THREE from 'three'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { createGlow } from './glow'
 import { createGrid, type FloorPlane } from './grid'
+import type { Mirrors } from './mirrors'
 import { createOutline } from './outline'
+import type { Quality } from './pace'
 
 type Marks = { objects: THREE.Object3D[], colour: string, clashes: THREE.Vector3[] }
 
@@ -34,7 +36,9 @@ function aimAt(occlusion: N8AOPass, camera: THREE.Camera) {
   occlusion.configureEffectCompositer(depthBufferType, isOrtho(camera))
 }
 
-export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, print: THREE.WebGLRenderTarget | null = null) {
+type Stock = { renderer: THREE.WebGLRenderer, scene: THREE.Scene, mirrors: Mirrors, quality: Quality, print?: THREE.WebGLRenderTarget }
+
+export function createFilm({ renderer, scene, mirrors, quality, print }: Stock) {
   const size = new THREE.Vector2()
   const exposed = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) })
   const shaded = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
@@ -43,7 +47,7 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
   const occlusion = new N8AOPass(scene, new THREE.PerspectiveCamera(), 1, 1)
   occlusion.beautyRenderTarget.dispose()
   occlusion.beautyRenderTarget = exposed
-  Object.assign(occlusion.configuration, print ? atOnce : live)
+  Object.assign(occlusion.configuration, print ? atOnce : live, { halfRes: quality.shade === 'half' })
 
   const output = new OutputPass()
   const grid = createGrid(renderer)
@@ -61,15 +65,18 @@ export function createFilm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pr
 
   function render(camera: THREE.Camera, floor: FloorPlane | null, marks?: Marks) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
-    fitTo(x, y)
+    const scale = print ? 1 : Math.min(1, quality.pixelRatio / renderer.getPixelRatio())
+    fitTo(Math.round(x * scale), Math.round(y * scale))
     aimAt(occlusion, camera)
 
+    const showGlass = mirrors.reflect(camera, size, quality.mirrors, !print)
     renderer.setRenderTarget(exposed)
     renderer.render(scene, camera)
-    occlusion.render(renderer, shaded, exposed, 0, false)
+    showGlass()
+    if (quality.shade !== 'none') occlusion.render(renderer, shaded, exposed, 0, false)
     output.renderToScreen = !print && !floor
-    output.render(renderer, floor ? developed : print ?? developed, shaded, 0, false)
-    if (floor) grid.render(camera, floor, developed, exposed.depthTexture!, print)
+    output.render(renderer, floor ? developed : print ?? developed, quality.shade === 'none' ? exposed : shaded, 0, false)
+    if (floor) grid.render(camera, floor, developed, exposed.depthTexture!, print ?? null)
     if (marks?.clashes.length) glow?.render(camera, marks.clashes, exposed.depthTexture!)
     if (marks?.objects.length) outline?.render(camera, marks.objects, exposed.depthTexture!, marks.colour)
     renderer.setRenderTarget(null)
