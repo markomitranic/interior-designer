@@ -48,7 +48,7 @@ export function Workspace({ project, onOpen, onLeave }: Props) {
     <div className="workspace">
       <canvas ref={canvas} className="stage" tabIndex={-1} />
       {session && <Overlays session={session} project={project} onOpen={onOpen} onLeave={onLeave} />}
-      <FrameRate />
+      {session && <FrameRate session={session} />}
     </div>
   )
 }

@@ -36,9 +36,9 @@ function aimAt(occlusion: N8AOPass, camera: THREE.Camera) {
   occlusion.configureEffectCompositer(depthBufferType, isOrtho(camera))
 }
 
-type Stock = { renderer: THREE.WebGLRenderer, scene: THREE.Scene, mirrors: Mirrors, quality: Quality, print?: THREE.WebGLRenderTarget }
+type Stock = { renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, mirrors: Mirrors, quality: Quality, print?: THREE.WebGLRenderTarget }
 
-export function createFilm({ renderer, scene, mirrors, quality, print }: Stock) {
+export function createFilm({ renderer, scene, sun, mirrors, quality, print }: Stock) {
   const size = new THREE.Vector2()
   const exposed = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) })
   const shaded = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
@@ -69,10 +69,16 @@ export function createFilm({ renderer, scene, mirrors, quality, print }: Stock) 
     fitTo(Math.round(x * scale), Math.round(y * scale))
     aimAt(occlusion, camera)
 
-    const showGlass = mirrors.reflect(camera, size, quality.mirrors, !print)
+    const { shadowMap } = renderer
+    const recast = shadowMap.needsUpdate
+    shadowMap.needsUpdate = recast && quality.shadows
+    sun.shadow.intensity = quality.shadows ? 1 : 0
+
+    const showGlass = quality.mirrors ? mirrors.reflect(camera, size, quality.mirrors, !print) : null
     renderer.setRenderTarget(exposed)
     renderer.render(scene, camera)
-    showGlass()
+    showGlass?.()
+    shadowMap.needsUpdate = recast && !quality.shadows
     if (quality.shade !== 'none') occlusion.render(renderer, shaded, exposed, 0, false)
     output.renderToScreen = !print && !floor
     output.render(renderer, floor ? developed : print ?? developed, quality.shade === 'none' ? exposed : shaded, 0, false)

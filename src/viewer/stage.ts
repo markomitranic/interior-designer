@@ -228,6 +228,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   return {
     scene,
+    sun,
     hasBackdrop: () => backdrops.length > 0,
     fit,
     clearHaze,

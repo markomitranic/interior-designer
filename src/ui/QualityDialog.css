@@ -1,0 +1,59 @@
+.quality-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+
+.quality {
+  position: absolute;
+  right: 12px;
+  bottom: 22px;
+  width: min(330px, calc(100% - 24px));
+  padding: 14px 16px 15px;
+  border-radius: var(--radius);
+  background: var(--card-solid);
+  box-shadow: var(--shadow-high);
+  animation: rise 0.2s var(--ease);
+}
+
+.quality header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.quality h2 {
+  margin: 0;
+  font: 700 17px/1.2 var(--sign);
+}
+
+.quality p {
+  min-height: 80px;
+  margin: 12px 0 10px;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.quality footer {
+  min-height: 35px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.quality footer button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.quality footer button:hover {
+  text-decoration: underline;
+}

@@ -16,7 +16,7 @@ import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, 
 import { chosenIn } from '../viewer/decisions'
 import { holders } from '../viewer/held'
 import { types } from '../viewer/types'
-import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type WallMode } from '../viewer/viewer'
+import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
@@ -62,6 +62,7 @@ export type SessionState = {
   brush: Brush | null
   sidebarOpen: boolean
   fieldOfView: number
+  quality: Level | null
   selection: Selection | null
   selected: string[]
   group: string | null
@@ -85,6 +86,9 @@ export type SessionState = {
 }
 
 const SIDEBAR_OPEN = 'sidebar-open'
+const QUALITY = 'quality'
+
+const keptQuality = () => ([1, 2, 3] as const).find(level => String(level) === localStorage.getItem(QUALITY)) ?? null
 const REST_MS = 700
 const CLICK_SLOP = 5
 const DOUBLE_CLICK_MS = 400
@@ -179,6 +183,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     brush: null,
     sidebarOpen: localStorage.getItem(SIDEBAR_OPEN) !== 'no',
     fieldOfView: FIELD_OF_VIEW,
+    quality: keptQuality(),
     selection: null,
     selected: [],
     group: null,
@@ -202,6 +207,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   })
 
   const viewer = createViewer(canvas)
+  viewer.chooseQuality(store.get().quality)
   let layout = emptyLayout
   let written = ''
   let past: Layout[] = []
@@ -911,6 +917,13 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (store.get().panel !== 'todo') setPanel('todo')
   }
 
+  function setQuality(quality: Level | null) {
+    if (quality) localStorage.setItem(QUALITY, String(quality))
+    else localStorage.removeItem(QUALITY)
+    viewer.chooseQuality(quality)
+    store.set({ quality })
+  }
+
   function setFieldOfView(fieldOfView: number) {
     viewer.setFieldOfView(fieldOfView)
     store.set({ fieldOfView })
@@ -973,6 +986,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setFlat,
     setPanel,
     setFieldOfView,
+    setQuality,
     openCamera,
     closeCamera,
     resetCamera() {

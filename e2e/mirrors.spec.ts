@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, openProject, scene, togglePlan, type Project } from './folder'
+import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, togglePlan, type Project } from './folder'
 
 const roomWith = (glass: string) => scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
@@ -52,15 +52,7 @@ test('a mirror shows what stands in front of it, on the side a real one would', 
   expect(fromTheRight.green).toBeLessThan(60)
 })
 
-const middleOfScreen = (page: Page) => page.evaluate(() => {
-  const screen = document.querySelector('canvas')!
-  const pen = new OffscreenCanvas(1, 1).getContext('2d')!
-  pen.drawImage(screen, -screen.width / 2, -screen.height / 2)
-  const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
-  return { red, green, blue }
-})
-
-test('the person sees the reflection on screen, and still does once the picture settles', async ({ page }) => {
+test('the person sees the reflection on screen, and still does once the picture settles, but not at Minimal', async ({ page }) => {
   const project = await openProject(page, 'Hall mirror', { 'scene.js': scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
 silver.userData.mirror = true
@@ -79,6 +71,9 @@ export default new THREE.Group().add(mirror, room)
   const { red, green, blue } = await middleOfScreen(page)
   expect(red).toBeGreaterThan(150)
   expect(Math.max(green, blue)).toBeLessThan(60)
+
+  await pickQuality(page, 1)
+  await expect.poll(async () => (await middleOfScreen(page)).green).toBeGreaterThan(100)
 })
 
 test('the agent hears about a mirror that isn’t flat', async ({ page }) => {

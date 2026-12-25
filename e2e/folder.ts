@@ -202,3 +202,17 @@ export const lockPointerInPage = (page: Page) => page.addInitScript(() => {
     change(null)
   }, true)
 })
+
+export const middleOfScreen = (page: Page) => page.evaluate(() => {
+  const screen = document.querySelector('canvas')!
+  const pen = new OffscreenCanvas(1, 1).getContext('2d')!
+  pen.drawImage(screen, -screen.width / 2, -screen.height / 2)
+  const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data
+  return { red, green, blue }
+})
+
+export async function pickQuality(page: Page, level: 1 | 2 | 3) {
+  await page.locator('.frame-rate').click()
+  await page.getByRole('dialog', { name: 'Quality' }).getByRole('slider').fill(String(level))
+  await page.keyboard.press('Escape')
+}

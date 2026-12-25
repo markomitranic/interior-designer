@@ -30,7 +30,6 @@ export function photographVeil(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   renderer.setRenderTarget(target)
   renderer.clear()
   renderer.autoClear = false
-  renderer.shadowMap.autoUpdate = false
 
   camera.layers.set(0)
   renderer.render(scene, camera)
@@ -38,7 +37,6 @@ export function photographVeil(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   renderer.render(scene, camera)
   renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
 
-  renderer.shadowMap.autoUpdate = true
   renderer.autoClear = autoClear
   renderer.setRenderTarget(null)
   renderer.setClearColor(clearColor, clearAlpha)

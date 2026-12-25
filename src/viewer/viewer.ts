@@ -17,7 +17,7 @@ import { bentMirrors, createMirrors } from './mirrors'
 import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
 import { createPaint, type Finish } from './paint'
-import { createPace, FULL, type Quality } from './pace'
+import { createPace, FULL, type Level, type Quality } from './pace'
 import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
@@ -33,7 +33,7 @@ import { createWalls, isCutAway, type WallMode } from './walls'
 
 export { FIELD_OF_VIEW, TALL }
 
-export type { Arranged, Choices, Daylight, Decision, Finish, Item, WallMode }
+export type { Arranged, Choices, Daylight, Decision, Finish, Item, Level, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -166,13 +166,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const recast = () => { renderer.shadowMap.needsUpdate = true }
 
   const stage = createStage(renderer, invalidate)
-  const { scene, fit } = stage
+  const { scene, sun, fit } = stage
   const spares = createSpareLights(scene)
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
   const films = new Map<Quality, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
-  const darkroom = createFilm({ renderer, scene, mirrors, quality: FULL, print: printed })
+  const darkroom = createFilm({ renderer, scene, sun, mirrors, quality: FULL, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
   const camera = () => navigation.camera()
@@ -291,7 +291,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function filmFor(quality: Quality) {
-    const film = films.get(quality) ?? createFilm({ renderer, scene, mirrors, quality })
+    const film = films.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality })
     films.set(quality, film)
     return film
   }
@@ -344,13 +344,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (moving) shown.movedAt = now
     pace.count(now, moving)
 
-    const quality = now - shown.movedAt < REST_MS ? pace.quality() : FULL
+    const quality = now - shown.movedAt < REST_MS ? pace.quality() : pace.atRest()
     if (moving || stale || quality !== shown.quality) shown.settling = SETTLE_FRAMES
     shown.quality = quality
     stale = false
     if (shown.settling === 0) return
 
-    if (quality === FULL) shown.settling--
+    if (quality === pace.atRest()) shown.settling--
     clearView(camera)
     spares.balance()
     filmFor(quality).render(camera, navigation.isWalking() ? null : floorPlane(), {
@@ -867,6 +867,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
       return () => { arrangedListeners.delete(listener) }
     },
     setDaylight: stage.setDaylight,
+    qualityLevel: () => pace.quality().level,
+    chooseQuality: pace.choose,
     setProps,
     fieldsOf,
     level: () => level,
