@@ -36,7 +36,7 @@ function unlitIn(objects: THREE.Object3D[]) {
     }
   })
 
-  return [...materials].map(material => ({ material, byDay: material.color.clone(), byNight: material.userData.evening as string | undefined }))
+  return [...materials]
 }
 
 function sortUnlit(objects: THREE.Object3D[]) {
@@ -56,6 +56,13 @@ function sortUnlit(objects: THREE.Object3D[]) {
   return { skies, veils, shades }
 }
 
+function dimmed<Key extends string>(lamp: Record<Key, number>, key: Key, share: number) {
+  const before = lamp[key]
+  const after = before * share
+  lamp[key] = after as typeof lamp[Key]
+  return () => { if (lamp[key] === after) lamp[key] = before }
+}
+
 function dimLamps(scene: THREE.Scene, level: number, glow: number) {
   const lights: THREE.Light[] = []
   const glowing = new Set<THREE.MeshStandardMaterial>()
@@ -67,13 +74,11 @@ function dimLamps(scene: THREE.Scene, level: number, glow: number) {
     }
   })
 
-  for (const light of lights) light.intensity *= level
-  for (const material of glowing) material.emissiveIntensity *= glow
-
-  return () => {
-    for (const light of lights) light.intensity /= level
-    for (const material of glowing) material.emissiveIntensity /= glow
-  }
+  const brighten = [
+    ...lights.map(light => dimmed(light, 'intensity', level)),
+    ...[...glowing].map(material => dimmed(material, 'emissiveIntensity', glow)),
+  ]
+  return () => brighten.forEach(back => back())
 }
 
 export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
@@ -88,6 +93,8 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   scene.background = paper
   const fog = new THREE.Fog(paper, 30, 110)
   scene.fog = fog
+  scene.onBeforeRender = () => { undressing.push(dress()) }
+  scene.onAfterRender = () => undressing.pop()?.()
 
   const environment = new THREE.PMREMGenerator(renderer)
   scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture
@@ -110,7 +117,9 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   let daylight: Daylight = 'auto'
   let backdrops: THREE.Object3D[] = []
-  let unlit: ReturnType<typeof unlitIn> = []
+  let unlit: THREE.MeshBasicMaterial[] = []
+  let dressed = false
+  const undressing: (() => void)[] = []
   const centre = new THREE.Vector3()
   let reach = 10
 
@@ -139,7 +148,23 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     backdrops = next
     unlit = unlitIn(backdrops)
     scene.fog = backdrops.length ? null : fog
-    setDaylight(daylight)
+    onChange()
+  }
+
+  function dress() {
+    if (dressed) return () => {}
+    dressed = true
+    const look = light()
+    const byDay = unlit.map(({ color }) => color.clone())
+    for (const { color, userData } of unlit) {
+      if (userData.evening && look === lights.evening) color.set(userData.evening)
+      else color.multiply(new THREE.Color(look.backdrop))
+    }
+    const before = unlit
+    return () => {
+      before.forEach(({ color }, index) => color.copy(byDay[index]))
+      dressed = false
+    }
   }
 
   function setDaylight(next: Daylight) {
@@ -152,10 +177,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     sky.groundColor.set(look.ground)
     sky.intensity = look.fill
     scene.environmentIntensity = look.environment
-    for (const { material, byDay, byNight } of unlit) {
-      if (byNight && look === lights.evening) material.color.set(byNight)
-      else material.color.set(look.backdrop).multiply(byDay)
-    }
     placeSun()
     onChange()
   }
@@ -195,6 +216,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     const veil = veils.length ? photographVeil(renderer, scene, camera, veils, width, height) : undefined
 
     const brighten = dimLamps(scene, look.traced.lamps, look.traced.glow)
+    const undressAfter = dress()
     const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
     const disc = softSun(look.sun, look.traced.sun, look.from, centre)
     scene.add(disc)
@@ -208,6 +230,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     return {
       look: { veil, veilLight: scale, brightness: look.traced.brightness },
       restore() {
+        undressAfter()
         brighten()
         scene.remove(disc)
         for (const object of hidden) object.visible = true

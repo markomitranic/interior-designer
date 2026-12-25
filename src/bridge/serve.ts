@@ -1,28 +1,31 @@
 import { readFile, type Folder } from '../folder/files'
 
-type Mount = { root: Folder, fallback: Folder | null, served: Set<string>, missing: Set<string> }
+type Mount = { root: Folder, fallback: Folder | null, modules: Map<string, string>, asked: Map<string, string | null> }
 
-const mounts = new Map<number, Mount>()
+const mounts: Mount[] = []
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-const decode = (part: string) => part.replace(/(%[0-9a-f]{2})+/gi, decodeURIComponent)
+export const decodePath = (path: string) => path.replace(/(%[0-9a-f]{2})+/gi, decodeURIComponent)
 
-async function respond(path: string) {
-  const [, , version, ...rest] = path.split('/')
-  const relative = rest.map(decode).join('/')
-  const mount = mounts.get(Number(version))
+export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
-  const file = mount && await readFile(mount.root, relative)
-    .catch(() => mount.fallback ? readFile(mount.fallback, relative) : null)
+export const stampOf = ({ lastModified, size }: File) => `${lastModified}:${size}`
+
+async function respond(url: string) {
+  const [, , number, ...rest] = url.split('/')
+  const path = decodePath(rest.join('/'))
+  const mount = mounts[Number(number)]
+  const module = mount?.modules.get(path)
+  if (module !== undefined) return { status: 200, body: module }
+
+  const file = mount && await readFile(mount.root, path)
+    .catch(() => mount.fallback ? readFile(mount.fallback, path) : null)
     .catch(() => null)
 
-  if (!file) {
-    mount?.missing.add(relative)
-    return { status: 404, body: `${relative} is not in this project.` }
-  }
+  mount?.asked.set(path, file ? stampOf(file) : null)
+  if (!file) return { status: 404, body: `${path} is not in this project.` }
 
-  mount.served.add(relative)
   return { status: 200, body: await file.arrayBuffer() }
 }
 
@@ -45,9 +48,12 @@ export async function startServing() {
   }
 }
 
-export function mount(version: number, root: Folder, fallback: Folder | null = null) {
-  const served = new Set<string>()
-  const missing = new Set<string>()
-  mounts.set(version, { root, fallback, served, missing })
-  return { url: `/project/${version}/`, served, missing }
+export function mount(root: Folder, { fallback = null, modules = new Map() }: Partial<Pick<Mount, 'fallback' | 'modules'>> = {}) {
+  const asked: Mount['asked'] = new Map()
+  const number = mounts.push({ root, fallback, modules, asked }) - 1
+  return { number, asked }
 }
+
+export const addressOf = (number: number, path: string) => `/project/${number}/${encodePath(path)}`
+
+export const numberIn = (text = '') => Number([...text.matchAll(/\/project\/(\d+)\//g)].at(-1)?.[1] ?? NaN)

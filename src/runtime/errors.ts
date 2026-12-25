@@ -38,12 +38,12 @@ async function findSyntaxError(root: Folder) {
   return null
 }
 
-export async function describeError(thrown: unknown, root: Folder, missing: Set<string>): Promise<SceneError> {
+export async function describeError(thrown: unknown, root: Folder, missing: string[]): Promise<SceneError> {
   const error = thrown instanceof Error ? thrown : new Error(String(thrown))
   const stack = error.stack ? cleanStack(error.stack) : null
   const message = error.message.replace(projectUrl, '')
 
-  const missingModule = [...missing].find(isModule)
+  const missingModule = missing.find(isModule)
   if (missingModule === 'scene.js') {
     return { message: 'There is no scene.js in this folder yet.', file: null, line: null, column: null, stack: null }
   }

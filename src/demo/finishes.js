@@ -1,3 +1,4 @@
+import { finishes } from 'interior-designer'
 import { oak, oakFloor } from './materials.js'
 
 const picture = file => new URL(`./assets/${file}.webp`, import.meta.url)
@@ -18,7 +19,7 @@ const palet = (design, [first, second], where) => ({
   links: { Palet: `https://palet.shop/shop?design=${design.replaceAll(' ', '-')}&color-1=${first}&color-2=${second}` },
 })
 
-export const walls = {
+const walls = {
   Paint: {
     'Klint 27 Oatmilk': klint('oatmilk', '#f2efe4', 'White with a hint of yellow.'),
     'Klint 92 Hygge': klint('hygge', '#f1e9dc', 'The lightest beige, with a touch of red. For dim rooms and rooms that face north.'),
@@ -50,7 +51,7 @@ export const walls = {
   },
 }
 
-export const floors = {
+const floors = {
   Wood: {
     'Oak planks': { material: oakFloor, note: 'What the room has now.' },
     'Herringbone parquet': {
@@ -76,3 +77,5 @@ export const floors = {
     },
   },
 }
+
+export const shelves = await finishes({ walls, floors })

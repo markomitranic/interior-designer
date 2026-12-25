@@ -1,21 +1,26 @@
 import * as THREE from 'three'
 import * as kit from '../kit'
-import { mount } from '../bridge/serve'
+import { mount, numberIn } from '../bridge/serve'
 import type { Folder } from '../folder/files'
 import { describeError, type SceneError } from './errors'
+import { createKeeper } from './keep'
+import { createLinker, type Log } from './link'
+import { constantsIn } from './units'
 
-export type Log = { level: 'log' | 'info' | 'warn' | 'error', text: string }
+export type { Log }
 
-export type Loaded =
-  | { ok: true, model: THREE.Object3D, served: Set<string>, logs: Log[] }
-  | { ok: false, error: SceneError, logs: Log[] }
+type Heard = Log & { by: number }
+
+type Outcome = { made: unknown } | { thrown: unknown }
+
+type Result = { ok: true, model: THREE.Object3D } | { ok: false, error: SceneError }
+
+export type Loaded = Result & { served: () => Set<string>, logs: Log[], alwaysRemade: string[] }
 
 const PATIENCE_MS = 20_000
 
 globalThis.__three = THREE
 globalThis.__kit = kit
-
-let version = 0
 
 function format(value: unknown) {
   if (typeof value === 'string') return value
@@ -38,38 +43,92 @@ function giveUp() {
   return { expired, cancel: () => clearTimeout(timer) }
 }
 
-async function build(url: string) {
-  const module = await import(/* @vite-ignore */ `${url}scene.js`)
+async function build(number: number) {
+  const module = await import(/* @vite-ignore */ `/project/${number}/scene.js`)
   return typeof module.default === 'function' ? await module.default() : module.default
 }
 
-function captureConsole(logs: Log[]) {
+function captureConsole(heard: Heard[]) {
   const { log, info, warn, error } = console
+  const { stackTraceLimit } = Error
+  Error.stackTraceLimit = Infinity
 
-  console.log = (...values) => { logs.push({ level: 'log', text: values.map(format).join(' ') }); log(...values) }
-  console.info = (...values) => { logs.push({ level: 'info', text: values.map(format).join(' ') }); info(...values) }
-  console.warn = (...values) => { logs.push({ level: 'warn', text: values.map(format).join(' ') }); warn(...values) }
-  console.error = (...values) => { logs.push({ level: 'error', text: values.map(format).join(' ') }); error(...values) }
+  const hear = (level: Log['level'], pass: (...values: unknown[]) => void) => (...values: unknown[]) => {
+    heard.push({ level, text: values.map(format).join(' '), by: numberIn(new Error().stack) })
+    pass(...values)
+  }
 
-  return () => Object.assign(console, { log, info, warn, error })
+  console.log = hear('log', log)
+  console.info = hear('info', info)
+  console.warn = hear('warn', warn)
+  console.error = hear('error', error)
+
+  return () => {
+    Object.assign(console, { log, info, warn, error })
+    Error.stackTraceLimit = stackTraceLimit
+  }
 }
 
-export async function loadScene(root: Folder, fallback: Folder | null): Promise<Loaded> {
-  const { url, served, missing } = mount(++version, root, fallback)
-  const logs: Log[] = []
-  const restore = captureConsole(logs)
+async function run(number: number, heard: Heard[]): Promise<Outcome> {
+  const restore = captureConsole(heard)
   const patience = giveUp()
 
   try {
-    const made = await Promise.race([build(url), patience.expired])
-    if (made?.isObject3D) return { ok: true, model: made, served, logs }
-
-    const message = 'scene.js must export default a THREE.Object3D, or a function that returns one.'
-    return { ok: false, error: { message, file: 'scene.js', line: null, column: null, stack: null }, logs }
+    return { made: await Promise.race([build(number), patience.expired]) }
   } catch (thrown) {
-    return { ok: false, error: await describeError(thrown, root, missing), logs }
+    return { thrown }
   } finally {
     patience.cancel()
     restore()
+  }
+}
+
+const isModel = (made: unknown): made is THREE.Object3D => (made as THREE.Object3D | null)?.isObject3D === true
+
+async function resultOf(outcome: Outcome, root: Folder, missing: string[]): Promise<Result> {
+  if ('thrown' in outcome) return { ok: false, error: await describeError(outcome.thrown, root, missing) }
+  if (isModel(outcome.made)) return { ok: true, model: outcome.made }
+
+  const message = 'scene.js must export default a THREE.Object3D, or a function that returns one.'
+  return { ok: false, error: { message, file: 'scene.js', line: null, column: null, stack: null } }
+}
+
+const withoutSource = (heard: Heard[]) => heard.map(({ level, text }): Log => ({ level, text }))
+
+export async function loadScene(root: Folder, fallback: Folder | null): Promise<Loaded> {
+  const { number, asked } = mount(root, { fallback })
+  const heard: Heard[] = []
+  const pathsWhere = (isThere: boolean) => [...asked].flatMap(([path, stamp]) => (stamp !== null) === isThere ? [path] : [])
+
+  const outcome = await run(number, heard)
+  return { ...await resultOf(outcome, root, pathsWhere(false)), served: () => new Set(pathsWhere(true)), logs: withoutSource(heard), alwaysRemade: [] }
+}
+
+export function createLoader(root: Folder, hold: () => () => void) {
+  const linker = createLinker(root)
+  const keeper = createKeeper(hold, linker.isShared)
+  globalThis.__swap = { loaded: linker.loaded, keep: keeper.keep }
+
+  const loadWhole = async ({ message }: Error) => ({ ...await loadScene(root, null), alwaysRemade: [`everything, because ${message}`] })
+
+  return async function load(): Promise<Loaded> {
+    const linked = await linker.link().catch((error: Error) => error)
+    if (linked instanceof Error) return loadWhole(linked)
+
+    const { number, used, reused, waits, settings, served } = linked
+    const heard: Heard[] = []
+    keeper.start(!waits, heard, settings)
+    const outcome = await run(number, heard)
+    const changed = linker.forgetChanged(used)
+    const isStale = changed.some(module => reused.has(module))
+    keeper.finish(!isStale && 'made' in outcome && isModel(outcome.made))
+
+    for (const { by, ...log } of heard) linker.madeBy(by)?.said.push(log)
+    if (isStale) return load()
+    if ('thrown' in outcome && outcome.thrown instanceof SyntaxError) return loadWhole(outcome.thrown)
+
+    if ('thrown' in outcome && outcome.thrown instanceof Error) outcome.thrown.stack = linker.whereNow(outcome.thrown.stack ?? '')
+    const logs = [...used.flatMap(({ said }) => said), ...withoutSource(heard.filter(({ by }) => !linker.madeBy(by)))]
+    return { ...await resultOf(outcome, root, []), served, logs, alwaysRemade: [...waits ? ['scene.js: every piece, because it waits for something'] : [], ...changed.map(({ unit }) => constantsIn(unit))] }
   }
 }

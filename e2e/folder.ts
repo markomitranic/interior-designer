@@ -13,6 +13,7 @@ export type Status = {
   renderedAt: string
   error?: { message: string, file: string | null, line: number | null, column: number | null }
   logs: { level: string, text: string }[]
+  alwaysRemade?: string[]
   decisions?: { name: string, options: string[], todo?: string }[]
   objects?: { name: string, type: string, centre: number[], size: number[], level?: number, props?: Record<string, boolean | number | string> }[]
   storage?: { name: string, size: number[] }[]

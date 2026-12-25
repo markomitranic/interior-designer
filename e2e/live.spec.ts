@@ -111,6 +111,7 @@ export default async function build() {
   expect(status.ok).toBe(true)
   expect(status.objects?.[0].name).toBe('Table top')
   expect(status.logs).toContainEqual({ level: 'log', text: 'texture 4' })
+  expect(status.alwaysRemade).toEqual(['scene.js: every piece, because it waits for something'])
 })
 
 test('every render leaves pictures for the agent', async ({ page }) => {

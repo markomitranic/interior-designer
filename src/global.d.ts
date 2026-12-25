@@ -11,3 +11,7 @@ interface Window {
 
 declare var __three: typeof import('three')
 declare var __kit: typeof import('./kit')
+declare var __swap: {
+  loaded: (url: string, read: () => Record<string, unknown>) => void
+  keep: (address: string, make: (...args: unknown[]) => unknown) => unknown
+}

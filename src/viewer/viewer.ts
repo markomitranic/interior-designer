@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { discard, fieldsOf, propsOf, type Props } from '../kit/adjustable'
 import { placement, type Layout, type Placement } from '../studio/layout'
+import { remember } from '../runtime/keep'
 import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
@@ -145,18 +146,24 @@ function isNamedIn({ objects }: Layout, object: THREE.Object3D) {
   return false
 }
 
-function release(root: THREE.Object3D) {
-  root.traverse(node => {
-    const mesh = node as THREE.Mesh
-    mesh.geometry?.dispose()
+type Disposable = { dispose: () => void }
 
-    for (const material of [mesh.material].flat()) if (material) releaseMaterial(material)
+function resourcesOf(roots: THREE.Object3D[], loose: THREE.Material[]) {
+  const materials = new Set(loose)
+  const resources = new Set<Disposable>()
+
+  for (const root of roots) root.traverse(node => {
+    const { geometry, material } = node as THREE.Mesh
+    if ('dispose' in node) resources.add(node as THREE.Object3D & Disposable)
+    if (geometry) resources.add(geometry)
+    for (const each of [material].flat()) if (each) materials.add(each)
   })
-}
 
-function releaseMaterial(material: THREE.Material) {
-  for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) (value as THREE.Texture).dispose()
-  material.dispose()
+  for (const material of materials) {
+    resources.add(material)
+    for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) resources.add(value as THREE.Texture)
+  }
+  return resources
 }
 
 export function createViewer(canvas: HTMLCanvasElement) {
@@ -235,7 +242,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   let highlighted: THREE.Object3D[] = []
   let contacts: Contact[] = []
   let tracing = false
-  const portraits = createPortraits({ renderer, environment: scene.environment, find: uncut, busy: () => tracing || arrange.isHolding() || performance.now() - shown.movedAt < PORTRAITS_WAIT_MS })
+  const portraits = createPortraits({ renderer, environment: scene.environment, original: pieces.original, find: uncut, busy: () => tracing || arrange.isHolding() || performance.now() - shown.movedAt < PORTRAITS_WAIT_MS })
 
   function uncut(name: string) {
     walls?.raise()
@@ -307,6 +314,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return !still
   }
 
+  const resourcesInUse = () => resourcesOf(model ? [model, ...pieces.stowed()] : [], paint.materials())
+
+  let leftovers: Disposable[] = []
+
+  function sweep() {
+    leftovers.forEach(resource => resource.dispose())
+    leftovers = []
+  }
+
   let playedAt = 0
 
   function play(now: number) {
@@ -359,6 +375,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
     })
+    sweep()
   }
 
   const storeyOn = (level: number) => storeys.find(storey => storey.level === level)!
@@ -412,16 +429,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function show(next: THREE.Object3D, layout: Layout) {
     const first = !model
-
-    if (model) {
-      scene.remove(model)
-      walls?.dispose()
-      paint.bareAgain()
-      release(model)
-      paint.materials().forEach(releaseMaterial)
-      pieces.stowed().forEach(release)
-      portraits.forget()
-    }
+    walls?.raise()
+    const before = resourcesInUse()
+    paint.bareAgain()
+    const cut = walls
+    if (model) scene.remove(model)
 
     shade(next)
     pace.restart()
@@ -434,6 +446,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const arranged = pieces.load(next, layout, storeys)
     props = layout.props
     const finishesFit = paint.load(next, object => isBuilt(object) && !inBackdrop(object))
+    const after = resourcesInUse()
+    leftovers.push(...[...before].filter(resource => !after.has(resource)), ...cut ? [cut] : [])
     paint.apply(layout.paint)
 
     const backdrops: THREE.Object3D[] = []
@@ -450,6 +464,20 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (first) navigation.reset(house(), floor(), false)
 
     return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), finishesFit, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
+  }
+
+  function hold() {
+    walls?.raise()
+    const putBack = remember(model ? [model, ...pieces.stowed()] : [])
+    paint.bareAgain()
+    pieces.clearCopies()
+    return () => {
+      putBack()
+      if (model) scene.add(model)
+      paint.wear()
+      reveal()
+      invalidate()
+    }
   }
 
   function changeFloor(line: number) {
@@ -808,10 +836,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     portraits.dispose()
     stage.dispose()
     walls?.dispose()
-    paint.bareAgain()
-    if (model) release(model)
-    paint.materials().forEach(releaseMaterial)
-    pieces.stowed().forEach(release)
+    sweep()
+    for (const resource of resourcesInUse()) resource.dispose()
     films.forEach(film => film.dispose())
     darkroom.dispose()
     mirrors.dispose()
@@ -821,6 +847,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   return {
     show,
+    hold,
     setLevel,
     setChoices(next: Choices) {
       choices = next

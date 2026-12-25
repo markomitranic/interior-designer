@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { decide, finishes } from 'interior-designer'
-import { floors, walls } from './finishes.js'
+import { decide } from 'interior-designer'
+import { shelves } from './finishes.js'
 import { room } from './room.js'
 import { yard } from './yard.js'
 import { soderhamn } from './furniture/sofa.js'
@@ -15,7 +15,7 @@ import { ceramicBowl, fiddleLeafFig, lohalsRug, prints, stonewareVase } from './
 
 const home = new THREE.Group()
 home.name = 'Living and dining room'
-home.userData.finishes = await finishes({ walls, floors })
+home.userData.finishes = shelves
 
 home.add(
   ...room(),

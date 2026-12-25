@@ -4,7 +4,7 @@ import { readFile, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
 import type { Fields, Value } from '../kit/adjustable'
 import { excerpt, type SceneError } from '../runtime/errors'
-import { loadScene, type Log } from '../runtime/load'
+import { createLoader, loadScene, type Log } from '../runtime/load'
 import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
@@ -157,7 +157,7 @@ function toggled(selected: string[], members: string[]) {
   return [...selected, ...members.filter(name => !selected.includes(name))]
 }
 
-type Loaded = { logs: Log[], levels: number[], decisions: Decision[], served: Set<string> }
+type Loaded = { logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], served: () => Set<string> }
 
 export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
@@ -209,11 +209,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const viewer = createViewer(canvas)
   viewer.chooseQuality(store.get().quality)
+  const loadLive = createLoader(folder, viewer.hold)
   let layout = emptyLayout
   let filed = { layout: emptyLayout, text: '' }
   let past: Layout[] = []
   let future: Layout[] = []
-  let loaded: Loaded = { logs: [], levels: [], decisions: [], served: new Set() }
+  let loaded: Loaded = { logs: [], alwaysRemade: [], levels: [], decisions: [], served: () => new Set() }
   let findings: Arranged = { unplaced: [], guessed: {}, misfits: {} }
   let folding = false
   let settlements = 0
@@ -508,18 +509,16 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   async function build(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
     const settlementsBefore = settlements
-    const result = await loadScene(root, fallback)
-    const read = await readLayout(root)
-    await Promise.all([choicesReady, todosReady])
-    if (disposed) return null
-
-    const fail = async (error: SceneError) => {
+    const [read] = await Promise.all([readLayout(root), choicesReady, todosReady])
+    const fail = async (error: SceneError, logs: Log[]) => {
       store.set({ error: { ...error, excerpt: await excerpt(root, error) } })
-      return { ok: false as const, error, logs: result.logs }
+      return { ok: false as const, error, logs }
     }
 
-    if (!result.ok) return fail(result.error)
-    if (read.error) return fail(read.error)
+    if (read.error) return fail(read.error, [])
+    const result = preview ? await loadScene(root, fallback) : await loadLive()
+    if (disposed) return null
+    if (!result.ok) return fail(result.error, result.logs)
     if (!preview) adopt(read.layout, read.text)
 
     const shown = viewer.show(result.model, preview ? read.layout : layout)
@@ -546,7 +545,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const mistyped = shown.unknownTypes.map((text): Log => ({ level: 'warn', text: `userData.type is one of ${types.map(type => `'${type}'`).join(', ')}, but it isn’t on ${text}.` }))
     const bent = shown.bentMirrors.map((name): Log => ({ level: 'warn', text: `userData.mirror only works on flat glass, but part of “${name}” that has it is curved or thicker than 2 cm. Give the glass its own mesh and material.` }))
-    const unusable: Log[] = shown.finishesFit ? [] : [{ level: 'warn', text: 'userData.finishes isn’t what finishes makes, so the Walls & floors tab is empty. Use home.userData.finishes = await finishes({ walls: { … }, floors: { … } }) from \'interior-designer\'.' }]
+    const unusable: Log[] = shown.finishesFit ? [] : [{ level: 'warn', text: 'userData.finishes isn’t what finishes makes, so the Walls & floors tab is empty. Make it with await finishes({ walls: { … }, floors: { … } }) from \'interior-designer\', in a file of its own.' }]
     return { ...result, logs: [...result.logs, ...mistyped, ...bent, ...unusable], levels: shown.levels, decisions: shown.decisions }
   }
 
@@ -560,7 +559,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       return
     }
 
-    loaded = { logs: result.logs, levels: result.levels, decisions: result.decisions, served: result.served }
+    loaded = { logs: result.logs, alwaysRemade: result.alwaysRemade, levels: result.levels, decisions: result.decisions, served: result.served }
     await record(sources, false)
   }
 
@@ -595,7 +594,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       surfaces: viewer.surfaces(),
       finishes: { walls: finishesOn('walls'), floors: finishesOn('floors') },
       storage: viewer.stored(),
-      unused: await unusedIn(folder, served),
+      unused: await unusedIn(folder, served()),
     })
   }
 

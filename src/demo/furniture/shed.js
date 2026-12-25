@@ -9,7 +9,7 @@ const FOOTING = 0.08
 const OVERHANG = 0.08
 
 function plank([width, height, depth], [x, bottom, z]) {
-  return metric(new THREE.BoxGeometry(width, height, depth)).translate(x, bottom + height / 2, z)
+  return metric(new THREE.BoxGeometry(width, height, depth), [x, bottom, z]).translate(x, bottom + height / 2, z)
 }
 
 function clad(span, top, openings, lay) {
@@ -77,7 +77,7 @@ export function leanToShed(name, [x, z], { width, depth, high, low }, turn) {
   }
 
   const barge = side => {
-    const mesh = new THREE.Mesh(metric(new THREE.BoxGeometry(0.022, 0.12, run + 0.02)), look.tarredBoards)
+    const mesh = new THREE.Mesh(metric(new THREE.BoxGeometry(0.022, 0.12, run + 0.02), [side, 0, 0]), look.tarredBoards)
     mesh.rotation.x = pitch
     mesh.position.set(side * (width / 2 + OVERHANG + BOARD.thick + 0.011), (high + low) / 2 - 0.01, (OVERHANG - 0.02) / 2)
     return mesh

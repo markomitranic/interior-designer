@@ -248,8 +248,11 @@ export function createPieces() {
     return Object.entries(layout).flatMap(([name, place]) => place.stowed ? originals.get(name)?.object ?? [] : [])
   }
 
+  const clearCopies = () => copies.forEach(copy => copy.removeFromParent())
+
   return {
     load,
+    clearCopies,
     arrange,
     adjust: (props: Layout['props']) => withStrays(fitAll(props), props),
     pieceOf,

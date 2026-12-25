@@ -109,11 +109,11 @@ const SKAGEN = { module: 1.5, pitch: 0.1, post: 0.07, gatePost: 0.09, gatePitch:
 function picket(x) {
   const { width, thick, tall, tip, lift } = STAVE
   const shape = new THREE.Shape([[-width / 2, 0], [width / 2, 0], [width / 2, tall - tip], [0, tall], [-width / 2, tall - tip]].map(([u, v]) => new THREE.Vector2(u, v)))
-  return metric(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false })).translate(x, lift, 0)
+  return metric(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }), [x, lift, 0]).translate(x, lift, 0)
 }
 
 function board([width, height, depth], [x, y, z], turn = 0) {
-  return metric(new THREE.BoxGeometry(width, height, depth)).rotateZ(turn).translate(x, y, z).toNonIndexed()
+  return metric(new THREE.BoxGeometry(width, height, depth), [x, y, z]).rotateZ(turn).translate(x, y, z).toNonIndexed()
 }
 
 function post(x, size, z) {

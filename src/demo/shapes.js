@@ -3,9 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const AXES = ['x', 'y', 'z']
-let grainShift = 0
 
-export function metric(geometry) {
+export function metric(geometry, [x, y, z] = [0, 0, 0]) {
   geometry.computeBoundingBox()
   const size = geometry.boundingBox.getSize(new THREE.Vector3())
   const position = geometry.attributes.position
@@ -13,7 +12,7 @@ export function metric(geometry) {
   const uv = geometry.attributes.uv
   const point = new THREE.Vector3()
   const facing = new THREE.Vector3()
-  const shift = (grainShift++ * 0.618) % 1 * 3
+  const shift = THREE.MathUtils.euclideanModulo(Math.sin(size.length() + x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453, 3)
 
   for (let index = 0; index < position.count; index++) {
     point.fromBufferAttribute(position, index)
@@ -28,13 +27,13 @@ export function metric(geometry) {
 }
 
 export function block([width, height, depth], [x, bottom, z], material) {
-  const mesh = new THREE.Mesh(metric(new THREE.BoxGeometry(width, height, depth)), material)
+  const mesh = new THREE.Mesh(metric(new THREE.BoxGeometry(width, height, depth), [x, bottom, z]), material)
   mesh.position.set(x, bottom + height / 2, z)
   return mesh
 }
 
 export function soft([width, height, depth], [x, bottom, z], material, radius = 0.04) {
-  const mesh = new THREE.Mesh(metric(new RoundedBoxGeometry(width, height, depth, 4, radius)), material)
+  const mesh = new THREE.Mesh(metric(new RoundedBoxGeometry(width, height, depth, 4, radius), [x, bottom, z]), material)
   mesh.position.set(x, bottom + height / 2, z)
   return mesh
 }

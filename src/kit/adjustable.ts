@@ -84,6 +84,8 @@ function geometriesOf(object: THREE.Object3D) {
   return geometries
 }
 
+export const builtOf = (object: THREE.Object3D) => recipes.get(object)?.built ?? null
+
 export const isAdjustable = (object: THREE.Object3D) => recipes.has(object)
 
 export const fieldsOf = (object: THREE.Object3D) => recipes.get(object)?.fields ?? null

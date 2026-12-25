@@ -14,6 +14,8 @@ type Trial = { names: string[], finish: string | null }
 
 const SAMPLE = { metres: 1.2, pixels: 240 }
 
+const samples = new WeakMap<THREE.Material, Pick<Finish, 'swatch' | 'tone'>>()
+
 const isMade = (value: unknown): value is Made[] => Array.isArray(value) && value.every(finish => finish?.material?.isMaterial && finish.about)
 
 function coatOver(under: THREE.Material, { material }: Made) {
@@ -33,6 +35,9 @@ function drawnOn(size: number, draw: (pen: CanvasRenderingContext2D) => void) {
 }
 
 function sampleOf(material: THREE.Material) {
+  const known = samples.get(material)
+  if (known) return known
+
   const { color, map } = material as THREE.MeshStandardMaterial
   const picture = map?.image as CanvasImageSource | undefined
 
@@ -48,7 +53,9 @@ function sampleOf(material: THREE.Material) {
   })
 
   const [red, green, blue] = drawnOn(1, pen => pen.drawImage(canvas, 0, 0, 1, 1)).pen.getImageData(0, 0, 1, 1).data
-  return { swatch: canvas.toDataURL('image/webp', 0.9), tone: `rgb(${red}, ${green}, ${blue})` }
+  const sample = { swatch: canvas.toDataURL('image/webp', 0.9), tone: `rgb(${red}, ${green}, ${blue})` }
+  if (!map || picture) samples.set(material, sample)
+  return sample
 }
 
 const isSame = (one: Trial | null, other: Trial | null) =>
@@ -74,6 +81,7 @@ export function createPaint() {
   let paint: Paint = {}
   let trial: Trial | null = null
   let settled: Trial | null = null
+  let isWorn = false
   const bare = new Map<THREE.Mesh, Looks>()
   const coats = new Map<Made, Map<THREE.Material, THREE.Material>>()
 
@@ -84,6 +92,7 @@ export function createPaint() {
     bare.clear()
     coats.clear()
     trial = settled = null
+    isWorn = false
 
     model.traverse(object => {
       if (object.userData.paintable && counts(object)) patches.push(...patchesOf(object))
@@ -105,6 +114,7 @@ export function createPaint() {
   const chosenFor = ({ name, whole }: Surface) => paint[name] ?? paint[whole] ?? null
 
   function wear() {
+    isWorn = true
     const looks = new Map([...bare].map(([mesh, material]) => [mesh, [material].flat()]))
     for (const patch of patches) {
       const finish = finishFor(trial?.names.includes(patch.name) ? trial.finish : chosenFor(patch), patch.on)
@@ -130,7 +140,8 @@ export function createPaint() {
   }
 
   function bareAgain() {
-    for (const [mesh, material] of bare) mesh.material = material
+    if (isWorn) for (const [mesh, material] of bare) mesh.material = material
+    isWorn = false
   }
 
   function surfaceAt(hit: THREE.Intersection, direction: THREE.Vector3, on: Shelf) {
@@ -190,7 +201,8 @@ export function createPaint() {
     painted,
     misfits,
     surfaces,
-    materials: () => [...finishes.map(({ material }) => material), ...[...coats.values()].flatMap(made => [...made.values()])],
+    wear,
+    materials: () => [...finishes.map(({ material }) => material), ...[...coats.values()].flatMap(made => [...made.values()]), ...[...bare.values()].flat()],
     finishes: (): Finish[] => finishes.map(({ name, on, about, material }) => ({ name, on, about: aboutOf({ userData: { about } }), ...sampleOf(material) })),
   }
 }

@@ -7,7 +7,7 @@ import type { Decision, Described, Viewer } from '../viewer/viewer'
 import { isNote } from './todos'
 
 type Status =
-  | { ok: true, logs: Log[], levels: number[], decisions: Decision[], objects: Described[], surfaces: ReturnType<Viewer['surfaces']>, finishes: Record<Shelf, string[]>, storage: Pick<Described, 'name' | 'size'>[], unused: string[] }
+  | { ok: true, logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], objects: Described[], surfaces: ReturnType<Viewer['surfaces']>, finishes: Record<Shelf, string[]>, storage: Pick<Described, 'name' | 'size'>[], unused: string[] }
   | { ok: false, error: SceneError, logs: Log[] }
 
 const toMillimetre = (_: string, value: unknown) => typeof value === 'number' ? Math.round(value * 1000) / 1000 : value

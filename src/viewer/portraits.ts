@@ -14,6 +14,7 @@ const PAPER = '#dce6d1'
 type Options = {
   renderer: THREE.WebGLRenderer
   environment: THREE.Texture | null
+  original: (name: string) => THREE.Object3D | null
   find: (name: string) => THREE.Object3D | null
   busy: () => boolean
 }
@@ -34,6 +35,12 @@ function boxOf(object: THREE.Object3D) {
   return box
 }
 
+function lookOf(object: THREE.Object3D | null) {
+  const ids: string[] = []
+  object?.traverse(node => { ids.push(node.uuid, ...[(node as THREE.Mesh).material ?? []].flat().map(({ uuid }) => uuid)) })
+  return ids.join()
+}
+
 function frame(object: THREE.Object3D) {
   const sphere = boxOf(object).getBoundingSphere(new THREE.Sphere())
   const camera = new THREE.PerspectiveCamera(LENS, 1, 0.01, 200)
@@ -43,7 +50,7 @@ function frame(object: THREE.Object3D) {
   return camera
 }
 
-export function createPortraits({ renderer, environment, find, busy }: Options) {
+export function createPortraits({ renderer, environment, original, find, busy }: Options) {
   const studio = new THREE.Scene()
   studio.environment = environment
   studio.environmentIntensity = 0.55
@@ -58,15 +65,15 @@ export function createPortraits({ renderer, environment, find, busy }: Options) 
   const output = new OutputPass()
   output.renderToScreen = false
 
-  const taken = new Map<string, Promise<string | null>>()
+  const taken = new Map<string, { look: string, picture: Promise<string | null> }>()
   let queue: Promise<unknown> = Promise.resolve()
 
   async function take(name: string) {
     while (busy()) await nextFrame()
-    const original = find(name)
-    if (!original) return null
+    const piece = find(name)
+    if (!piece) return null
 
-    const sitter = withoutLights(copyPiece(original))
+    const sitter = withoutLights(copyPiece(piece))
     delete sitter.userData.level
     sitter.position.set(0, 0, 0)
     sitter.rotation.set(0, 0, 0)
@@ -92,29 +99,28 @@ export function createPortraits({ renderer, environment, find, busy }: Options) 
   }
 
   function portrait(name: string) {
+    const look = lookOf(original(name))
     const known = taken.get(name)
-    if (known) return known
+    if (known?.look === look) return known.picture
+    if (known) forget(known.picture)
 
     const picture = queue.then(() => take(name)).catch(error => {
       console.error(error)
       return null
     })
     queue = picture
-    taken.set(name, picture)
+    taken.set(name, { look, picture })
     return picture
   }
 
-  function forget() {
-    for (const picture of taken.values()) picture.then(url => { if (url) URL.revokeObjectURL(url) })
-    taken.clear()
-  }
+  const forget = (picture: Promise<string | null>) => picture.then(url => { if (url) URL.revokeObjectURL(url) })
 
   function dispose() {
-    forget()
+    taken.forEach(({ picture }) => forget(picture))
     exposed.dispose()
     printed.dispose()
     output.dispose()
   }
 
-  return { portrait, forget, dispose }
+  return { portrait, dispose }
 }
