@@ -17,8 +17,14 @@ function edges({ width, depth, thickness }) {
   }
 }
 
+function ceiling({ width, depth, height }) {
+  const boards = named(`Ceiling – painted, ${width * 100}×${depth * 100}`, [block([width, 0.02, depth], [0, height, 0], look.paint)])
+  boards.userData.paintable = true
+  return boards
+}
+
 export function roof(size, drainAt) {
-  const { width, depth, height } = size
+  const { height } = size
   const { west, east, north, south } = edges(size)
   const across = east - west
   const along = south - north
@@ -47,7 +53,7 @@ export function roof(size, drainAt) {
     ...capping,
     gutter(size, drainAt),
     ...chimney(top),
-    block([width, 0.02, depth], [0, height, 0], look.paint),
+    ceiling(size),
   ])
 
   group.userData.type = 'roof'

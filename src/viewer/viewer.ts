@@ -16,6 +16,7 @@ import { createCarry, createLanding } from './landing'
 import { bentMirrors, createMirrors } from './mirrors'
 import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
+import { createPaint, type Finish } from './paint'
 import { createPace, FULL, type Quality } from './pace'
 import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
@@ -32,7 +33,7 @@ import { createWalls, isCutAway, type WallMode } from './walls'
 
 export { FIELD_OF_VIEW, TALL }
 
-export type { Arranged, Choices, Daylight, Decision, Item, WallMode }
+export type { Arranged, Choices, Daylight, Decision, Finish, Item, WallMode }
 
 export type Photo = 'view' | 'overview' | 'top'
 
@@ -148,12 +149,13 @@ function release(root: THREE.Object3D) {
     const mesh = node as THREE.Mesh
     mesh.geometry?.dispose()
 
-    for (const material of [mesh.material].flat()) {
-      if (!material) continue
-      for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) (value as THREE.Texture).dispose()
-      material.dispose()
-    }
+    for (const material of [mesh.material].flat()) if (material) releaseMaterial(material)
   })
+}
+
+function releaseMaterial(material: THREE.Material) {
+  for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) (value as THREE.Texture).dispose()
+  material.dispose()
 }
 
 export function createViewer(canvas: HTMLCanvasElement) {
@@ -175,6 +177,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
   const camera = () => navigation.camera()
   const pieces = createPieces()
+  const paint = createPaint()
   const landing = createLanding({ canvas, camera, pieces, storeys: () => storeys })
   const carrying = createCarry({ canvas, pieces, landing, storey: () => storeyOn(level), plot: () => grounds(), invalidate })
   const arrange = createArrange({
@@ -412,7 +415,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (model) {
       scene.remove(model)
       walls?.dispose()
+      paint.bareAgain()
       release(model)
+      paint.materials().forEach(releaseMaterial)
       pieces.stowed().forEach(release)
       portraits.forget()
     }
@@ -427,6 +432,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     decisions = findDecisions(next)
     const arranged = pieces.load(next, layout, storeys)
     props = layout.props
+    const notMaterials = paint.load(next, object => isBuilt(object) && !inBackdrop(object))
+    paint.apply(layout.paint)
 
     const backdrops: THREE.Object3D[] = []
     next.traverse(node => { if (ownType(node) === 'backdrop') backdrops.push(node) })
@@ -441,7 +448,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
-    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), notMaterials, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
   }
 
   function changeFloor(line: number) {
@@ -550,7 +557,23 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (!model) return { unplaced: [], guessed: {}, misfits: {} }
 
     props = layout.props
-    return rebuilt(() => pieces.arrange(layout))
+    return rebuilt(() => {
+      paint.apply(layout.paint)
+      return pieces.arrange(layout)
+    })
+  }
+
+  function brushAt(clientX: number, clientY: number, wholeRoom: boolean) {
+    const hit = hitAt(clientX, clientY)
+    if (!hit || !model) return []
+
+    const surface = paint.surfaceAt(hit, landing.rayAt(clientX, clientY).ray.direction)
+    return !surface ? [] : wholeRoom ? paint.inRoomOf(surface) : [surface.name]
+  }
+
+  function tryPaint(names: string[], finish: string | null) {
+    const trial = names.length ? { names, finish } : null
+    if (paint.isNew(trial)) rebuilt(() => paint.tryOn(trial))
   }
 
   function carry(name: string, onEnd: (placement: Placement | null) => void) {
@@ -784,7 +807,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     portraits.dispose()
     stage.dispose()
     walls?.dispose()
+    paint.bareAgain()
     if (model) release(model)
+    paint.materials().forEach(releaseMaterial)
     pieces.stowed().forEach(release)
     films.forEach(film => film.dispose())
     darkroom.dispose()
@@ -821,6 +846,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
     putBack: arrange.putBack,
     carry,
     portrait: portraits.portrait,
+    brushAt,
+    tryPaint,
+    painted: paint.painted,
+    unpaintable: paint.misfits,
+    surfaces: () => paint.surfaces().map(({ name, finish, box }) => ({
+      name,
+      centre: metres(box.getCenter(new THREE.Vector3())),
+      size: metres(box.getSize(new THREE.Vector3())),
+      ...(finish && { paint: finish }),
+    })),
     guides: arrange.guides,
     contacts: () => contacts,
     grabs: arrange.grabs,

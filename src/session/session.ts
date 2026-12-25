@@ -9,14 +9,14 @@ import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapsh
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks, LOOK_REQUEST } from '../studio/look'
-import { activeIn, deleteTodo, isNote, markDone, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
+import { activeIn, deleteTodo, isNote, markDone, NEW_PAINT, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, placement as placed, readLayout, stowed, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import { holders } from '../viewer/held'
 import { types } from '../viewer/types'
-import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Item, type WallMode } from '../viewer/viewer'
+import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
@@ -26,13 +26,15 @@ export type ShownError = SceneError & { excerpt: { number: number, text: string 
 
 export type Mode = 'edit' | 'view'
 
-export type Tool = 'pan' | 'select' | 'measure' | 'note'
+export type Tool = 'pan' | 'select' | 'measure' | 'note' | 'paint'
+
+export type Brush = { finish: string | null }
 
 export type Panel = 'library' | 'camera' | 'todo' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 
-export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }
+export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'paint' } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }
 
 export type Compose = { text: string, attachments: Attachment[] }
 
@@ -56,6 +58,8 @@ export type SessionState = {
   inside: boolean
   items: Item[]
   item: string | null
+  finishes: Finish[]
+  brush: Brush | null
   sidebarOpen: boolean
   fieldOfView: number
   selection: Selection | null
@@ -121,13 +125,14 @@ export function canSend(state: SessionState) {
 
 function worded(talk: Talk, text: string) {
   if (talk.at === 'piece') return `${NEW_PIECE}${text}`
+  if (talk.at === 'paint') return `${NEW_PAINT}${text}`
   if (talk.at === 'product') return `${requestFor(talk.product)}\n\n${text}`
   if (talk.at === 'decision') return `About the decision “${talk.name}”: ${text}`
   return text
 }
 
-export const activeTool = ({ ruler, talk, panning }: SessionState): Tool =>
-  panning ? 'pan' : ruler ? 'measure' : talk.at === 'placing' ? 'note' : 'select'
+export const activeTool = ({ ruler, brush, talk, panning }: SessionState): Tool =>
+  panning ? 'pan' : brush ? 'paint' : ruler ? 'measure' : talk.at === 'placing' ? 'note' : 'select'
 
 function createQueue() {
   let last: Promise<unknown> = Promise.resolve()
@@ -170,6 +175,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     inside: false,
     items: [],
     item: null,
+    finishes: [],
+    brush: null,
     sidebarOpen: localStorage.getItem(SIDEBAR_OPEN) !== 'no',
     fieldOfView: FIELD_OF_VIEW,
     selection: null,
@@ -308,7 +315,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer.highlight(objects)
     const pieces = selected.filter(isPiece).length
     const item = selection && viewer.originalOf(selection.name)
-    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0, item, ...(selected.length > 0 && { ruler: null }) })
+    store.set({ selection, selected, group, groupable: !group && pieces > 1, movable: pieces > 0, item, ...(selected.length > 0 && { ruler: null, brush: null }) })
     return selection
   }
 
@@ -404,7 +411,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     })
 
     const groups = copies.length > 1 && store.get().group ? { ...layout.groups, [freeGroupName(layout.groups)]: copies } : layout.groups
-    commit({ objects, groups, props })
+    commit({ ...layout, objects, groups, props })
     select(copies)
   }
 
@@ -431,6 +438,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function carry(item: string) {
     if (store.get().preview) return
     setPanning(false)
+    store.set({ brush: null })
 
     viewer.carry(item, placement => {
       if (!placement) return
@@ -459,6 +467,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (!guesses.length) return [...missing, ...unfit]
     return [...missing, ...unfit, { level: 'warn', text: `userData.heldBy is missing or isn’t one of ${holders.map(holder => `'${holder}'`).join(', ')}, so the app guessed. Set the right one in the code of each piece: ${guesses.join(', ')}.` }]
   }
+
+  const paintLogs = () => viewer.unpaintable().map((text): Log => ({ level: 'warn', text }))
 
   const looseLogs = () => looseIn({ decisions: loaded.decisions, todos: store.get().todos }).map(({ name }): Log =>
     ({ level: 'warn', text: `The decision “${name}” belongs to no open to-do. Give it the folder name of the to-do it answers, decide('${name}', { … }, { todo: '…' }), or build one option without decide.` }))
@@ -496,7 +506,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const isOutdated = !preview && settlements !== settlementsBefore
     const decisions = isOutdated ? store.get().decisions : shown.decisions
 
-    store.set(({ talk, todos }) => ({
+    store.set(({ talk, todos, brush }) => ({
       error: null,
       updatedAt: Date.now(),
       preview,
@@ -504,13 +514,16 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       levelNames: shown.levelNames,
       level: shown.level,
       decisions,
+      finishes: shown.finishes,
+      brush: brush && !preview && (brush.finish === null || shown.finishes.some(({ name }) => name === brush.finish)) ? brush : null,
       choices: chosenIn(decisions, saved),
       talk: talk.at === 'decision' && !looseIn({ decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
     }))
 
     const mistyped = shown.unknownTypes.map((text): Log => ({ level: 'warn', text: `userData.type is one of ${types.map(type => `'${type}'`).join(', ')}, but it isn’t on ${text}.` }))
     const bent = shown.bentMirrors.map((name): Log => ({ level: 'warn', text: `userData.mirror only works on flat glass, but part of “${name}” that has it is curved or thicker than 2 cm. Give the glass its own mesh and material.` }))
-    return { ...result, logs: [...result.logs, ...mistyped, ...bent], levels: shown.levels, decisions: shown.decisions }
+    const unusable = shown.notMaterials.map((name): Log => ({ level: 'warn', text: `userData.finishes gives “${name}” something that isn’t a THREE.Material.` }))
+    return { ...result, logs: [...result.logs, ...mistyped, ...bent, ...unusable], levels: shown.levels, decisions: shown.decisions }
   }
 
   async function reload() {
@@ -556,8 +569,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     await writeStatus(folder, {
       ok: true,
       ...reported,
-      logs: [...loaded.logs, ...arrangedLogs(findings), ...looseLogs()],
+      logs: [...loaded.logs, ...arrangedLogs(findings), ...paintLogs(), ...looseLogs()],
       objects: viewer.inventory(),
+      surfaces: viewer.surfaces(),
+      finishes: store.get().finishes.map(({ name }) => name),
       storage: viewer.stored(),
       unused: await unusedIn(folder, served),
     })
@@ -582,7 +597,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   async function preview(snapshot: Snapshot) {
     setPanning(false)
-    store.set({ ruler: null })
+    store.set({ ruler: null, brush: null })
     await show(await snapshotFolder(folder, snapshot), folder, snapshot)
   }
 
@@ -606,10 +621,27 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ ruler: { from: null } })
   }
 
+  function pickBrush(finish: string | null) {
+    const { brush, preview } = store.get()
+    if (brush?.finish === finish) return store.set({ brush: null })
+    if (preview) return
+    if (viewer.isWalking()) viewer.stopWalking()
+    setPanning(false)
+    select([])
+    putTalkAside()
+    store.set({ brush: { finish }, ruler: null })
+  }
+
+  function paint({ finish }: Brush, clientX: number, clientY: number, wholeRoom: boolean) {
+    const next = viewer.painted(viewer.brushAt(clientX, clientY, wholeRoom), finish)
+    if (JSON.stringify(next) !== JSON.stringify(layout.paint)) commit({ ...layout, paint: next })
+  }
+
   function click({ clientX, clientY, shiftKey: shift, ctrlKey }: PointerEvent) {
-    const { ruler, tape, panning } = store.get()
+    const { ruler, brush, tape, panning } = store.get()
     if (tape) store.set({ tape: null })
     if (panning) return
+    if (brush) return paint(brush, clientX, clientY, shift)
     if (ruler) return measure(ruler, clientX, clientY, { shiftKey: shift, ctrlKey })
 
     const hit = viewer.pick(clientX, clientY)
@@ -768,7 +800,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function focus(event: MouseEvent) {
-    if (viewer.isWalking() || store.get().ruler || store.get().panning) return
+    if (viewer.isWalking() || store.get().ruler || store.get().brush || store.get().panning) return
 
     const hit = viewer.pick(event.clientX, event.clientY)
     if (hit?.object) select([hit.object.name], hit.object, hit.point)
@@ -804,7 +836,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function beginTodo() {
     setPanning(false)
     if (demo) return showTodos()
-    store.set({ talk: { at: 'placing' }, ruler: null })
+    store.set({ talk: { at: 'placing' }, ruler: null, brush: null })
   }
 
   function openCamera() {
@@ -823,7 +855,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setPanning(false)
     select([])
     putTalkAside()
-    store.set({ ruler: { from: null } })
+    store.set({ ruler: { from: null }, brush: null })
   }
 
   function setTool(tool: Tool) {
@@ -843,7 +875,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       return
     }
 
-    store.set({ ruler: null })
+    store.set({ ruler: null, brush: null })
     putTalkAside()
     setPanning(tool === 'pan')
   }
@@ -858,13 +890,13 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setPanning(false)
     select([])
     putTalkAside()
-    store.set({ ruler: null })
+    store.set({ ruler: null, brush: null })
     viewer.standUp()
     viewer.walk()
   }
 
   function setPanel(panel: Panel) {
-    store.set(({ talk }) => ({ panel, talk: ['todo', 'decision', 'piece', 'product'].includes(talk.at) ? LIST : talk }))
+    store.set(({ talk }) => ({ panel, talk: ['todo', 'decision', 'piece', 'paint', 'product'].includes(talk.at) ? LIST : talk }))
   }
 
   function openSidebar(sidebarOpen: boolean) {
@@ -990,11 +1022,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       showTodos()
       goToTodo(todo)
     },
-    askForPiece() {
+    askFor(at: 'piece' | 'paint') {
       select([])
       showTodos()
-      store.set({ talk: { at: 'piece' } })
+      store.set({ talk: { at }, brush: null })
     },
+    pickBrush,
     askForProduct(product: Product) {
       if (demo) return showTodos()
       select([])

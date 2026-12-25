@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { looks } from './looks'
 import { pierce, type OpeningSpec } from './openings'
+import { sidesOf } from './parts'
 import { trace, type Path } from './plan'
-import { buildWalls, joinEnds, segmentsOf, type WallSpec } from './walls'
+import { buildWalls, joinEnds, segmentsOf, unique, type WallSpec } from './walls'
 
 export type FloorSpec = {
   name?: string
@@ -30,12 +31,15 @@ function floor(spec: FloorSpec) {
 
   const mesh = new THREE.Mesh(geometry, spec.finish ?? looks.floor)
   mesh.name = spec.name ?? 'Floor'
+  mesh.userData.paintable = true
   return mesh
 }
 
 export function house(spec: HouseSpec) {
   const defaults = { height: spec.height ?? 2.6, thickness: spec.thickness ?? 0.15 }
   const segments = (spec.walls ?? []).flatMap(wall => segmentsOf(wall, defaults))
+  const straight = segments.filter(segment => !segment.curve)
+  unique(straight.map(({ name }) => name)).forEach((name, index) => { straight[index].name = name })
   joinEnds(segments)
 
   for (const door of spec.doors ?? []) pierce(segments, door, 'door')
@@ -47,6 +51,6 @@ export function house(spec: HouseSpec) {
   if (spec.level !== undefined) group.userData.level = spec.level
   if (spec.levelName) group.userData.levelName = spec.levelName
 
-  group.add(...(spec.floors ?? []).map(floor), ...buildWalls(segments))
+  group.add(...(spec.floors ?? []).map(floor), ...buildWalls(segments, sidesOf(segments)))
   return group
 }

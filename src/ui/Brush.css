@@ -1,0 +1,8 @@
+.workspace:has(.overlays.tool-paint) .stage,
+.workspace:has(.overlays.tool-paint) .stage:active {
+  cursor: var(--brush);
+}
+
+.overlays.tool-paint .pin {
+  pointer-events: none;
+}

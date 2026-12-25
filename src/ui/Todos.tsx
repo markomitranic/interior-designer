@@ -119,6 +119,17 @@ function Compose({ session, state, demo }: { session: Session, state: SessionSta
     />
   )
 
+  if (talk.at === 'paint') return (
+    <Composer
+      session={session}
+      state={state}
+      about={<><span>New paint for the Library</span><button type="button" onClick={session.closeTodo} aria-label="Not a new paint"><X size={12} /></button></>}
+      placeholder="A colour, wallpaper, tiles or a floor. Name it, paste a link or drop a photo"
+      onPin={session.startTodo}
+      onCancel={session.closeTodo}
+    />
+  )
+
   return (
     <Composer
       session={session}

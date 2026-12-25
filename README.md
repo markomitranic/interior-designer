@@ -12,7 +12,7 @@ my-living-room/
   AGENTS.md      the guide for agents, rewritten every time the project opens
   CLAUDE.md      points Claude Code at AGENTS.md
   scene.js       export default a THREE.Object3D
-  layout.json    where every piece of furniture stands and how it is turned, which pieces are grouped, copied or stowed, and what the person set on each object
+  layout.json    where every piece of furniture stands and how it is turned, which pieces are grouped, copied or stowed, what the person set on each object, and which walls they painted
   room.js …      the sample room's other files; a new project starts as a copy of the demo
   notes/         the person's to-dos for the agent, a folder per conversation
   .studio/       written by the page: status.json, view.png, overview.png, top.png, selection.json, measurements.json, history/, listen
@@ -42,6 +42,8 @@ my-living-room/
 - Mirrors are real: glass marked `userData.mirror` shows the room as you move. The viewer draws the room a second time from behind the glass, but only the part that shows in it, only while the mirror is in sight, and for at most three mirrors at once. The code is in [`src/viewer/mirrors.ts`](src/viewer/mirrors.ts).
 - When moving around drops below 60 frames a second, the viewer lowers its quality a step, and another step below 30. Each step draws fewer pixels, simpler contact shadows and coarser mirrors. It only does so while you move, and the picture sharpens as soon as you stop. It stays at that step until you reload. The steps are in [`src/viewer/pace.ts`](src/viewer/pace.ts).
 - Library lists every piece in `layout.json` by category, with search and filters. Pieces in the model are greyed and never change place in the list, so dragging one out keeps your position. What you select opens a card at the lower left. A stowed piece is an ordinary piece with `"stowed": true`, and a copy is an entry with `"copyOf"`, so agents fill the library the same way they furnish the room. Pieces describe themselves with `userData.about`.
+- Paint is the library's second shelf: paints, wallpapers and tiles, which the agent lists in `userData.finishes`. Picking one turns the cursor into a paint roller. The wall under it shows the finish before you click, `⇧` takes the whole room, and Original brings back what the wall had. It is written as `paint` in `layout.json`, by surface, so undo and the agent work with it like with everything else. The code is in [`src/viewer/paint.ts`](src/viewer/paint.ts).
+- What a click paints is a surface: one side of a wall, inside one room. `house` works these out from the plan ([`src/kit/parts.ts`](src/kit/parts.ts)): a long wall is split where other walls meet it, its edges and window reveals are a surface of their own, and sides that meet in a corner are a room. Ceilings, slopes and half-height tiles are objects the agent marks with `userData.paintable`.
 - Searching the library can also search IKEA, below your own pieces. It asks IKEA's website search, which is not an official API, straight from the browser, and only when you press Enter or click Search IKEA. Picking a product sends your AI an ordinary to-do with its article number, size, link and photo; the AI fetches or builds the model by the recipe in the guide. Until a piece with that article number is in the library, the to-do shows there as a placeholder. The country is guessed from your time zone. The code is in [`src/studio/ikea.ts`](src/studio/ikea.ts).
 - The page's Content-Security-Policy blocks every other site, so a project someone shares can't send your files anywhere. IKEA's search and photos are the only exceptions.
 
@@ -80,5 +82,7 @@ It is a static site. On Vercel, import the repository and keep the defaults: `ve
 ## Credits
 
 The demo's trees are grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, and their leaves are made from its textures (MIT; the licence travels inside each `tree-*.glb`). Their bark comes from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0).
+
+The tiles on the demo's Paint shelf come from [ambientCG](https://ambientcg.com) (CC0), and its paint colours from [Farrow & Ball](https://www.farrow-ball.com)'s own pages.
 
 On the height scale, the corgi by Margot Michaud and the goat by Katy Lawler come from [PhyloPic](https://www.phylopic.org), and the man and the woman from [Openclipart](https://openclipart.org) (CC0).

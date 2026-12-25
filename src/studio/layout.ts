@@ -7,13 +7,16 @@ export const LAYOUT = 'layout.json'
 
 export type Placement = { at: Vector3Tuple, turn: number, copyOf?: string, stowed?: true }
 
+export type Paint = Record<string, string>
+
 export type Layout = {
   objects: Record<string, Placement>
   groups: Record<string, string[]>
   props: Record<string, Props>
+  paint: Paint
 }
 
-export const emptyLayout: Layout = { objects: {}, groups: {}, props: {} }
+export const emptyLayout: Layout = { objects: {}, groups: {}, props: {}, paint: {} }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -51,6 +54,7 @@ function parseLayout(text: string): Layout {
   const groups = isRecord(parsed.groups) ? parsed.groups : {}
   const props = isRecord(parsed.props) ? parsed.props : {}
   const lights = isRecord(parsed.lights) ? parsed.lights : {}
+  const paint = isRecord(parsed.paint) ? parsed.paint : {}
 
   return {
     objects: Object.fromEntries(Object.entries(objects)
@@ -62,6 +66,7 @@ function parseLayout(text: string): Layout {
       ...readDimmed(lights),
       ...Object.fromEntries(Object.entries(props).flatMap(([name, value]) => isRecord(value) ? [[name, readProps(value)]] : [])),
     },
+    paint: Object.fromEntries(Object.entries(paint).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
   }
 }
 
@@ -98,17 +103,18 @@ function leave(groups: Layout['groups'], stays: (name: string) => boolean): Layo
     .filter(([, members]) => members.length > 1))
 }
 
-export function without({ objects, groups, props }: Layout, names: string[]): Layout {
+export function without({ objects, groups, props, paint }: Layout, names: string[]): Layout {
   const goes = (name: string) => names.includes(name) || names.includes(objects[name]?.copyOf ?? '')
 
   return {
     objects: Object.fromEntries(Object.entries(objects).filter(([name]) => !goes(name))),
     groups: leave(groups, name => !goes(name)),
     props: Object.fromEntries(Object.entries(props).filter(([name]) => !goes(name))),
+    paint,
   }
 }
 
-export function stowed({ objects, groups, props }: Layout, names: string[]): Layout {
+export function stowed({ objects, groups, props, paint }: Layout, names: string[]): Layout {
   const isDeleted = (name: string) => names.includes(name) && Boolean(objects[name]?.copyOf)
 
   return {
@@ -117,6 +123,7 @@ export function stowed({ objects, groups, props }: Layout, names: string[]): Lay
       .map(([name, place]) => [name, names.includes(name) ? { ...place, stowed: true as const } : place])),
     groups: leave(groups, name => !names.includes(name)),
     props: Object.fromEntries(Object.entries(props).filter(([name]) => !isDeleted(name))),
+    paint,
   }
 }
 
@@ -143,7 +150,7 @@ export function placement(at: Vector3Tuple, turn: number): Placement {
 
 const name = (value: string) => JSON.stringify(value)
 
-function formatLayout({ objects, groups, props }: Layout) {
+function formatLayout({ objects, groups, props, paint }: Layout) {
   const placed = Object.entries(objects).map(([object, { at, turn, copyOf, stowed }]) => {
     const fields = [
       `"at": [${at.join(', ')}]`,
@@ -157,8 +164,11 @@ function formatLayout({ objects, groups, props }: Layout) {
   const adjusted = Object.entries(props).map(([object, values]) =>
     `    ${name(object)}: { ${Object.entries(values).map(([key, value]) => `${name(key)}: ${JSON.stringify(value)}`).join(', ')} }`)
 
+  const painted = Object.entries(paint).map(([surface, finish]) => `    ${name(surface)}: ${name(finish)}`)
+
   const section = (lines: string[]) => lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
-  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}${adjusted.length ? `,\n  "props": ${section(adjusted)}` : ''}\n}\n`
+  const optional = (title: string, lines: string[]) => lines.length ? `,\n  "${title}": ${section(lines)}` : ''
+  return `{\n  "objects": ${section(placed)},\n  "groups": ${section(grouped)}${optional('props', adjusted)}${optional('paint', painted)}\n}\n`
 }
 
 export async function writeLayout(folder: Folder, layout: Layout) {
