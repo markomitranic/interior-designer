@@ -17,6 +17,7 @@ declare module 'n8ao' {
       gammaCorrection: boolean
       autoRenderBeauty: boolean
       accumulate: boolean
+      halfRes: boolean
       depthBufferType: number
     }
     configureAOPass(depthBufferType: number, ortho: boolean): void

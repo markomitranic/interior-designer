@@ -1,0 +1,330 @@
+import * as THREE from 'three'
+
+export type Reflections = { most: number, scale: number }
+
+type Glass = { front: THREE.Plane, back: THREE.Plane, corners: THREE.Vector3[] }
+
+type Sight = { seen: boolean, frame: number, query: WebGLQuery | null }
+
+type Mirror = { mesh: THREE.Mesh, part: number, plane: THREE.Plane, corners: THREE.Vector3[], sight: Sight }
+
+type Group = { plane: THREE.Plane, mirrors: Mirror[], view: THREE.Matrix4, frame: THREE.Box2 }
+
+const THICKEST = 0.02
+const OFF_THE_GLASS = 0.001
+const MOST_PIXELS = 2_000_000
+const STEP = 256
+const MARGIN = 2
+const LAST = 1000
+const ROUND_THE_CORNER = new THREE.Vector3(0.5, 0, 0.5)
+
+const vertexShader = `
+uniform mat4 toPicture;
+varying vec4 vSpot;
+void main() {
+  vSpot = toPicture * modelMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`
+
+const fragmentShader = `
+uniform sampler2D picture;
+uniform vec3 color;
+varying vec4 vSpot;
+void main() {
+  gl_FragColor = vec4(texture2DProj(picture, vSpot).rgb * color, 1.0);
+}
+`
+
+const isMirror = (material: THREE.Material | undefined) => material?.userData.mirror === true && !material.clippingPlanes?.length
+
+const across = (box: THREE.Box3) => [box.min.x, box.max.x].flatMap(x => [box.min.y, box.max.y].flatMap(y => [box.min.z, box.max.z].map(z => new THREE.Vector3(x, y, z))))
+
+function glassIn(geometry: THREE.BufferGeometry, part: number, grouped: boolean): Glass | null {
+  const { index, attributes: { position } } = geometry
+  const total = index?.count ?? position.count
+  const ranges = grouped ? geometry.groups.filter(({ materialIndex }) => materialIndex === part) : [{ start: 0, count: total }]
+  const corner = (at: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(at) : at)
+  const points: THREE.Vector3[] = []
+  const facing = new THREE.Vector3()
+  const triangle = new THREE.Triangle()
+  let largest = 0
+
+  for (const { start, count } of ranges) {
+    for (let at = start; at + 2 < Math.min(start + count, total); at += 3) {
+      triangle.set(corner(at), corner(at + 1), corner(at + 2))
+      points.push(triangle.a.clone(), triangle.b.clone(), triangle.c.clone())
+      if (triangle.getArea() <= largest) continue
+      largest = triangle.getArea()
+      triangle.getNormal(facing)
+    }
+  }
+  if (!largest) return null
+
+  const heights = points.map(point => point.dot(facing))
+  const highest = heights.reduce((one, other) => Math.max(one, other))
+  const lowest = heights.reduce((one, other) => Math.min(one, other))
+  return {
+    front: new THREE.Plane(facing.clone(), -highest),
+    back: new THREE.Plane(facing.clone().negate(), lowest),
+    corners: across(new THREE.Box3().setFromPoints(points)),
+  }
+}
+
+const glasses = new WeakMap<THREE.BufferGeometry, Map<number, Glass | null>>()
+
+function glassOf(mesh: THREE.Mesh, part: number): Glass | null {
+  const { geometry, material, matrixWorld } = mesh
+  const known = glasses.get(geometry) ?? new Map<number, Glass | null>()
+  glasses.set(geometry, known)
+  if (!known.has(part)) known.set(part, glassIn(geometry, part, Array.isArray(material)))
+  const glass = known.get(part)
+  if (!glass) return null
+
+  mesh.updateWorldMatrix(true, false)
+  const front = glass.front.clone().applyMatrix4(matrixWorld)
+  const back = glass.back.clone().applyMatrix4(matrixWorld)
+  const isFlat = Math.abs(front.constant + back.constant) < THICKEST
+  return isFlat ? { front, back, corners: glass.corners.map(corner => corner.clone().applyMatrix4(matrixWorld)) } : null
+}
+
+function eachMirror(mesh: THREE.Mesh, visit: (part: number) => void) {
+  if (mesh.isMesh) [mesh.material].flat().forEach((material, part) => { if (isMirror(material)) visit(part) })
+}
+
+export function bentMirrors(model: THREE.Object3D) {
+  const bent = new Set<string>()
+  model.traverse(node => eachMirror(node as THREE.Mesh, part => {
+    if (glassOf(node as THREE.Mesh, part)) return
+    let named: THREE.Object3D = node
+    while (!named.name && named.parent) named = named.parent
+    bent.add(named.name)
+  }))
+  return [...bent]
+}
+
+function reflectedView(camera: THREE.PerspectiveCamera, { normal, constant }: THREE.Plane) {
+  const { x, y, z } = normal
+  const reflection = new THREE.Matrix4().set(
+    1 - 2 * x * x, -2 * x * y, -2 * x * z, -2 * x * constant,
+    -2 * x * y, 1 - 2 * y * y, -2 * y * z, -2 * y * constant,
+    -2 * x * z, -2 * y * z, 1 - 2 * z * z, -2 * z * constant,
+    0, 0, 0, 1,
+  )
+  return reflection.multiply(camera.matrixWorld).multiply(new THREE.Matrix4().makeScale(-1, 1, 1))
+}
+
+function frameOf(corners: THREE.Vector3[], lens: THREE.Matrix4) {
+  const whole = new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1))
+  const spots = corners.map(({ x, y, z }) => new THREE.Vector4(x, y, z, 1).applyMatrix4(lens))
+  if (spots.some(({ w }) => w <= 0)) return whole
+  return new THREE.Box2().setFromPoints(spots.map(({ x, y, w }) => new THREE.Vector2(x / w, y / w))).intersect(whole)
+}
+
+function clipAt(lens: THREE.Matrix4, plane: THREE.Plane, view: THREE.Matrix4) {
+  const { normal, constant } = plane.clone().applyMatrix4(view)
+  const clip = new THREE.Vector4(normal.x, normal.y, normal.z, constant)
+  const farthest = new THREE.Vector4(Math.sign(clip.x), Math.sign(clip.y), 1, 1).applyMatrix4(lens.clone().invert())
+  clip.multiplyScalar(2 / clip.dot(farthest))
+  lens.elements[2] = clip.x
+  lens.elements[6] = clip.y
+  lens.elements[10] = clip.z + 1
+  lens.elements[14] = clip.w
+}
+
+export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const sights = new WeakMap<THREE.Mesh, Sight>()
+  const pictures: THREE.WebGLRenderTarget[] = []
+  const silver: THREE.ShaderMaterial[] = []
+  const eye = new THREE.PerspectiveCamera()
+  eye.matrixWorldAutoUpdate = false
+  const box = new THREE.BoxGeometry()
+  const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })
+  const scouts = new THREE.Group()
+  scouts.visible = false
+  scene.add(scouts)
+  let frame = 0
+
+  function sightOf(mesh: THREE.Mesh) {
+    const sight = sights.get(mesh) ?? { seen: true, frame, query: null }
+    sights.set(mesh, sight)
+    return sight
+  }
+
+  function look(sight: Sight) {
+    if (sight.query && gl.getQueryParameter(sight.query, gl.QUERY_RESULT_AVAILABLE)) {
+      sight.seen = gl.getQueryParameter(sight.query, gl.QUERY_RESULT)
+      gl.deleteQuery(sight.query)
+      sight.query = null
+    }
+    if (sight.frame < frame - 1) sight.seen = true
+    sight.frame = frame
+  }
+
+  function mirrorsBefore(camera: THREE.Camera) {
+    const from = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)
+    const inView = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const mirrors: Mirror[] = []
+
+    scene.traverseVisible(node => eachMirror(node as THREE.Mesh, part => {
+      const mesh = node as THREE.Mesh
+      const glass = glassOf(mesh, part)
+      const plane = glass && [glass.front, glass.back].find(side => side.distanceToPoint(from) > OFF_THE_GLASS)
+      if (!plane || !inView.intersectsBox(new THREE.Box3().setFromPoints(glass.corners))) return
+      mirrors.push({ mesh, part, plane, corners: glass.corners, sight: sightOf(mesh) })
+    }))
+
+    return mirrors
+  }
+
+  function sortByPlane(mirrors: Mirror[], camera: THREE.PerspectiveCamera) {
+    const groups = new Map<string, Mirror[]>()
+    for (const mirror of mirrors) {
+      const { normal, constant } = mirror.plane
+      const plane = [...normal.toArray(), constant].map(value => Math.round(value * 1000)).join()
+      groups.set(plane, [...groups.get(plane) ?? [], mirror])
+    }
+
+    return [...groups.values()].map((mirrors): Group => {
+      const { plane } = mirrors[0]
+      const view = reflectedView(camera, plane)
+      const lens = camera.projectionMatrix.clone().multiply(view.clone().invert())
+      return { plane, mirrors, view, frame: frameOf(mirrors.flatMap(({ corners }) => corners), lens) }
+    })
+  }
+
+  const areaOf = ({ frame }: Group) => {
+    const { x, y } = frame.getSize(new THREE.Vector2())
+    return x * y
+  }
+
+  function pictureFor(order: number, width: number, height: number) {
+    pictures[order] ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    const picture = pictures[order]
+    if (picture.width < width || picture.height < height) {
+      picture.setSize(Math.max(picture.width, Math.ceil(width / STEP) * STEP), Math.max(picture.height, Math.ceil(height / STEP) * STEP))
+    }
+    picture.viewport.set(0, 0, width, height)
+    picture.scissor.set(0, 0, width, height)
+    picture.scissorTest = true
+    return picture
+  }
+
+  function photograph({ plane, view, frame }: Group, camera: THREE.PerspectiveCamera, order: number, screen: THREE.Vector2, scale: number) {
+    const size = frame.getSize(new THREE.Vector2())
+    const wanted = size.clone().multiply(screen).multiplyScalar(0.5)
+    wanted.multiplyScalar(Math.min(scale, Math.sqrt(MOST_PIXELS / (wanted.x * wanted.y)))).ceil()
+    const picture = pictureFor(order, wanted.x + MARGIN * 2, wanted.y + MARGIN * 2)
+    const middle = frame.getCenter(new THREE.Vector2())
+    const spread = new THREE.Vector2(2 / size.x * wanted.x / picture.viewport.z, 2 / size.y * wanted.y / picture.viewport.w)
+
+    eye.matrixWorld.copy(view)
+    eye.matrixWorldInverse.copy(view).invert()
+    eye.far = camera.far
+    eye.projectionMatrix.copy(camera.projectionMatrix)
+    clipAt(eye.projectionMatrix, new THREE.Plane(plane.normal, plane.constant - OFF_THE_GLASS), eye.matrixWorldInverse)
+    eye.projectionMatrix.premultiply(new THREE.Matrix4().set(
+      spread.x, 0, 0, -middle.x * spread.x,
+      0, spread.y, 0, -middle.y * spread.y,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ))
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
+
+    renderer.setRenderTarget(picture)
+    renderer.render(scene, eye)
+
+    const { z: width, w: height } = picture.viewport
+    const toPicture = new THREE.Matrix4().set(
+      width / picture.width / 2, 0, 0, width / picture.width / 2,
+      0, height / picture.height / 2, 0, height / picture.height / 2,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
+    return { picture: picture.texture, toPicture }
+  }
+
+  function silverFor(order: number) {
+    silver[order] ??= new THREE.ShaderMaterial({
+      uniforms: { picture: { value: null }, toPicture: { value: new THREE.Matrix4() }, color: { value: new THREE.Color() } },
+      vertexShader,
+      fragmentShader,
+    })
+    return silver[order]
+  }
+
+  function scoutFor(order: number) {
+    if (scouts.children[order]) return scouts.children[order]
+    const scout = new THREE.Mesh(box, unseen)
+    scout.renderOrder = LAST
+    scout.frustumCulled = false
+    scouts.add(scout)
+    return scout
+  }
+
+  function watch({ corners, sight }: Mirror, order: number) {
+    const scout = scoutFor(order)
+    const around = new THREE.Box3().setFromPoints(corners).expandByVector(ROUND_THE_CORNER)
+    around.getCenter(scout.position)
+    around.getSize(scout.scale)
+    scout.visible = sight.query === null
+    scout.onBeforeRender = () => {
+      sight.query = gl.createQuery()
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED, sight.query!)
+    }
+    scout.onAfterRender = () => gl.endQuery(gl.ANY_SAMPLES_PASSED)
+  }
+
+  function reflect(camera: THREE.Camera, screen: THREE.Vector2, { most, scale }: Reflections, live: boolean) {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return () => {}
+
+    const mirrors = mirrorsBefore(camera)
+    if (live) {
+      frame++
+      for (const { sight } of mirrors) look(sight)
+    }
+
+    const groups = sortByPlane(live ? mirrors.filter(({ sight }) => sight.seen) : mirrors, camera)
+      .filter(({ frame }) => !frame.isEmpty())
+      .sort((one, other) => areaOf(other) - areaOf(one))
+      .slice(0, most)
+    const pictured = groups.map((group, order) => ({ group, ...photograph(group, camera, order, screen, scale) }))
+
+    if (live) {
+      scouts.children.forEach(scout => { scout.visible = false })
+      mirrors.forEach(watch)
+    }
+    scouts.visible = live
+
+    const undo: (() => void)[] = []
+    let used = 0
+    for (const { group, picture, toPicture } of pictured) for (const { mesh, part } of group.mirrors) {
+      const { material } = mesh
+      const real = [material].flat()[part] as THREE.MeshStandardMaterial
+      const shiny = silverFor(used++)
+      shiny.side = real.side
+      shiny.uniforms.picture.value = picture
+      shiny.uniforms.toPicture.value.copy(toPicture)
+      shiny.uniforms.color.value.copy(real.color)
+      mesh.material = Array.isArray(material) ? material.map((other, index) => index === part ? shiny : other) : shiny
+      undo.push(() => { mesh.material = material })
+    }
+
+    return () => {
+      scouts.visible = false
+      undo.reverse().forEach(step => step())
+    }
+  }
+
+  function dispose() {
+    for (const picture of pictures) picture.dispose()
+    for (const material of silver) material.dispose()
+    box.dispose()
+    unseen.dispose()
+  }
+
+  return { reflect, dispose }
+}
+
+export type Mirrors = ReturnType<typeof createMirrors>

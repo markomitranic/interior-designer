@@ -13,8 +13,10 @@ import { CLASH } from './glow'
 import type { FloorPlane } from './grid'
 import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
+import { bentMirrors, createMirrors } from './mirrors'
 import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
+import { createPace, FULL, type Quality } from './pace'
 import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
 import { print } from './print'
@@ -67,6 +69,7 @@ export type Described = {
 const SETTLE_FRAMES = 32
 const PLAY_MS = 1000 / 24
 const PORTRAITS_WAIT_MS = 250
+const REST_MS = 200
 
 const NEARBY = 4
 const HEADROOM = 2.5
@@ -163,9 +166,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const stage = createStage(renderer, invalidate)
   const { scene, fit } = stage
   const spares = createSpareLights(scene)
-  const film = createFilm(renderer, scene)
+  const mirrors = createMirrors(renderer, scene)
+  const pace = createPace()
+  const films = new Map<Quality, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
-  const darkroom = createFilm(renderer, scene, printed)
+  const darkroom = createFilm({ renderer, scene, mirrors, quality: FULL, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
   const camera = () => navigation.camera()
@@ -282,11 +287,16 @@ export function createViewer(canvas: HTMLCanvasElement) {
     arrange.refresh()
   }
 
-  const shown = { camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0, movedAt: 0 }
+  function filmFor(quality: Quality) {
+    const film = films.get(quality) ?? createFilm({ renderer, scene, mirrors, quality })
+    films.set(quality, film)
+    return film
+  }
+
+  const shown = { quality: FULL, camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0, movedAt: 0 }
 
   function moved(camera: THREE.Camera) {
     const still = shown.camera === camera && shown.place.equals(camera.matrixWorld) && shown.lens.equals(camera.projectionMatrix)
-    if (!still) shown.movedAt = performance.now()
     shown.camera = camera
     shown.place.copy(camera.matrixWorld)
     shown.lens.copy(camera.projectionMatrix)
@@ -315,26 +325,32 @@ export function createViewer(canvas: HTMLCanvasElement) {
     shown.settling = Math.max(shown.settling, 1)
   }
 
-  function draw() {
+  function draw(now: number) {
     if (tracing) return
     const camera = navigation.camera()
     camera.updateMatrixWorld()
 
     const carried = carrying.carried()
     if (stale) {
-      film.restart()
+      films.forEach(film => film.restart())
       recast()
       contacts = navigation.isWalking() ? [] : findContacts(pieces, carried ? [carried] : arrange.movable())
       edgeColour.color.set(contacts.length && !carried ? CLASH : SELECTED)
     }
-    if (moved(camera) || stale) shown.settling = SETTLE_FRAMES
+    const moving = moved(camera) || (stale && (carried !== null || arrange.isHolding()))
+    if (moving) shown.movedAt = now
+    pace.count(now, moving)
+
+    const quality = now - shown.movedAt < REST_MS ? pace.quality() : FULL
+    if (moving || stale || quality !== shown.quality) shown.settling = SETTLE_FRAMES
+    shown.quality = quality
     stale = false
     if (shown.settling === 0) return
 
-    shown.settling--
+    if (quality === FULL) shown.settling--
     clearView(camera)
     spares.balance()
-    film.render(camera, navigation.isWalking() ? null : floorPlane(), {
+    filmFor(quality).render(camera, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
@@ -376,7 +392,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.tick(now)
     play(now)
     highlighted.forEach((object, index) => wrap(outlines[index], object))
-    draw()
+    draw(now)
     frameListeners.forEach(listener => listener())
   })
 
@@ -402,6 +418,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
 
     shade(next)
+    pace.restart()
     model = next
     scene.add(next)
     const isBuilt = (object: THREE.Object3D) => !isNamedIn(layout, object)
@@ -424,7 +441,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
-    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, unknownTypes: unknownTypes(next) }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
   }
 
   function changeFloor(line: number) {
@@ -769,8 +786,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     walls?.dispose()
     if (model) release(model)
     pieces.stowed().forEach(release)
-    film.dispose()
+    films.forEach(film => film.dispose())
     darkroom.dispose()
+    mirrors.dispose()
     printed.dispose()
     renderer.dispose()
   }
