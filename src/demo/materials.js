@@ -38,8 +38,7 @@ const finished = (photographed, extra = {}) => new THREE.MeshStandardMaterial({ 
 const cloth = color => new THREE.MeshStandardMaterial({ ...relief(linenWeave), color, roughness: 1 })
 const painting = map => new THREE.MeshStandardMaterial({ map, roughness: 0.75 })
 
-export const plasterIn = color => finished(relief(plasterWall), { color, normalScale: new THREE.Vector2(0.5, 0.5) })
-export const plaster = plasterIn('#ebe4d8')
+export const plaster = finished(relief(plasterWall), { color: '#ebe4d8', normalScale: new THREE.Vector2(0.5, 0.5) })
 export const paint = matte('#f8f6f2', 0.6)
 export const enamel = matte('#f3f2ee', 0.3)
 export const radiatorFins = matte('#8f8d89', 0.7, { metalness: 0.3, side: THREE.DoubleSide })

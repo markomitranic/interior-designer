@@ -17,6 +17,7 @@ import { bentMirrors, createMirrors } from './mirrors'
 import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
 import { createPaint, type Finish } from './paint'
+import type { Shelf } from '../kit/finishes'
 import { createPace, FULL, type Level, type Quality } from './pace'
 import { createPieces, copyPiece, type Arranged, type Item } from './pieces'
 import { createPortraits } from './portraits'
@@ -432,7 +433,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     decisions = findDecisions(next)
     const arranged = pieces.load(next, layout, storeys)
     props = layout.props
-    const notMaterials = paint.load(next, object => isBuilt(object) && !inBackdrop(object))
+    const finishesFit = paint.load(next, object => isBuilt(object) && !inBackdrop(object))
     paint.apply(layout.paint)
 
     const backdrops: THREE.Object3D[] = []
@@ -448,7 +449,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
-    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), notMaterials, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), finishesFit, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
   }
 
   function changeFloor(line: number) {
@@ -563,11 +564,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     })
   }
 
-  function brushAt(clientX: number, clientY: number, wholeRoom: boolean) {
+  function brushAt(clientX: number, clientY: number, on: Shelf, wholeRoom: boolean) {
     const hit = hitAt(clientX, clientY)
     if (!hit || !model) return []
 
-    const surface = paint.surfaceAt(hit, landing.rayAt(clientX, clientY).ray.direction)
+    const surface = paint.surfaceAt(hit, landing.rayAt(clientX, clientY).ray.direction, on)
     return !surface ? [] : wholeRoom ? paint.inRoomOf(surface) : [surface.name]
   }
 
@@ -850,8 +851,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     tryPaint,
     painted: paint.painted,
     unpaintable: paint.misfits,
-    surfaces: () => paint.surfaces().map(({ name, finish, box }) => ({
+    surfaces: () => paint.surfaces().map(({ name, on, finish, box }) => ({
       name,
+      on,
       centre: metres(box.getCenter(new THREE.Vector3())),
       size: metres(box.getSize(new THREE.Vector3())),
       ...(finish && { paint: finish }),

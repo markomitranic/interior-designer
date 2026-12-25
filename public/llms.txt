@@ -124,7 +124,7 @@ When the person names something specific, such as a product, a model, an artwork
 
 ## The sample room
 
-A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `trees.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `finishes.js`, `light.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, which the person can draw, and `roof.js` puts a roof on it. `finishes.js` holds the paints and tiles the person can try on the walls. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
+A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.js`, `layout.json`, `room.js`, `fixtures.js`, `roof.js`, `yard.js`, `plants.js`, `street.js`, `surroundings.js`, `atmosphere.js`, `trees.js`, `woods.js`, `neighbours.js`, one file per piece in `furniture/`, and `materials.js`, `finishes.js`, `light.js`, `textures.js`, `shapes.js` and `models.js`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.js` builds the walls, door, window and floor with `house`, `fixtures.js` adds the radiator and curtains, which the person can draw, and `roof.js` puts a roof on it. `finishes.js` holds the paints, tiles and floors the person can try in the Walls & floors tab. `scene.js` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
 
 ## Far scenery
 
@@ -161,27 +161,69 @@ sofa.userData.about = {
 - Everything in it is optional. `kind` is the category the person browses and filters by, so give every piece one and use the same few words throughout: Seating, Tables, Lighting, Rugs, Pictures, Electronics, Decor. `facts` are short labels and values, `links` are full web addresses. The app measures the size itself.
 - Only write facts you looked up, and only link to pages you opened. The person may buy from this.
 
-### Paint, wallpaper and tiles
+### Walls & floors
 
-The library has a second shelf, Paint. The person picks a finish there, their cursor becomes a paint roller, and a click paints the wall under it. Holding ⇧ paints every wall of the room. The first tile, Original, brings back what the wall had. You fill that shelf: put the finishes on the default export of `scene.js`, by the name the person reads.
+The app has a tab, Walls & floors, with everything the person can put on a surface. It has two shelves, **Walls** and **Floors**. They pick a finish, their cursor becomes a paint roller, and a click puts it on. Holding ⇧ does every wall of the room. Original brings back what was there. All of that works already. You only fill the shelves, with `finishes`, on the default export of `scene.js`:
 
 ```js
-const greenSmoke = plasterIn('#6F7B71')
-greenSmoke.userData.about = {
-  kind: 'Paint',
-  note: 'A smoky green, darker in the evening.',
-  facts: { Maker: 'Farrow & Ball', Colour: '#6F7B71' },
-  links: { 'Farrow & Ball': 'https://www.farrow-ball.com/paint/green-smoke' },
-}
+import * as THREE from 'three'
+import { finishes } from 'interior-designer'
 
-home.userData.finishes = { 'Green Smoke No.47': greenSmoke, 'White tiles 12.5×12.5': whiteTiles }
+const home = new THREE.Group()
+const picture = file => new URL(`./assets/${file}.webp`, import.meta.url)
+
+home.userData.finishes = await finishes({
+  walls: {
+    Paint: {
+      'Klint 148 Dune': {
+        color: '#cdc1b3',
+        gloss: 7,
+        note: 'A warm, sandy beige.',
+        facts: { Maker: 'Klint', Colour: '#cdc1b3, measured from Klint’s own swatch' },
+        links: { Klint: 'https://klint.com/paint/dune' },
+      },
+    },
+    Tiles: {
+      'White tiles 12.5×12.5': {
+        texture: { color: picture('white-tiles-colour'), normal: picture('white-tiles-normal'), roughness: picture('white-tiles-surface') },
+        size: 1,
+      },
+    },
+  },
+  floors: {
+    Wood: {
+      'Herringbone parquet': { texture: { color: picture('herringbone-parquet-colour'), normal: picture('herringbone-parquet-normal') }, size: 3.4, gloss: 20 },
+    },
+  },
+})
+
+export default home
 ```
 
-- A finish is a `THREE.Material`. Here `plasterIn` is the sample room's plaster in another colour, from `materials.js`; `finishes.js` has the whole list, tiles included. `about` works as it does for a piece, and its `kind` is the heading it stands under: Paint, Wallpaper, Tiles, Wood.
-- A named paint is that exact paint. Take the colour from the maker's own page, and say so in `facts`. Give it the relief and roughness of the wall it goes on, since a flat colour looks like plastic.
-- Textures show at their real size when their `repeat` is 1 ÷ their size in metres, as on every `house` wall and floor. Wallpaper and tiles carry on around corners.
+It goes shelf, kind, name. The kind is the heading a finish stands under, in the order you write them. Use these, and add one only when nothing fits:
+
+| Shelf | Kinds |
+| --- | --- |
+| `walls`, which are also ceilings, slopes and half-height tiles | Paint, Wallpaper, Tiles, Wood, Plaster, Brick, Stone, Concrete |
+| `floors` | Wood, Tiles, Stone, Concrete, Blocks, Linoleum, Carpet, Paint |
+
+The same tiles can stand on both shelves. Within a shelf every name is used once. A finish is described with:
+
+| Field | What it is |
+| --- | --- |
+| `color` | The colour. With a `texture` it tints the picture, so leave it out to see the picture as it is |
+| `gloss` | 0 to 100, as the maker states it: a dead matt ceiling paint is 3, wall paint 5 to 10, paint for wood and metal 20 to 40, a polished floor 60 and up. 7 when you leave it out |
+| `texture` | `color`, `normal` and `roughness`: pictures of the surface, each a `URL` to a file in the folder or a `THREE.Texture` you drew on a canvas. A `roughness` picture replaces `gloss` |
+| `size` | How many metres of the real thing the picture shows, `1` or `[width, height]`. Always needed with a `texture`: count the tiles or boards in the picture and multiply by their real size |
+| `material` | Your own `THREE.Material`, instead of all of the above. For something the house already has, like the sample room's `oakFloor` |
+| `note`, `facts`, `links` | What the person reads when they pick it, as in `about` for a piece |
+
+- **Paint only needs a color and a gloss.** It covers what is there and keeps its relief, so painted brick still looks like brick and painted plaster like plaster. Everything else replaces the surface.
+- A named paint is that exact paint. Take its colour and gloss from the maker's own page, link to it, and say in `facts` where the colour came from. When the maker shows only a picture of the swatch, measure the middle of it.
+- Find textures as for anything else: photographed, seamless, and with a known real size.
 - When the person is choosing a colour, put the three to five best candidates on the shelf and tell them they are there. That beats `decide`: they can try each one on any wall, in any light, and take it off again.
 - What the person painted is under `paint` in `layout.json`. See Painted surfaces.
+- An older project may set `userData.finishes` to a plain list of materials. `status.json` warns about it: move each one into `finishes`, as a `material` or better as a `color` or `texture`, and keep its name.
 
 ## IKEA products
 
@@ -300,7 +342,7 @@ notes/2026-12-22_14-03-11-482/
 - `pin.json` has the `object` it was pinned on and `at`, the point (x, y, z) in the model. If the person has moved the piece since, `at` is where it used to be, so go by `object`. `offset` is for the app.
 - Look at `1.0-view.jpg` when the words alone leave room for doubt, such as "this one" or "over there". A link that starts with `Drawing` is that view with the person's own marks on it.
 - A message links the files sent with it, by their names in the same folder. The to-do's folder is deleted when the person has marked it as done, so **copy a file into the project, such as into `assets/`, before the model uses it**. Never load anything from `notes/` in `scene.js`.
-- A message that starts with `New paint for the library:` asks for a colour, a wallpaper, tiles or a floor. Add it to `finishes` (see Paint, wallpaper and tiles), and leave the walls as they are unless the message says which one gets it.
+- A message that starts with `New wall finish:` or `New floor finish:` asks for a colour, a wallpaper, tiles or a floor to try. Add it to that shelf of `finishes` (see Walls & floors), and leave the house as it is unless the message says where it goes.
 - A message that starts with `New piece for the library:` asks for furniture to try out. Build it and leave it stowed (see The library), unless the message says where it goes.
 - When that message names an IKEA article number, the person picked the product in the library's IKEA search, and its photo comes with the message. Product and size are settled, so go straight to the download in IKEA products. The library shows a placeholder until a piece carries that number in its `userData.about`, so give the number they picked, also when you built the piece from parts or recoloured another one.
 
@@ -390,11 +432,12 @@ home.add(decide('Living room seating', {
 
 This is the manual of the app, for you as the one who writes the code. The app's own source isn't in this folder and you don't need it: everything your code can use is described here. Don't guess at functions, `userData` flags or files that aren't.
 
-The app gives your code two modules: `three`, with its add-ons, and `interior-designer`, which has three functions:
+The app gives your code two modules: `three`, with its add-ons, and `interior-designer`, which has four functions:
 
 | Function | Makes | See |
 | --- | --- | --- |
 | `house({ … })` | walls, doors, windows and floors from a plan | Building the house |
+| `finishes({ walls, floors })` | the paint, tiles and floors the person can try, for `userData.finishes`. `await` it | Walls & floors |
 | `adjustable(fields, build)` | an object with properties the person can change | Making an object, Properties |
 | `decide(name, options, { todo })` | options the person chooses between once | Open decisions |
 
@@ -550,7 +593,7 @@ You can give any object its own form. The person selects the object, and sliders
     "Dining set": ["Dining table 160×90", "Dining chair 45×52", "Dining chair 45×52 (2)"]
   },
   "props": { "PH5 pendant Ø50": { "brightness": 60 }, "Dining chair 45×52 (2)": { "cover": "Green wool" } },
-  "paint": { "Living room – wall N – inside": "Green Smoke No.47" }
+  "paint": { "Living room – wall N – inside": "Klint 148 Dune" }
 }
 ```
 
@@ -623,24 +666,25 @@ Paint goes on a surface, not on an object, because a wall belongs to the rooms o
 - Each side of a wall is its own surface, `Living room – wall N – inside` and `Living room – wall N – outside`. The top, the ends and the reveals around doors and windows are a third, `Living room – wall N – edges`, so painting a wall never paints its window ledge.
 - Where another wall that is at least 2 m high meets it, the side is cut in two at that wall, and the parts are numbered: `Living room – wall N – inside 1` and `… inside 2`. So draw a wall as one long run even when it passes several rooms, and let the walls between the rooms split it. Never split a wall by hand or lay a thin coat over it to give a room its own colour.
 - Surfaces that meet in a corner are a room, which is what ⇧ paints.
-- Every floor is a surface, by its own name.
+- Every floor is a surface, by its own name. It takes finishes from the Floors shelf, and everything else takes them from the Walls shelf.
 
 Anything else becomes a surface when you set `userData.paintable = true` on the object that carries the name. All of that object is one surface, so give each thing that could have its own colour its own object, and build it with UVs in metres:
 
 - **A ceiling or a slope**: one object per room, like `Ceiling – bedroom`, since nothing splits these for you.
 - **Tiles that stop halfway up**: a thin slab on the wall, as thick as the real tiles, with its own name, like `Bathroom – tiles, 120 high`. The wall above it stays a wall, and both take paint.
 - **A wall you model yourself, with a different side to each room**: give the mesh a list of materials, one per group of its geometry, and `paintable` a list of names in the same order, like `mesh.userData.paintable = ['Arch – kitchen side', 'Arch – living room side']`. Each name is a surface.
+- **A floor you model yourself**, like a landing or stair treads: `userData.paintable = 'floor'`, so it takes floor finishes.
 - **A window's white surround, a beam, skirting**: leave `paintable` off when they should keep their own colour whatever the wall gets, and set it when the person should be able to paint them.
 
 The person's paint is in `layout.json`, and you paint the same way:
 
 ```json
-"paint": { "Partition – inside": "Green Smoke No.47", "Partition – outside 2": "White tiles 12.5×12.5" }
+"paint": { "Partition – inside": "Klint 148 Dune", "Partition – outside 2": "White tiles 12.5×12.5", "Floor – oak": "Herringbone parquet" }
 ```
 
-- The key is a surface, the value a name from `finishes`. A name without its number, like `Partition – outside`, paints all its parts. Leave an entry out and the surface has its own material again, the one in the code.
+- The key is a surface, the value a name from the shelf that fits it: `walls` or `floors`. A name without its number, like `Partition – outside`, paints all its parts. Leave an entry out and the surface has its own material again, the one in the code.
 - So the material in the code is the original: how the wall is today, or plain plaster in a new house. When the person says “paint the bedroom green”, change `paint`, not the code.
-- `status.json` lists every surface under `surfaces` with its centre, size and `paint`, and the names you can use under `finishes`. It warns about names in `paint` that match nothing. When you rename a wall or a finish, rename it in `paint` too.
+- `status.json` lists every surface under `surfaces` with its centre, size, `paint` and the shelf it takes finishes from, `on`, and the names you can use under `finishes`. It warns about names in `paint` that match nothing or come from the wrong shelf. When you rename a wall or a finish, rename it in `paint` too.
 - When you add or move a wall that splits another, the numbers behind it can shift. Read `surfaces` again and fix `paint`.
 
 ### Floors and storeys
@@ -671,7 +715,7 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
   }
   film.userData.play(0)
   ```
-- `userData.finishes = { name: material }` on the default export of `scene.js` fills the Paint shelf of the library, and `userData.paintable = true` on a named object lets the person paint it. See Paint, wallpaper and tiles, and Painted surfaces.
+- `userData.finishes = await finishes({ walls, floors })` on the default export of `scene.js` fills the Walls & floors tab. `userData.paintable = true` on a named object lets the person paint it like a wall, and `'floor'` like a floor. See Walls & floors, and Painted surfaces.
 - `userData.mirror = true` on a material makes the flat glass that wears it a real mirror: it shows the room, live, as the person moves. Without it a shiny material only reflects a blurry stand-in for a room, except in saved and `traced: true` pictures. Put it on the glass alone, never on the frame, and keep the glass flat and under 2 cm thick; on anything curved or thicker it does nothing, and `status.json` warns you. One material can serve every mirror in the house.
 
   ```js

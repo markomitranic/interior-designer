@@ -1,6 +1,7 @@
 import { ArrowUpRight, Copy, CopyPlus, Group, PackageOpen, PackagePlus, Trash2, Undo2, Ungroup, X } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
-import type { Item } from '../viewer/viewer'
+import type { About as AboutText } from '../viewer/about'
+import type { Finish, Item } from '../viewer/viewer'
 import { Fields } from './Fields'
 import { Portrait } from './Portrait'
 import { toast } from './toast'
@@ -21,7 +22,10 @@ async function copyName(name: string) {
 }
 
 export function Details({ session, state }: { session: Session, state: SessionState }) {
-  const { selection, selected, group, items } = state
+  const { selection, selected, group, items, finishes, brush } = state
+  const finish = brush && finishes.find(({ name, on }) => name === brush.finish && on === brush.on)
+  if (finish) return <Picked finish={finish} onClose={() => session.pickBrush(brush)} />
+
   const item = items.find(({ name }) => name === state.item) ?? null
   const several = selected.length > 1
   const name = selection?.name ?? item?.name
@@ -58,17 +62,39 @@ function About({ item, size: [width, height, depth] }: { item: Item | null, size
   return (
     <>
       <small>{item ? whereabouts(item) : 'Fixed in place'}</small>
+      <Facts about={item?.about ?? null} size={`${centimetres(width)} × ${centimetres(depth)} × ${centimetres(height)} cm`} />
+    </>
+  )
+}
+
+function Facts({ about, size }: { about: AboutText | null, size?: string }) {
+  return (
+    <>
       <dl>
-        <div><dt>Size</dt><dd>{centimetres(width)} × {centimetres(depth)} × {centimetres(height)} cm</dd></div>
-        {item?.about.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        {size && <div><dt>Size</dt><dd>{size}</dd></div>}
+        {about?.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      {item?.about.note && <p>{item.about.note}</p>}
-      {item && item.about.links.length > 0 && (
+      {about?.note && <p>{about.note}</p>}
+      {about && about.links.length > 0 && (
         <nav aria-label="Links">
-          {item.about.links.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}<ArrowUpRight size={13} /></a>)}
+          {about.links.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}<ArrowUpRight size={13} /></a>)}
         </nav>
       )}
     </>
+  )
+}
+
+function Picked({ finish: { name, on, about, swatch }, onClose }: { finish: Finish, onClose: () => void }) {
+  return (
+    <section className="details glass" aria-label="Details" data-testid="details">
+      <span className="portrait sample"><img src={swatch} alt="" /></span>
+      <header>
+        <h2>{name}</h2>
+        <button className="icon-button small" onClick={onClose} aria-label="Put the brush away"><X size={15} /></button>
+      </header>
+      <small>{[about.kind, on === 'walls' ? 'for walls' : 'for floors'].filter(Boolean).join(', ')}</small>
+      <Facts about={about} />
+    </section>
   )
 }
 

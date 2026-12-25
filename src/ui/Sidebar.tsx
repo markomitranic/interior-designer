@@ -1,7 +1,8 @@
-import { Camera, CircleHelp, LibraryBig, MessagesSquare } from 'lucide-react'
+import { Camera, CircleHelp, LibraryBig, MessagesSquare, PaintRoller } from 'lucide-react'
 import { looseIn, type Panel, type Session, type SessionState } from '../session/session'
 import { activeIn } from '../studio/todos'
 import { CameraPanel } from './CameraPanel'
+import { Finishes } from './Finishes'
 import { Help } from './Help'
 import { Library } from './Library'
 import { Todos } from './Todos'
@@ -33,6 +34,10 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
           <LibraryBig size={15} />
           Library
         </button>
+        <button {...tab('finishes', 'Paint, tiles and floors to try in the model')}>
+          <PaintRoller size={15} />
+          Walls &amp; floors
+        </button>
         <button {...tab('camera', 'Save a picture, and set the lens and the light')}>
           <Camera size={15} />
           Camera
@@ -48,6 +53,7 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
 
       <div className="sidebar-inside glass" inert={!open}>
         {panel === 'library' && <Library session={session} state={state} />}
+        {panel === 'finishes' && <Finishes session={session} state={state} />}
         {panel === 'camera' && <CameraPanel session={session} state={state} name={name} />}
         {panel === 'todo' && <Todos session={session} state={state} name={name} demo={demo} />}
         {panel === 'help' && <Help state={state} showingHistory={showingHistory} toggleHistory={toggleHistory} />}

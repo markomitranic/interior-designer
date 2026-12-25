@@ -31,7 +31,7 @@ function floor(spec: FloorSpec) {
 
   const mesh = new THREE.Mesh(geometry, spec.finish ?? looks.floor)
   mesh.name = spec.name ?? 'Floor'
-  mesh.userData.paintable = true
+  mesh.userData.paintable = 'floor'
   return mesh
 }
 

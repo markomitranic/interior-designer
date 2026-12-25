@@ -119,12 +119,12 @@ function Compose({ session, state, demo }: { session: Session, state: SessionSta
     />
   )
 
-  if (talk.at === 'paint') return (
+  if (talk.at === 'finish') return (
     <Composer
       session={session}
       state={state}
-      about={<><span>New paint for the Library</span><button type="button" onClick={session.closeTodo} aria-label="Not a new paint"><X size={12} /></button></>}
-      placeholder="A colour, wallpaper, tiles or a floor. Name it, paste a link or drop a photo"
+      about={<><span>{talk.on === 'walls' ? 'New finish for the walls' : 'New finish for the floors'}</span><button type="button" onClick={session.closeTodo} aria-label="Not a new finish"><X size={12} /></button></>}
+      placeholder={`${talk.on === 'walls' ? 'Paint, wallpaper, tiles or panels' : 'Wood, tiles, stone or concrete'}. Name it, paste a link or drop a photo`}
       onPin={session.startTodo}
       onCancel={session.closeTodo}
     />

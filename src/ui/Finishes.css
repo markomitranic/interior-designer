@@ -1,28 +1,34 @@
-.library-shelves {
+.finishes-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 2px 10px 8px;
 }
 
-.library-shelves .segmented {
-  display: flex;
-}
-
-.library-shelves .segmented button {
-  flex: 1;
+.finishes-filters .segmented button {
   height: 26px;
 }
 
-.library-item.paint {
+.finishes-filters .library-search {
+  max-width: none;
+}
+
+.library-item.finish {
   cursor: pointer;
 }
 
-.library-list h3.paints-kind {
+.library-list h3.finishes-kind {
   padding: 8px 16px 6px;
   color: var(--ink-soft);
   font-size: 13px;
   font-weight: 620;
 }
 
-.portrait.no-paint {
+.details .portrait.sample img {
+  object-fit: cover;
+}
+
+.portrait.original {
   background: linear-gradient(to top right, transparent calc(50% - 1.5px), #c2412d calc(50% - 1px), #c2412d calc(50% + 1px), transparent calc(50% + 1.5px)), #fff;
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
