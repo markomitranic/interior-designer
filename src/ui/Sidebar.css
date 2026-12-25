@@ -34,7 +34,7 @@
   pointer-events: auto;
 }
 
-.sidebar:is(.library, .todo, .help) .sidebar-inside {
+.sidebar:is(.library, .finishes, .todo, .help) .sidebar-inside {
   height: 100%;
   max-height: none;
 }

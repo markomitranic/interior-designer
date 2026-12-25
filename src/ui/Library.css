@@ -1,4 +1,4 @@
-.sidebar.library .sidebar-inside > header {
+.sidebar:is(.library, .finishes) .sidebar-inside > header {
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -33,7 +33,7 @@ const arranging = [
 ]
 
 const painting = [
-  ['Click', 'Paint what is under the brush'],
+  ['Click', 'Paint the wall or the floor under the brush'],
   ['Shift-click', 'Paint every wall of the room'],
   ['Esc', 'Put the brush away'],
 ]
@@ -77,7 +77,7 @@ export function Help({ state, showingHistory, toggleHistory }: Props) {
         <Keys rows={lookingAround} />
         <h3>Moving furniture, in Edit</h3>
         <Keys rows={arranging} />
-        <h3>Painting, with a paint from the Library</h3>
+        <h3>Painting, from Walls & floors</h3>
         <Keys rows={painting} />
       </section>
     </div>

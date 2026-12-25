@@ -229,6 +229,17 @@ test('asking for a new piece from the Library says so to the agent', async ({ pa
   expect(await project.read(`${await onlyNote(project)}/1-you.md`)).toBe('New piece for the library: An Eames DSW\n')
 })
 
+test('asking for a new floor from Walls & floors says so to the agent', async ({ page }) => {
+  const project = await openProject(page, 'New floor', shelf)
+  await project.rendered()
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Walls & floors', exact: true }).click()
+  await page.getByRole('button', { name: 'Floors', exact: true }).click()
+  await page.getByRole('button', { name: 'Ask your AI for a new floor' }).click()
+  await page.getByPlaceholder('Name it, paste a link').fill('Grey terrazzo')
+  await page.keyboard.press('Enter')
+  expect(await project.read(`${await onlyNote(project)}/1-you.md`)).toBe('New floor finish: Grey terrazzo\n')
+})
+
 test('pinning a to-do after asking for a new piece is about the spot, not the piece', async ({ page }) => {
   const project = await openProject(page, 'Changed my mind', shelf)
   await project.rendered()

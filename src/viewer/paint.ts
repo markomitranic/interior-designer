@@ -1,19 +1,28 @@
 import * as THREE from 'three'
+import type { Finish as Made, Shelf } from '../kit/finishes'
 import type { Surface } from '../kit/parts'
 import type { Paint } from '../studio/layout'
 import { aboutOf, type About } from './about'
 
-export type Finish = { name: string, about: About, tone: string, swatch: string }
+export type Finish = { name: string, on: Shelf, about: About, tone: string, swatch: string }
 
 type Looks = THREE.Mesh['material']
 
-type Patch = Surface & { mesh: THREE.Mesh, slot: number }
+type Patch = Surface & { on: Shelf, mesh: THREE.Mesh, slot: number }
 
 type Trial = { names: string[], finish: string | null }
 
 const SAMPLE = { metres: 1.2, pixels: 240 }
 
-const isMaterial = (value: unknown): value is THREE.Material => (value as THREE.Material)?.isMaterial === true
+const isMade = (value: unknown): value is Made[] => Array.isArray(value) && value.every(finish => finish?.material?.isMaterial && finish.about)
+
+function coatOver(under: THREE.Material, { material }: Made) {
+  const { color, roughness } = material as THREE.MeshStandardMaterial
+  if (!(under as THREE.MeshStandardMaterial).isMeshStandardMaterial) return material
+
+  const coat = under.clone() as THREE.MeshStandardMaterial
+  return Object.assign(coat, { color: color.clone(), roughness, metalness: 0, map: null, roughnessMap: null, metalnessMap: null, vertexColors: false })
+}
 
 function drawnOn(size: number, draw: (pen: CanvasRenderingContext2D) => void) {
   const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size })
@@ -47,37 +56,50 @@ const isSame = (one: Trial | null, other: Trial | null) =>
 
 function patchesOf(object: THREE.Object3D): Patch[] {
   const { paintable } = object.userData
-  if (Array.isArray(paintable)) return (paintable as (Surface | string)[]).map((surface, slot) => ({ ...(typeof surface === 'string' ? { name: surface, whole: surface, room: null } : surface), mesh: object as THREE.Mesh, slot }))
-  if (paintable !== true || !object.name) return []
+  if (Array.isArray(paintable)) return (paintable as (Surface | string)[]).map((surface, slot) => ({ ...(typeof surface === 'string' ? { name: surface, whole: surface, room: null } : surface), on: 'walls', mesh: object as THREE.Mesh, slot }))
+  if (!object.name) return []
 
+  const on: Shelf = paintable === 'floor' ? 'floors' : 'walls'
   const patches: Patch[] = []
   object.traverse(node => {
     const mesh = node as THREE.Mesh
-    if (mesh.isMesh) patches.push(...[mesh.material].flat().map((_, slot) => ({ name: object.name, whole: object.name, room: null, mesh, slot })))
+    if (mesh.isMesh) patches.push(...[mesh.material].flat().map((_, slot) => ({ name: object.name, whole: object.name, room: null, on, mesh, slot })))
   })
   return patches
 }
 
 export function createPaint() {
-  let finishes = new Map<string, THREE.Material>()
+  let finishes: Made[] = []
   let patches: Patch[] = []
   let paint: Paint = {}
   let trial: Trial | null = null
   let settled: Trial | null = null
   const bare = new Map<THREE.Mesh, Looks>()
+  const coats = new Map<Made, Map<THREE.Material, THREE.Material>>()
 
   function load(model: THREE.Object3D, counts: (object: THREE.Object3D) => boolean) {
-    const offered = Object.entries(Object(model.userData.finishes))
-    finishes = new Map(offered.filter((entry): entry is [string, THREE.Material] => isMaterial(entry[1])))
+    const offered = model.userData.finishes ?? []
+    finishes = isMade(offered) ? offered : []
     patches = []
     bare.clear()
+    coats.clear()
     trial = settled = null
 
     model.traverse(object => {
       if (object.userData.paintable && counts(object)) patches.push(...patchesOf(object))
     })
     for (const { mesh } of patches) bare.set(mesh, mesh.material)
-    return offered.filter(([, material]) => !isMaterial(material)).map(([name]) => name)
+    return isMade(offered)
+  }
+
+  const finishFor = (name: string | null, on: Shelf) => finishes.find(finish => finish.name === name && finish.on === on)
+
+  function coat(finish: Made, under: THREE.Material) {
+    if (!finish.isPaint) return finish.material
+    const made = coats.get(finish) ?? new Map<THREE.Material, THREE.Material>()
+    const material = made.get(under) ?? coatOver(under, finish)
+    coats.set(finish, made.set(under, material))
+    return material
   }
 
   const chosenFor = ({ name, whole }: Surface) => paint[name] ?? paint[whole] ?? null
@@ -85,9 +107,9 @@ export function createPaint() {
   function wear() {
     const looks = new Map([...bare].map(([mesh, material]) => [mesh, [material].flat()]))
     for (const patch of patches) {
-      const finish = trial?.names.includes(patch.name) ? trial.finish : chosenFor(patch)
-      const material = finish === null ? undefined : finishes.get(finish)
-      if (material) looks.get(patch.mesh)![patch.slot] = material
+      const finish = finishFor(trial?.names.includes(patch.name) ? trial.finish : chosenFor(patch), patch.on)
+      const materials = looks.get(patch.mesh)!
+      if (finish) materials[patch.slot] = coat(finish, materials[patch.slot])
     }
     for (const [mesh, material] of bare) mesh.material = Array.isArray(material) ? looks.get(mesh)! : looks.get(mesh)![0]
   }
@@ -111,13 +133,13 @@ export function createPaint() {
     for (const [mesh, material] of bare) mesh.material = material
   }
 
-  function surfaceAt(hit: THREE.Intersection, direction: THREE.Vector3) {
+  function surfaceAt(hit: THREE.Intersection, direction: THREE.Vector3, on: Shelf) {
     const mesh = hit.object as THREE.Mesh
     const isLid = mesh.userData.solid === true && hit.face!.normal.clone().transformDirection(mesh.matrixWorld).dot(direction) > 0
     if (isLid) return null
 
     const slot = Array.isArray(mesh.material) ? hit.face!.materialIndex : 0
-    return patches.find(patch => patch.mesh === mesh && patch.slot === slot) ?? null
+    return patches.find(patch => patch.mesh === mesh && patch.slot === slot && patch.on === on) ?? null
   }
 
   const inRoomOf = ({ name, room }: Surface) => room ? [...new Set(patches.filter(patch => patch.room === room).map(patch => patch.name))] : [name]
@@ -133,21 +155,21 @@ export function createPaint() {
   }
 
   function misfits() {
-    const covered = new Set(patches.flatMap(({ name, whole }) => [name, whole]))
-    return Object.entries(paint).flatMap(([name, finish]) => [
-      ...covered.has(name) ? [] : [`layout.json paints “${name}”, but nothing paintable in the model has that name. The names are under surfaces in this file.`],
-      ...finishes.has(finish) ? [] : [`layout.json paints “${name}” with “${finish}”, which isn’t in userData.finishes of the model.`],
-    ])
+    return Object.entries(paint).flatMap(([name, finish]) => {
+      const surface = patches.find(patch => patch.name === name || patch.whole === name)
+      if (!surface) return [`layout.json paints “${name}”, but nothing paintable in the model has that name. The names are under surfaces in this file.`]
+      return finishFor(finish, surface.on) ? [] : [`layout.json paints “${name}” with “${finish}”, but there is no such finish for ${surface.on}. The names are under finishes in this file.`]
+    })
   }
 
   function surfaces() {
-    const found = new Map<string, { finish: string | null, box: THREE.Box3 }>()
+    const found = new Map<string, { on: Shelf, finish: string | null, box: THREE.Box3 }>()
     const corner = new THREE.Vector3()
 
     for (const patch of patches) {
       const { geometry, matrixWorld } = patch.mesh
       const { index, attributes: { position } } = geometry
-      const surface = found.get(patch.name) ?? { finish: chosenFor(patch), box: new THREE.Box3() }
+      const surface = found.get(patch.name) ?? { on: patch.on, finish: chosenFor(patch), box: new THREE.Box3() }
       const group = geometry.groups.find(({ materialIndex }) => materialIndex === patch.slot)
       const { start, count } = Array.isArray(patch.mesh.material) && group ? group : { start: 0, count: (index ?? position).count }
 
@@ -168,7 +190,7 @@ export function createPaint() {
     painted,
     misfits,
     surfaces,
-    materials: () => [...finishes.values()],
-    finishes: (): Finish[] => [...finishes].map(([name, material]) => ({ name, about: aboutOf(material), ...sampleOf(material) })),
+    materials: () => [...finishes.map(({ material }) => material), ...[...coats.values()].flatMap(made => [...made.values()])],
+    finishes: (): Finish[] => finishes.map(({ name, on, about, material }) => ({ name, on, about: aboutOf({ userData: { about } }), ...sampleOf(material) })),
   }
 }

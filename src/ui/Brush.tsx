@@ -10,9 +10,9 @@ const roller = (tone: string) => `<svg xmlns="http://www.w3.org/2000/svg" width=
 
 const cursorFor = (tone: string) => `url("data:image/svg+xml,${encodeURIComponent(roller(tone))}") 4 7, crosshair`
 
-export function Brush({ session, state, brush: { finish } }: { session: Session, state: SessionState, brush: BrushState }) {
+export function Brush({ session, state, brush: { finish, on } }: { session: Session, state: SessionState, brush: BrushState }) {
   const pointer = useRef({ clientX: 0, clientY: 0, shiftKey: false, onStage: false })
-  const tone = state.finishes.find(({ name }) => name === finish)?.tone ?? '#ffffff'
+  const tone = state.finishes.find(offered => offered.name === finish && offered.on === on)?.tone ?? '#ffffff'
 
   useEffect(() => {
     const { viewer } = session
@@ -34,7 +34,7 @@ export function Brush({ session, state, brush: { finish } }: { session: Session,
       if (!stale) return
       stale = false
       const { clientX, clientY, shiftKey, onStage } = pointer.current
-      viewer.tryPaint(onStage ? viewer.brushAt(clientX, clientY, shiftKey) : [], finish)
+      viewer.tryPaint(onStage ? viewer.brushAt(clientX, clientY, on, shiftKey) : [], finish)
     })
 
     window.addEventListener('pointermove', follow)
@@ -47,7 +47,7 @@ export function Brush({ session, state, brush: { finish } }: { session: Session,
       window.removeEventListener('keyup', switchRoom)
       viewer.tryPaint([], finish)
     }
-  }, [session, finish])
+  }, [session, finish, on])
 
   useEffect(() => {
     document.querySelector<HTMLElement>('.stage')!.style.setProperty('--brush', cursorFor(tone))
@@ -55,9 +55,9 @@ export function Brush({ session, state, brush: { finish } }: { session: Session,
 
   return (
     <div className="placing-hint glass">
-      {state.flat
-        ? <>Click a floor. For walls, go to 3D <kbd>V</kbd></>
-        : <>{finish ? 'Click a wall or a floor to paint it' : 'Click a wall or a floor to bring back the original'} <span><kbd>⇧</kbd> Whole room</span></>}
+      {on === 'floors' && (finish ? 'Click a floor to lay it' : 'Click a floor to bring back the original')}
+      {on === 'walls' && state.flat && <>Walls are easier to reach in 3D <kbd>V</kbd></>}
+      {on === 'walls' && !state.flat && <>{finish ? 'Click a wall or a ceiling to try it' : 'Click a wall to bring back the original'} <span><kbd>⇧</kbd> Whole room</span></>}
       <kbd>Esc</kbd>
     </div>
   )
