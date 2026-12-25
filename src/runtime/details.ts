@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const OWN_KEEPING = new Set(['parent', 'matrix', 'matrixWorld', 'matrixWorldNeedsUpdate', 'modelViewMatrix', 'normalMatrix', 'boundingBox', 'boundingSphere', '_listeners'])
+const OWN_KEEPING = new Set(['parent', 'matrix', 'matrixWorld', 'matrixWorldNeedsUpdate', 'modelViewMatrix', 'normalMatrix', 'castShadow', 'receiveShadow', 'boundingBox', 'boundingSphere', '_listeners'])
 
 const measures = [THREE.Vector2, THREE.Vector3, THREE.Vector4, THREE.Quaternion, THREE.Euler, THREE.Matrix3, THREE.Matrix4, THREE.Color]
 

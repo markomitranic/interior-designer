@@ -50,9 +50,7 @@ function nodesOf(object: THREE.Object3D) {
   return nodes
 }
 
-export function copyPiece(source: THREE.Object3D) {
-  const copy = another(source)
-  copy.rotation.copy(source.rotation)
+function aimLights(source: THREE.Object3D, copy: THREE.Object3D) {
   const from = nodesOf(source)
   const to = nodesOf(copy)
 
@@ -60,6 +58,12 @@ export function copyPiece(source: THREE.Object3D) {
     const target = from.indexOf((node as THREE.SpotLight).target)
     if (target >= 0) (to[index] as THREE.SpotLight).target = to[target]
   })
+}
+
+export function copyPiece(source: THREE.Object3D, last?: THREE.Object3D) {
+  const copy = another(source, last)
+  copy.rotation.copy(source.rotation)
+  if (!isAdjustable(source)) aimLights(source, copy)
 
   delete copy.userData.decision
   delete copy.userData.option
@@ -121,8 +125,8 @@ export function createPieces() {
     return misfits
   }
 
-  function copyOf(name: string, { object }: Original, place: Placement, dress: (copy: THREE.Object3D) => void) {
-    const copy = copies.get(name) ?? copyPiece(object)
+  function copyOf(name: string, { object }: Original, place: Placement, last: Map<string, THREE.Object3D>, dress: (copy: THREE.Object3D) => void) {
+    const copy = copies.get(name) ?? copyPiece(object, last.get(name))
     copy.name = name
     copies.set(name, copy)
     dress(copy)
@@ -136,7 +140,7 @@ export function createPieces() {
     object.userData.heldBy = guessed[name]
   }
 
-  function arrange(next: Layout): Arranged {
+  function arrange(next: Layout, last = copies): Arranged {
     layout = next.objects
     standing.clear()
     const unplaced: string[] = []
@@ -177,7 +181,7 @@ export function createPieces() {
       if (!place.copyOf) continue
 
       const original = originals.get(place.copyOf)
-      if (original) standing.set(copyOf(name, original, place, copy => fit(copy, next.props, misfits)), name)
+      if (original) standing.set(copyOf(name, original, place, last, copy => fit(copy, next.props, misfits)), name)
       else unplaced.push(name)
     }
 
@@ -189,8 +193,11 @@ export function createPieces() {
     storeys = standsIn
     guessed = {}
     originals.clear()
+    const last = new Map(copies)
     copies.clear()
-    return arrange(next)
+    const arranged = arrange(next, last)
+    for (const [name, copy] of last) if (copies.get(name) !== copy) discard(copy)
+    return arranged
   }
 
   function pieceOf(object: THREE.Object3D | null) {

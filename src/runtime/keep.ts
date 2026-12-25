@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import { builtOf } from '../kit/adjustable'
+import { builtOf, rememberSettings } from '../kit/adjustable'
 import { detailsOf, isMeasure, isObject, isRecord, isSame } from './details'
 
 type Looks = Map<THREE.Object3D, unknown[]>
@@ -32,16 +32,17 @@ function rememberNode(node: THREE.Object3D) {
   const was = Object.entries(rest).map(([key, value]) => ({ key, value, copy: isMeasure(value) ? value.clone() : null }))
   const properties = { ...userData }
   const list = [...children]
-  const built = builtOf(node)
+  const putSettingsBack = rememberSettings(node)
 
   return () => {
+    putSettingsBack()
     for (const { key, value, copy } of was) {
       if (Reflect.get(node, key) !== value) Reflect.set(node, key, value)
       if (copy) (value as THREE.Vector3).copy(copy)
     }
     node.userData = { ...properties }
     for (const child of node.children) child.parent = null
-    node.children = list.map(child => child === built ? builtOf(node)! : child)
+    node.children = [...list]
     for (const child of node.children) {
       if (child.parent) child.removeFromParent()
       child.parent = node
@@ -84,6 +85,7 @@ export function createKeeper(hold: () => () => void, isShared: (resource: unknow
       const seen = new Set<unknown>()
       return parts.flatMap(part => detailsOf(part, seen))
     }
+
     const before = details()
     return { made, said, restore: remember(objects), isIntact: () => isSame(before, details()), looks: () => looksOf(objects), settled: new Map() }
   }

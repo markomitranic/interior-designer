@@ -383,6 +383,80 @@ test('an edit makes only what it touches again', async ({ page }) => {
   expect(longer.objects?.find(({ name }) => name === 'Chair east')?.centre).toEqual([1.7, 0.225, 0])
 })
 
+test('a piece with settings and its copy are built again only when their own code or settings change', async ({ page }) => {
+  const lamp = files['furniture/lamp.js'].replace('  const pole', "  globalThis.made = [...globalThis.made ?? [], `Lamp ${height}`]\n  const pole")
+  const placed = (height: number) => JSON.stringify({
+    objects: { Lamp: { at: [0, 0, 0], turn: 0 }, 'Lamp (2)': { at: [1, 0, 0], turn: 0, copyOf: 'Lamp' } },
+    props: { 'Lamp (2)': { height } },
+  })
+  const project = await openProject(page, 'Lamps', { ...files, 'furniture/lamp.js': lamp, 'layout.json': placed(1.8) })
+  await project.rendered()
+  await madeSince(page)
+
+  for (const width of ['0.6', '0.7', '0.8']) {
+    await project.edit('furniture/chair.js', files['furniture/chair.js'].replace('width: 0.5', `width: ${width}`))
+    expect((await madeSince(page)).filter(name => name.startsWith('Lamp'))).toEqual([])
+  }
+
+  const lower = await project.edit('layout.json', placed(1.2))
+  expect(await madeSince(page)).toEqual(['Lamp 1.2'])
+  expect(sizeOf(lower, 'Lamp (2)')?.[1]).toBe(1.2)
+
+  const thicker = await project.edit('furniture/lamp.js', lamp.replace('0.2, 0.2, height', '0.3, 0.3, height'))
+  expect(sizeOf(thicker, 'Lamp')).toEqual([0.6, 1.5, 0.6])
+  expect(sizeOf(thicker, 'Lamp (2)')).toEqual([0.6, 1.2, 0.6])
+})
+
+test('scene.js gets a piece as its function makes it, and a copy gets the settings its code offers now', async ({ page }) => {
+  const stool = (max: number) => scene(`
+import { adjustable } from 'interior-designer'
+
+const build = ({ height }) => {
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, height, 0.4).translate(0, height / 2, 0), new THREE.MeshStandardMaterial())
+  seat.name = 'Stool'
+  return seat
+}
+
+export const stool = () => adjustable({ height: { type: 'range', label: 'Height', default: 0.5, min: 0.4, max: ${max} } }, build)
+`)
+  const vase = (width: number) => scene(`
+export function vase() {
+  const vase = new THREE.Mesh(new THREE.BoxGeometry(${width}, 0.3, 0.1).translate(0, 0.15, 0), new THREE.MeshStandardMaterial())
+  vase.name = 'Vase'
+  return vase
+}
+`)
+  const placed = (height: number) => JSON.stringify({
+    objects: { Stool: { at: [0, 0, 0], turn: 0 }, 'Stool (2)': { at: [1, 0, 0], turn: 0, copyOf: 'Stool' } },
+    props: { Stool: { height: 0.7 }, 'Stool (2)': { height } },
+  })
+  const project = await openProject(page, 'Stools', {
+    'scene.js': scene(`
+import { stool } from './stool.js'
+import { vase } from './vase.js'
+const seat = stool()
+const flowers = vase()
+flowers.position.y = new THREE.Box3().setFromObject(seat).max.y
+export default new THREE.Group().add(seat, flowers)
+`),
+    'stool.js': stool(0.8),
+    'vase.js': vase(0.1),
+    'layout.json': placed(0.6),
+  })
+  const heightOf = ({ objects }: Status) => objects?.find(({ name }) => name === 'Vase')?.centre[1]
+  expect(heightOf(await project.rendered())).toBe(0.65)
+
+  for (const width of [0.11, 0.12, 0.13]) {
+    const edited = await project.edit('vase.js', vase(width))
+    expect(heightOf(edited)).toBe(0.65)
+    expect(sizeOf(edited, 'Stool')?.[1]).toBe(0.7)
+    expect(sizeOf(edited, 'Stool (2)')?.[1]).toBe(0.6)
+  }
+
+  await project.edit('stool.js', stool(1.2))
+  expect(sizeOf(await project.edit('layout.json', placed(1.1)), 'Stool (2)')?.[1]).toBe(1.1)
+})
+
 test('after edits, undos and mistakes the model is the same as after opening it again', async ({ page }) => {
   test.slow()
   await page.emulateMedia({ colorScheme: 'dark' })

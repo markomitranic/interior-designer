@@ -16,7 +16,9 @@ export type Props = Record<string, Value>
 
 type Build = (props: Props) => THREE.Object3D
 
-type Recipe = { fields: Fields, build: Build, props: Props, built: THREE.Object3D }
+type Made = { props: Props, built: THREE.Object3D }
+
+type Recipe = { fields: Fields, build: Build, plain: Made, worn: Made, last: Made | null }
 
 const recipes = new WeakMap<THREE.Object3D, Recipe>()
 
@@ -49,22 +51,22 @@ function check(fields: Fields) {
 const filled = (fields: Fields, props: Props): Props =>
   Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, fits(field, props[key]) ? props[key] : field.default]))
 
-function make(build: Build, props: Props) {
+function make(build: Build, props: Props): Made {
   const built = build({ ...props })
   if (!built?.isObject3D) throw new Error('The function given to adjustable must return a THREE.Object3D. It can’t be async: load files at the top of the module.')
   if (built.parent) throw new Error('The function given to adjustable must make a new object every time it runs.')
-  return built
+  return { props, built }
 }
 
 export function adjustable(fields: Fields, build: Build) {
   check(fields)
-  const props = filled(fields, {})
-  const built = make(build, props)
+  const plain = make(build, filled(fields, {}))
+  const { built } = plain
 
   const object = new THREE.Group()
   object.name = built.name
   object.userData = { type: 'fixture', ...built.userData }
-  recipes.set(object, { fields, build, props, built })
+  recipes.set(object, { fields, build, plain, worn: plain, last: null })
   wear(object, built)
   return object
 }
@@ -73,6 +75,19 @@ function wear(object: THREE.Object3D, built: THREE.Object3D) {
   built.name = ''
   delete built.userData.level
   object.add(built)
+}
+
+export function rememberSettings(object: THREE.Object3D) {
+  const recipe = recipes.get(object)
+  const worn = recipe?.worn
+
+  return () => {
+    if (!recipe || !worn || recipe.worn === worn) return
+    recipe.last = recipe.worn
+    recipe.worn = worn
+    recipe.last.built.removeFromParent()
+    wear(object, worn.built)
+  }
 }
 
 function geometriesOf(object: THREE.Object3D) {
@@ -84,17 +99,21 @@ function geometriesOf(object: THREE.Object3D) {
   return geometries
 }
 
-export const builtOf = (object: THREE.Object3D) => recipes.get(object)?.built ?? null
+export const builtOf = (object: THREE.Object3D) => recipes.get(object)?.worn.built ?? null
 
 export const isAdjustable = (object: THREE.Object3D) => recipes.has(object)
 
 export const fieldsOf = (object: THREE.Object3D) => recipes.get(object)?.fields ?? null
 
-export const propsOf = (object: THREE.Object3D) => recipes.get(object)?.props ?? null
+export const propsOf = (object: THREE.Object3D) => recipes.get(object)?.worn.props ?? null
 
-export function another(object: THREE.Object3D) {
+export function another(object: THREE.Object3D, last?: THREE.Object3D) {
   const recipe = recipes.get(object)
-  return recipe ? adjustable(recipe.fields, recipe.build).copy(object, false) : object.clone(true)
+  if (!recipe) return object.clone(true)
+  const { fields, build } = recipe
+  const before = last && recipes.get(last)
+  const copy = before?.build === build && before.fields === fields ? last! : adjustable(fields, build)
+  return copy.copy(object, false)
 }
 
 export function discard(object: THREE.Object3D) {
@@ -105,22 +124,23 @@ export function adjust(object: THREE.Object3D, wanted: Props = {}): string[] {
   const recipe = recipes.get(object)
   if (!recipe) return []
 
-  const { fields, build, built } = recipe
+  const { fields, build, plain, worn, last } = recipe
   const misfits = Object.entries(wanted).flatMap(([key, value]) => {
     if (!Object.hasOwn(fields, key)) return [`layout.json sets “${key}” on “${object.name}”, which has no such field.`]
     return fits(fields[key], value) ? [] : [`layout.json sets “${key}” on “${object.name}” to ${JSON.stringify(value)}, but it must be ${takes[fields[key].type]}.`]
   })
 
   const props = filled(fields, wanted)
-  if (Object.keys(fields).every(key => props[key] === recipe.props[key])) return misfits
+  const isWanted = (made: Made | null) => made !== null && Object.keys(fields).every(key => props[key] === made.props[key])
+  if (isWanted(worn)) return misfits
 
   try {
-    const next = make(build, props)
-    const kept = geometriesOf(next)
-    built.removeFromParent()
-    geometriesOf(built).forEach(geometry => { if (!kept.has(geometry)) geometry.dispose() })
-    wear(object, next)
-    recipes.set(object, { fields, build, props, built: next })
+    const next = [last, plain].find(isWanted) ?? make(build, props)
+    const kept = geometriesOf(next.built)
+    worn.built.removeFromParent()
+    for (const made of [worn, last]) if (made) geometriesOf(made.built).forEach(geometry => { if (!kept.has(geometry)) geometry.dispose() })
+    wear(object, next.built)
+    Object.assign(recipe, { worn: next, last: null })
     return misfits
   } catch (thrown) {
     console.error(thrown)
