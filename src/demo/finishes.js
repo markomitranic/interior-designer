@@ -10,6 +10,14 @@ const klint = (page, color, note) => ({
   links: { Klint: `https://klint.com/paint/${page}` },
 })
 
+const palet = (design, [first, second], where) => ({
+  texture: { color: picture(`palet-${design.replaceAll(' ', '-')}-${first}-${second}-colour`), normal: picture('palet-normal'), roughness: picture('palet-surface') },
+  size: [8 * 0.151, 6 * 0.151],
+  note: `Glazed ceramic, for walls only. Used in ${where}.`,
+  facts: { Maker: 'Palet', Design: design, Glazes: `${first} and ${second}`, Size: '149 × 149 × 5.5 mm, 2 mm joint', Colour: 'Measured from photos of that room' },
+  links: { Palet: `https://palet.shop/shop?design=${design.replaceAll(' ', '-')}&color-1=${first}&color-2=${second}` },
+})
+
 export const walls = {
   Paint: {
     'Klint 27 Oatmilk': klint('oatmilk', '#f2efe4', 'White with a hint of yellow.'),
@@ -31,6 +39,11 @@ export const walls = {
       size: 1,
       note: 'Glazed, with a grey joint. For a bathroom or behind a kitchen counter.',
     },
+    'Palet marble light 331 269': palet('marble light', [331, 269], 'a HØLTE kitchen in London'),
+    'Palet rain 361 181': palet('rain', [361, 181], 'a kitchen in Middelfart'),
+    'Palet brick vertical 320 181': palet('brick vertical', [320, 181], 'the bathroom of Museum Villa'),
+    'Palet rain light 359 250': palet('rain light', [359, 250], 'the Baboon showroom in Rotterdam'),
+    'Palet marble light 350 202': palet('marble light', [350, 202], 'a kitchen in Vancouver'),
   },
   Wood: {
     'Oak veneer': { material: oak, note: 'Smooth oak panels.' },

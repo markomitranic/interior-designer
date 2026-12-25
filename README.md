@@ -83,6 +83,6 @@ It is a static site. On Vercel, import the repository and keep the defaults: `ve
 
 The demo's trees are grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, and their leaves are made from its textures (MIT; the licence travels inside each `tree-*.glb`). Their bark comes from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0).
 
-In the demo's Walls & floors tab, the tiles, marble and concrete come from [ambientCG](https://ambientcg.com) (CC0) and the herringbone parquet from [Poly Haven](https://polyhaven.com/a/herringbone_parquet) (CC0). The paint colours are [Klint](https://klint.com)'s, measured from the swatches on its own pages.
+In the demo's Walls & floors tab, the tiles, marble and concrete come from [ambientCG](https://ambientcg.com) (CC0) and the herringbone parquet from [Poly Haven](https://polyhaven.com/a/herringbone_parquet) (CC0). The [Palet](https://palet.shop) tiles are put together from the patterns in its own tile designer, with colours measured from photos on its site. The paint colours are [Klint](https://klint.com)'s, measured from the swatches on its own pages.
 
 On the height scale, the corgi by Margot Michaud and the goat by Katy Lawler come from [PhyloPic](https://www.phylopic.org), and the man and the woman from [Openclipart](https://openclipart.org) (CC0).
