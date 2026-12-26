@@ -271,7 +271,7 @@ sh .studio/check
 It waits until the app has looked at everything you saved, moved or deleted, and prints the errors and warnings. It fails while there are errors, and says so when no tab has the project open: then finish the work, and tell the person you haven't seen the result. Without a shell, write an empty `.studio/check.request`, wait until the app has taken it away, and read `ok`, `errors` and `logs` in `.studio/status.json`.
 
 - An error holds the model back. Fix all of them; each has its `file`, `line` and `column`. A build that fails reports only the first thing that went wrong.
-- `logs` never hold anything back: what the model logged with `console.log`, and warnings about code nothing uses, names used twice, or pieces that lack something. Clear the warnings too before you report back.
+- `logs` never hold anything back: what the model logged with `console.log`, and warnings about code nothing uses, names used twice, pieces that lack something, objects on the wrong floor (see Floors and storeys) or pieces outside the property (see Where things stand). Clear the warnings too before you report back.
 - A mistake in a file that neither `scene.ts` nor a test uses is only a warning, so you can prepare a new piece in its own file and add it when it is right.
 - Files that fit together show up at once, also when you aren't done. When a change to several files should show in one go, save the file that calls the new code last.
 - Write `layout.json` last. The person can move things meanwhile, so read it right before.
@@ -679,6 +679,7 @@ You can give any object its own form. The person selects the object, and sliders
 - When `heldBy` is missing or misspelt, the app guesses from the piece's shape and height, and `status.json` logs a warning with its guesses. Write the right value into the code of each piece it lists.
 - The app sets a piece's height when the person moves it: on the floor or surface under it, or where they hang it. Keep the height they gave it. A picture that has never hung anywhere goes up at eye height; give a stowed pendant an `at` with its real height.
 - A piece belongs to the floor it stands or hangs on: the highest one whose floor line is at or below its underside. You never write that down, and `userData.level` on a piece does nothing. To move a piece to another floor, change its `at`.
+- A piece whose middle is past the edge of the plot gets a warning in `status.json`. Correct its `at`, or, when the property does reach that far, build the ground out to the property line. In a model without a backdrop the app allows 25 m around what you built, since nothing says where the property ends. Only pieces in `layout.json` are checked: everything else you build outside the backdrop makes the plot larger, so check `centre` in `status.json` for those.
 - Every piece is placed on its own, in the world. Things that stand on other things, like a vase on a table or a lamp on a cabinet, are their own pieces with their own entries, not parts of the table. When you move a table, move what stands on it too.
 - `groups` are pieces the person moves as one. Clicking one piece of a group selects the whole group. They can group and ungroup pieces themselves, and you can add a group when things obviously belong together, like a table with its chairs.
 - `props` is what the person has set on an object that you gave properties. See Properties.
@@ -763,6 +764,11 @@ The person's paint is in `layout.json`, and you paint the same way:
 
 - A floor is a `path` like a wall's, with a `finish`. Draw it along the middle of the walls; they hide its edge. Give each room with its own finish its own floor, and never put two floors in the same place.
 - Build each storey as its own `house` with `level`, `levelName` and `elevation`, the height of its floor.
+- An object that isn't in `layout.json` has the `level` you gave it or its group, whatever its height. A desk upstairs in a group with `userData.level = 0` shows on the ground floor's plan too. `status.json` warns when a named object's level doesn't match its height: it stands above the floor of a higher storey, or lies entirely in the lower half of a storey further down. To clear it:
+  - Furniture: give it an entry in `layout.json`, and its height decides.
+  - Anything fixed, like a balustrade on the landing: set `userData.level` to the storey it stands on.
+  - When the level was right, correct the height.
+- The storeys' heights come from your model, so there is nothing to set. These are never warned about: what spans storeys, like stairs; what ends at or below the upper floor, like a ceiling or a landing's nosing; what has no floor of the higher storey under it, like a pendant in a double-height room; walls, doors and windows made with `house`, roofs and what stands on them, backdrops, stowed pieces and options that aren't showing. An object without any level isn't checked either, and shows on every floor, so give everything a level when the house has more than one.
 - Roofs, ceilings and stairs are plain three.js. Keep their surfaces apart from each other, as in Lived in, not sloppy.
 
 ## Conventions the viewer understands

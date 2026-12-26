@@ -7,7 +7,7 @@ import { remember } from '../runtime/keep'
 import type { Spot } from '../studio/todos'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
-import { isShown, onThePlot, ownBox, pushInto, shade, sizeOf } from './bounds'
+import { isShown, onThePlot, ownBox, shade, sizeOf } from './bounds'
 import { findContacts, type Contact } from './contacts'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createFilm } from './film'
@@ -29,6 +29,7 @@ import { lineOf, measureTo, visiblePart, type Anchor, type End, type Keys, type 
 import { snapTo } from './snap'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
+import { findStrays, isOutside } from './strays'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
 import { inBackdrop, isFixture, ownType, typeOf } from './types'
@@ -78,7 +79,6 @@ const REST_MS = 200
 const NEARBY = 4
 const HEADROOM = 2.5
 const PAST_THE_PLOT = 1.5
-const EDGE = 0.02
 const PAPER_GRID = 25
 const SCREENSHOT_SAMPLES = 128
 const LOOK_SAMPLES = 72
@@ -386,7 +386,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const grounds = () => stage.hasBackdrop() ? plot : plot.clone().expandByVector(new THREE.Vector3(PAPER_GRID, 0, PAPER_GRID))
 
   function isGreyed(point: THREE.Vector3) {
-    return greysBelow() && (point.y < storeyOn(level).from || pushInto(grounds(), new THREE.Box3(point, point)).length() > EDGE)
+    return greysBelow() && (point.y < storeyOn(level).from || isOutside(grounds(), point))
   }
 
   function floorPlane(): FloorPlane {
@@ -574,6 +574,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
       if (object.name) named.push(describe(object))
     })
     return named
+  }
+
+  function strays() {
+    if (!model) return []
+    const chosen = chosenIn(decisions, choices)
+    return findStrays(model, { storeys, plot: grounds(), isPiece: pieces.isStanding, isPicked: object => optionShows(object, chosen) })
   }
 
   function stored() {
@@ -871,6 +877,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     originalOf: pieces.originalOf,
     items: pieces.items,
     stored,
+    strays,
     beside: arrange.beside,
     putBack: arrange.putBack,
     carry,
