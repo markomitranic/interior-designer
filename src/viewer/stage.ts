@@ -257,6 +257,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     clearHaze,
     setBackdrop,
     setDaylight,
+    daylight: () => daylight,
     forTracing,
     dispose: () => darkScheme.removeEventListener('change', paint),
   }

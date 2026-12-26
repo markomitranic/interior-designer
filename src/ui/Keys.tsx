@@ -1,9 +1,9 @@
 import './Keys.css'
 
 export const lookingAround = [
-  ['Drag', 'Look around. From straight above it becomes a floor plan'],
+  ['Drag', 'Look around. In the floor plan, sideways turns it and up stands you in it'],
+  ['Scroll', 'Zoom the floor plan'],
   ['Right-drag', 'Pan'],
-  ['Scroll', 'Zoom out to see the house from above'],
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],
   ['↑ ↓', 'Higher and lower, outside the floor plan'],

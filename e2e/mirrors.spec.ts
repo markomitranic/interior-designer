@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, togglePlan, type Project } from './folder'
+import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, lookFromAbove, togglePlan, type Project } from './folder'
 
 const roomWith = (glass: string) => scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
@@ -65,7 +65,7 @@ room.userData.type = 'backdrop'
 export default new THREE.Group().add(mirror, room)
 `) })
   await project.rendered()
-  await togglePlan(page)
+  await lookFromAbove(page)
   await page.waitForTimeout(1000)
 
   const { red, green, blue } = await middleOfScreen(page)
@@ -122,7 +122,7 @@ mirror.name = 'Mirror'
 export default new THREE.Group().add(mirror)
 `) })
   await project.rendered()
-  await togglePlan(page)
+  await lookFromAbove(page)
   await pickQuality(page, 1)
   await page.waitForTimeout(500)
   expect(await spreadAboveMiddle(page)).toBeLessThan(30)
@@ -133,9 +133,8 @@ test('looking for a mirror behind a wall never draws on the wall, even when the 
   await page.addInitScript(() => { WebGL2RenderingContext.prototype.colorMask = () => {} })
   const project = await openProject(page, 'Hidden mirror', { 'scene.ts': wallWithMirror(-0.1) })
   await project.rendered()
-  await togglePlan(page)
-  await page.mouse.move(640, 400)
-  await page.mouse.wheel(0, -20)
+  await lookFromAbove(page)
+  await page.keyboard.press('w')
   expect(await brightestOfNextFrames(page, 30)).toBeLessThan(60)
 })
 
@@ -143,9 +142,9 @@ test('a mirror on a wall keeps its reflection when you come right up to it', asy
   const project = await openProject(page, 'Close mirror', { 'scene.ts': wallWithMirror(0.03) })
   await project.rendered()
   await togglePlan(page)
-  await page.mouse.move(640, 400)
-  for (let step = 0; step < 60; step++) {
-    await page.mouse.wheel(0, -20)
+  await page.keyboard.press('s', { delay: 1500 })
+  for (let step = 0; step < 40; step++) {
+    await page.keyboard.press('w', { delay: 20 })
     expect(await brightestOfNextFrames(page, 6)).toBeLessThan(60)
   }
 })

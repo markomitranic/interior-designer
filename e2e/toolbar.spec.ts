@@ -43,9 +43,9 @@ test('the top toolbar sits at the top of the screen and shows tooltips on hover'
     ['Pan', 'Drag to pan the view'],
     ['Measure', 'Distance between two points'],
     ['Note', 'Pin a to-do on the model'],
-    ['3D', 'Perspective view'],
+    ['3D', 'Stand in the model'],
     ['2D', 'Flat floor plan'],
-    ['Zoom to fit', 'Show the whole plot'],
+    ['Show all', 'Show the whole plot'],
     ['Undo', 'Undo last layout change'],
     ['Redo', 'Redo last layout change'],
   ]) {
@@ -64,7 +64,7 @@ test('the question mark in each panel says what it is for, and closing it leaves
     ['Your AI', 'How this works with your AI', 'Tell your own AI what you want'],
     ['Library', 'How the library works', 'All your furniture in one place'],
     ['Walls & floors', 'How painting works', 'Try a colour before you buy it'],
-    ['Camera', 'How renders and photos work', 'From your model to a photo'],
+    ['Camera', 'How pictures and photos work', 'From your model to a photo'],
   ]) {
     const button = page.getByTestId('sidebar').getByRole('button', { name: tab, exact: true })
     if (await button.getAttribute('aria-pressed') === 'false') await button.click()
@@ -181,8 +181,8 @@ test('3D and 2D switch between perspective and floor plan', async ({ page }) => 
   await expect(tool(page, '3D')).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('Zoom to fit frames the whole plot', async ({ page }) => {
-  const project = await openProject(page, 'Zoom to fit', {
+test('Show all frames the whole plot', async ({ page }) => {
+  const project = await openProject(page, 'Show all', {
     'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
 const lawn = new THREE.Mesh(new THREE.BoxGeometry(30, 0.1, 30).translate(0, -0.05, 0), material)
@@ -208,7 +208,7 @@ export default new THREE.Group().add(lawn, wall('Wall N', [0, -2]), wall('Wall S
   }
 
   const opened = await span()
-  await tool(page, 'Zoom to fit').click()
+  await tool(page, 'Show all').click()
   await expect.poll(span).toBeLessThan(opened / 2)
 })
 

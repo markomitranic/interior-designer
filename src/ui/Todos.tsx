@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Reply, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { composedIn, inTodoPanel, looseIn, openTodoIn, pointedAt, type Session, type SessionState } from '../session/session'
+import { composedIn, inTodoPanel, looseIn, openTodoIn, type Session, type SessionState } from '../session/session'
 import { activeIn, type Todo, type TodoState } from '../studio/todos'
 import type { Decision } from '../viewer/viewer'
 import { PanelTitle } from './About'
@@ -97,7 +97,6 @@ export function Todos({ session, state, name, demo }: { session: Session, state:
 
 function Compose({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
   const { talk } = state
-  const piece = pointedAt(state)
   const open = state.todos.find(({ id }) => id === openTodoIn(state))
 
   const loose = looseIn(state).find(({ name }) => talk.at === 'decision' && name === talk.name)
@@ -134,7 +133,6 @@ function Compose({ session, state, demo }: { session: Session, state: SessionSta
     <Composer
       session={session}
       state={state}
-      about={piece && <><span>On {piece.name}</span><button type="button" onClick={session.clearSelection} aria-label="Not about this piece"><X size={12} /></button></>}
       placeholder="What should your AI do?"
       onPin={session.startTodo}
       onCancel={session.closeTodo}
@@ -155,7 +153,7 @@ function useAccordion({ session, state, todo }: ItemProps) {
     return () => showEnd.disconnect()
   }, [isOpen])
 
-  return { isOpen, item, title: isOpen ? todo.pin?.object ?? 'Chat' : askedIn(todo), toggle: () => isOpen ? session.closeTodo() : session.goToTodo(todo) }
+  return { isOpen, item, title: isOpen ? todo.pin?.object ?? 'Chat' : askedIn(todo), toggle: () => isOpen ? session.foldTodo() : session.goToTodo(todo) }
 }
 
 function Answered(props: ItemProps) {
@@ -165,7 +163,7 @@ function Answered(props: ItemProps) {
 
   return (
     <li ref={item} className="answered">
-      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle}>
+      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle} onPointerUp={event => event.currentTarget.blur()}>
         <span className="plate">{number}</span>
         <span>{title}</span>
         <ChevronDown size={15} />
@@ -177,7 +175,7 @@ function Answered(props: ItemProps) {
         <footer>
           {decisions.length > 0
             ? <ChooseButton decisions={decisions} onClick={toggle} />
-            : <><SettleButton session={session} state={state} todo={todo} decisions={[]} /><button className="button quiet small" onClick={toggle}><Reply size={14} />Reply</button></>}
+            : <><SettleButton session={session} state={state} todo={todo} decisions={[]} /><button className="button quiet small" onClick={() => session.replyTo(todo)}><Reply size={14} />Reply</button></>}
         </footer>
       )}
     </li>
@@ -191,7 +189,7 @@ function Working(props: ItemProps) {
 
   return (
     <li ref={item} className={todo.state}>
-      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle}>
+      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle} onPointerUp={event => event.currentTarget.blur()}>
         <span className="plate">{number}</span>
         <span>{title}</span>
         <small>{labels[todo.state]}</small>

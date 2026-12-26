@@ -2,15 +2,13 @@ import { useEffect, useState } from 'react'
 import type { Session } from '../session/session'
 import { useStore } from '../session/store'
 import type { Level } from '../viewer/viewer'
-import { QualityDialog } from './QualityDialog'
 import './FrameRate.css'
 
 const EVERY_MS = 500
 
 export function FrameRate({ session }: { session: Session }) {
   const [shown, show] = useState<{ rate: number, level: Level } | null>(null)
-  const { quality } = useStore(session.store)
-  const [choosing, setChoosing] = useState(false)
+  const { quality, preview } = useStore(session.store)
 
   useEffect(() => {
     let frames = 0
@@ -31,13 +29,6 @@ export function FrameRate({ session }: { session: Session }) {
   }, [session])
 
   if (!shown) return null
-  const { rate } = shown
-  const level = quality ?? shown.level
 
-  return (
-    <>
-      <button className="frame-rate" title="Quality" aria-haspopup="dialog" onClick={() => setChoosing(true)}>{rate} FPS | lv{level}</button>
-      {choosing && <QualityDialog session={session} rate={rate} level={level} onClose={() => setChoosing(false)} />}
-    </>
-  )
+  return <button className="frame-rate" title="Quality, under Camera" disabled={Boolean(preview)} onClick={() => session.showPanel('camera')}>{shown.rate} FPS | lv{quality ?? shown.level}</button>
 }

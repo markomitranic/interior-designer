@@ -70,7 +70,7 @@ export function WalkingKeys({ held }: Held) {
       </div>
       <div>
         <dt>{cap('R', 'KeyR')}</dt>
-        <dd>Render</dd>
+        <dd>Take a picture</dd>
       </div>
       <div className="walk-exit">
         <dt className="walk-stop"><MousePointerClick strokeWidth={1.5} />{cap('Esc', 'Escape')}</dt>

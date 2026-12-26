@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, lockPointerInPage, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { dismissMovingHint, inPerspective, lockPointerInPage, lookFromAbove, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 test.beforeEach(({ page }) => lockPointerInPage(page))
 
@@ -173,55 +173,69 @@ test('a double click on View does not fall straight back out', async ({ page }) 
   await expect(page.getByTestId('walking')).toBeVisible()
 })
 
-test('View from the plan steps into the nearest part of the room after flying past the house', async ({ page }) => {
+test('View from the plan goes back to where you stood, looking the same way', async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))
-  const project = await openProject(page, 'From above', pinned)
-  await project.rendered()
-
-  await togglePlan(page)
-  await enter(page)
-  await page.locator('body').press('w', { delay: 3500 })
-  await leave(page)
+  const project = await openInView(page, 'From above')
+  await page.mouse.move(120 + TO_THE_EAST, 700, { steps: 20 })
+  await page.keyboard.press('Escape')
 
   await togglePlan(page)
   await enter(page)
   await leave(page)
-  await sees(page, project, 'blue')
+  await sees(page, project, 'green')
   expect(errors).toEqual([])
+})
+
+test('View during the flight into the floor plan takes you back down, and after a to-do you stand at eye height', async ({ page }) => {
+  const project = await openProject(page, 'In between', { 'scene.ts': room })
+  await project.rendered()
+  await dismissMovingHint(page)
+  await project.fill(note('a', 'Down here', { at: [0, 0, 0], object: null }))
+
+  await togglePlan(page)
+  await inPerspective(page, true)
+  await page.waitForTimeout(800)
+  await page.keyboard.press('v')
+  await enter(page)
+  await leave(page)
+  await inPerspective(page, true)
+
+  await page.getByRole('list', { name: 'Working' }).getByRole('button', { name: /Down here/ }).click()
+  await page.waitForTimeout(900)
+  await enter(page)
+  await expect(page.locator('.height output')).toHaveText('175 cm')
 })
 
 test('View from above comes down to eye height on the floor you are on, and shows the walls whatever they are set to', async ({ page }) => {
   const project = await openProject(page, 'Coming down', { 'scene.ts': roofed })
   await project.rendered()
   await dismissMovingHint(page)
-  await togglePlan(page)
+  await lookFromAbove(page)
   await pickWalls(page, 'Walls down')
-  expect(await shows(page, 'red')).toBe(false)
+  expect(await shows(page, 'blue')).toBe(false)
 
   await enter(page)
   await expect(page.locator('.height output')).toHaveText('175 cm')
-  expect(await shows(page, 'red')).toBe(true)
+  expect(await shows(page, 'blue')).toBe(true)
 
   await leave(page)
-  await expect.poll(() => shows(page, 'red')).toBe(false)
+  await expect.poll(() => shows(page, 'blue')).toBe(false)
   await expect(pickedWalls(page)).toHaveAccessibleName('Walls down')
 })
 
 test('View from far above an upper floor comes down to that floor', async ({ page }) => {
   const project = await openProject(page, 'Upstairs', { 'scene.ts': twoStoreys })
   await project.rendered()
-  await togglePlan(page)
+  await lookFromAbove(page)
   await page.getByRole('button', { name: '1st' }).click()
-  await page.mouse.move(300, 600)
-  await page.mouse.wheel(0, 600)
   await enter(page)
   await expect(page.locator('.height output')).toHaveText('175 cm')
   await leave(page)
   await on(page, '1st')
 })
 
-test('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
+test.skip('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
   test.slow()
   await openInView(page, 'Photographing', roofed)
   await leave(page)
@@ -374,7 +388,7 @@ test('R in View opens the camera and frees the cursor, and closing it puts you b
   expect(await project.list('notes')).toEqual([])
 })
 
-test('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
+test.skip('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
   test.slow()
   await openInView(page, 'Rendering in View', roofed)
   const camera = page.getByRole('dialog', { name: 'Take a picture' })

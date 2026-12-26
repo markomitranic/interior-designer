@@ -95,7 +95,7 @@ export function Toolbar({ session, state }: { session: Session, state: SessionSt
             id="tip-3d"
             label="3D"
             shortcut="V"
-            hint="Perspective view"
+            hint="Stand in the model"
             pressed={!state.wantFlat}
             disabled={!ready}
             className="toolbar-view"
@@ -120,7 +120,7 @@ export function Toolbar({ session, state }: { session: Session, state: SessionSt
         </div>
         <ToolbarButton
           id="tip-fit"
-          label="Zoom to fit"
+          label="Show all"
           shortcut="F"
           hint="Show the whole plot"
           disabled={!ready}

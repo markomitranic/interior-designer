@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, note, openLibrary, openProject, pickWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, note, openLibrary, openProject, pickWalls, scene, lookFromAbove, type Project } from './folder'
 
 const pins = (page: Page) => page.getByRole('button', { name: /^To-do \d+$/ })
 const answered = (page: Page) => page.getByRole('list', { name: 'Answered' }).locator('> li')
 const working = (page: Page) => page.getByRole('list', { name: 'Working' }).locator('> li')
+const attached = (page: Page) => page.getByRole('list', { name: 'Attached objects' }).getByRole('listitem')
 const messages = (page: Page) => page.getByRole('list', { name: 'Messages' }).getByRole('listitem')
 
 async function onlyNote(project: Project) {
@@ -89,18 +90,97 @@ test('a pin holds its conversation when the to-dos are closed', async ({ page })
   await expect(messages(page)).toHaveText([/Paint it green/])
 })
 
-test('a to-do about the selected piece is pinned on it, and one about nothing isn’t', async ({ page }) => {
+test('a to-do from the sidebar is pinned on the selected piece, or where you are when nothing is selected', async ({ page }) => {
   const project = await openProject(page, 'About', shelf)
   await project.rendered()
 
   await sendFromPanel(page, 'Which sofa would fit here?')
   const folder = await onlyNote(project)
-  expect(await project.list(folder)).not.toContain('pin.json')
+  expect(JSON.parse((await project.read(`${folder}/pin.json`))!)).toEqual({ at: [0, 0, 0], object: null, standing: true })
 
-  await clickCentre(page)
+  await sendFromPanel(page, 'And a lamp?')
+  await expect(pins(page)).toHaveText(['1', '2'])
+  for (const note of await project.list('notes')) expect(JSON.parse((await project.read(`notes/${note}/pin.json`))!).at).toEqual([0, 0, 0])
+  const [first, second] = await Promise.all(['1', '2'].map(number => pins(page).filter({ hasText: number }).boundingBox()))
+  expect(Math.abs(first!.x - second!.x)).toBeGreaterThan(5)
+
+  await page.mouse.click(500, 400)
+  await expect(attached(page)).toHaveText(['Bookshelf 160×40'])
   await page.getByPlaceholder('What should your AI do?').fill('Walnut instead')
   await page.keyboard.press('Enter')
-  await expect(pins(page)).toHaveText(['2'])
+  await expect(pins(page)).toHaveText(['1', '2', '3'])
+  const newest = (await project.list('notes')).sort().at(-1)
+  expect(JSON.parse((await project.read(`notes/${newest}/pin.json`))!).object).toBe('Bookshelf 160×40')
+})
+
+test('every message carries where you were, what you looked at and what you had selected, also with a pin somewhere else', async ({ page }) => {
+  const project = await openProject(page, 'What you saw', {
+    'scene.ts': scene(`
+const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  mesh.position.set(...at)
+  return mesh
+}
+
+export default new THREE.Group().add(block('Floor', [8, 0.1, 8], [0, -0.05, 0]), block('Chair', [1, 1, 1], [0, 0.5, 0]))
+`),
+    'layout.json': JSON.stringify({ objects: { Chair: { at: [0, 0.5, 0], turn: 0 } } }),
+  })
+  await project.rendered()
+  const viewOf = async (folder: string, number: number) => JSON.parse((await project.read(`${folder}/${number}.0-view.json`))!)
+
+  await clickCentre(page)
+  await page.keyboard.press('n')
+  await page.mouse.click(440, 400)
+  await page.getByPlaceholder('What should change here?').fill('Put it here')
+  await page.keyboard.press('Enter')
+  await expect(pins(page)).toHaveCount(1)
+
+  const folder = await onlyNote(project)
+  expect(JSON.parse((await project.read(`${folder}/pin.json`))!).object).toBe('Floor')
+  expect(await viewOf(folder, 1)).toEqual({ in: 'floor plan', from: [0, expect.any(Number), 0], at: [0, 1, 0], lookingAt: 'Chair', level: 0, selected: ['Chair'] })
+
+  await page.getByRole('button', { name: 'Leave out Chair' }).click()
+  await expect(attached(page)).toHaveCount(0)
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await page.waitForTimeout(800)
+  await working(page).getByRole('button', { name: /Put it here/ }).click()
+  await page.waitForTimeout(800)
+  await page.getByPlaceholder('Add something…').fill('Or by the wall')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => project.read(`${folder}/2-you.md`)).toBe('Or by the wall\n')
+  const reply = await viewOf(folder, 2)
+  expect(reply).toMatchObject({ in: '3D', lookingAt: 'Floor', selected: [] })
+  expect(reply.from[1]).toBeGreaterThan(1)
+  expect(await project.list(folder)).toContain('2.0-view.jpg')
+})
+
+test('clicking a to-do in the list leaves the keys for moving around, and Reply puts you in the text box', async ({ page }) => {
+  const project = await openProject(page, 'Moving on', shelf)
+  await project.rendered()
+  await project.fill({
+    ...note('a', 'Paint it green', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }),
+    ...note('b', 'Oak or walnut?', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }),
+    'notes/b/2-ai.md': 'Walnut',
+  })
+  const box = page.getByTestId('sidebar').getByRole('textbox')
+  const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
+  await box.click()
+
+  const header = working(page).locator('.todo-asked')
+  for (const placeholder of ['Add something…', 'What should your AI do?']) {
+    await header.click()
+    await expect(box).toHaveAttribute('placeholder', placeholder)
+    await page.waitForTimeout(800)
+    const before = await pin()
+    await page.keyboard.press('d', { delay: 300 })
+    expect((await pin()).x).toBeLessThan(before.x - 20)
+    await expect(box).toHaveValue('')
+  }
+
+  await answered(page).getByRole('button', { name: 'Reply' }).click()
+  await expect(box).toBeFocused()
 })
 
 test('a finished to-do is deleted the next time you open the project, unless you undo it', async ({ page }) => {
@@ -152,6 +232,41 @@ test('a message that can’t be sent stays in the box', async ({ page }) => {
   expect(await project.list(folder)).not.toContain('2-you.md')
 })
 
+test('opening a chat about nothing in particular leaves you where you are', async ({ page }) => {
+  const project = await openProject(page, 'Staying', shelf)
+  await project.rendered()
+  await project.fill(note('a', 'On the shelf', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }))
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await page.waitForTimeout(800)
+  await sendFromPanel(page, 'Which sofa would fit here?')
+  await expect(working(page)).toHaveCount(2)
+
+  const views = async () => {
+    const [, chat] = (await project.list('notes')).sort((a, b) => Number(b === 'a') - Number(a === 'a'))
+    const files = (await project.list(`notes/${chat}`)).filter(name => name.endsWith('view.json'))
+    return Promise.all(files.sort().map(async name => JSON.parse((await project.read(`notes/${chat}/${name}`))!).from))
+  }
+  await working(page).getByRole('button', { name: /Which sofa/ }).click()
+  await page.waitForTimeout(800)
+  await page.getByPlaceholder('Add something…').fill('Or a bench')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await views()).length).toBe(2)
+  const [before, after] = await views()
+  expect(after).toEqual(before)
+})
+
+test('closing a to-do leaves the keys to the model, also when you pick a tool after', async ({ page }) => {
+  const project = await openProject(page, 'Keys', shelf)
+  await project.rendered()
+  await project.fill(note('a', 'Paint it green'))
+  const header = working(page).getByRole('button', { name: /Paint it green|Chat/ })
+  await header.click()
+  await header.click()
+  await page.keyboard.press('m')
+  await page.waitForTimeout(300)
+  await expect(page.getByPlaceholder('What should your AI do?')).not.toBeFocused()
+})
+
 test('with the to-dos closed, a chat without a pin is out of the way of moving furniture', async ({ page }) => {
   const project = await openProject(page, 'Out of the way', { ...shelf, 'layout.json': JSON.stringify({ objects: { 'Bookshelf 160×40': { at: [0, 1, 0], turn: 0 } } }) })
   await project.rendered()
@@ -159,7 +274,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
   await onlyNote(project)
   await working(page).getByRole('button', { name: /Which sofa/ }).click()
 
-  await clickCentre(page)
+  await page.mouse.click(500, 400)
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
   const tab = page.getByRole('button', { name: 'Your AI', exact: true })
   await tab.click()
@@ -357,7 +472,7 @@ for (const view of ['2D', '3D'] as const) {
     const project = await openProject(page, `Flying in ${view}`, twoFloors)
     await project.rendered()
     await project.fill(onBothFloors)
-    if (view === '3D') await togglePlan(page)
+    if (view === '3D') await lookFromAbove(page)
     await page.waitForTimeout(800)
 
     await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
@@ -418,7 +533,7 @@ test('with the roof on, only the to-dos outside keep their pins', async ({ page 
   await project.rendered()
   await project.fill(insideAndOut)
 
-  await togglePlan(page)
+  await lookFromAbove(page)
   await expect(pins(page)).toHaveText(['1', '2'])
 
   await pickWalls(page, 'Full')
@@ -428,7 +543,7 @@ test('with the roof on, only the to-dos outside keep their pins', async ({ page 
   await expect(pins(page)).toHaveText(['1', '2'])
 })
 
-test('a project opens on the house, and Show everything takes in the whole plot', async ({ page }) => {
+test('a project opens on the house, and Show all takes in the whole plot', async ({ page }) => {
   const project = await openProject(page, 'Opening', roofedRoom)
   await project.rendered()
   await project.fill(insideAndOut)
@@ -473,7 +588,7 @@ export default new THREE.Group().add(fireplace)
     await clickCentre(page)
     await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible({ visible: kind === 'movable' })
     await page.getByRole('button', { name: 'Add a to-do here' }).click()
-    await expect(page.getByText('On Fireplace')).toBeVisible()
+    await expect(attached(page).first()).toHaveText('Fireplace')
     await expect(page.getByPlaceholder('What should change here?')).toBeFocused()
   })
 }
@@ -500,5 +615,11 @@ export default new THREE.Group().add(box('Table'), box('Bench'), box('Other benc
   await expect(page.getByTestId('details')).toContainText('Dining set')
   await project.edit('scene.ts', pieces(0.8))
   await page.getByRole('button', { name: 'Add a to-do here' }).click()
-  await expect(page.getByText('On Table')).toBeVisible()
+  await expect(attached(page)).toHaveText(['Table', 'Bench', 'Other bench'])
+
+  await page.keyboard.press('Escape')
+  await page.getByPlaceholder('What should your AI do?').fill('Lighter wood')
+  await page.keyboard.press('Enter')
+  await expect(pins(page)).toHaveCount(1)
+  expect(JSON.parse((await project.read(`${await onlyNote(project)}/pin.json`))!).object).toBe('Table')
 })

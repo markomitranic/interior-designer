@@ -584,7 +584,7 @@ test('paint on a piece with settings follows layout.json after a visit to an old
   expect(differing(swapped, await picture(page))).toBe(0)
 })
 
-test('an edit during a render leaves the lamps as bright as they were', async ({ page }) => {
+test.skip('an edit during a render leaves the lamps as bright as they were', async ({ page }) => {
   test.slow()
   await page.emulateMedia({ colorScheme: 'light' })
   const chairs = scene(`

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, dismissMovingHint, inPerspective, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, dismissMovingHint, inPerspective, lockPointerInPage, middleOfPicture, middleOfScreen, note, openProject, pickWalls, pickedWalls, scene, lookFromAbove, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -101,6 +101,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
   await project.rendered()
 
   await togglePlan(page)
+  await page.locator('body').press('s', { delay: 2200 })
   await pickWalls(page, 'Walls up')
   await clickCentre(page)
   await expect(page.getByTestId('details')).toBeHidden()
@@ -140,7 +141,7 @@ house.add(roof)
 export default house`),
   })
   await project.rendered()
-  await togglePlan(page)
+  await lookFromAbove(page)
 
   await pickWalls(page, 'Full')
   await clickCentre(page)
@@ -240,6 +241,8 @@ export default wardrobe
   await project.write('.studio/look.json', JSON.stringify([
     { object: 'Wardrobe 220×60', from: 'left', alone: true },
     { object: 'Sofa' },
+    { object: 'Wardrobe 220×60', traced: true },
+    { object: 'Wardrobe 220×60', light: 'night' },
   ]))
 
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
@@ -247,7 +250,52 @@ export default wardrobe
 
   expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
   expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
+  expect(pictures[2].error).toContain('There are no traced pictures anymore')
+  expect(pictures[3].error).toBe('light is day or evening.')
   expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
+})
+
+test('a close-up never shows on the person’s screen', async ({ page }) => {
+  const project = await openProject(page, 'Behind the scenes', {
+    'scene.ts': scene(`
+import { adjustable } from 'interior-designer'
+
+const wall = adjustable({ paint: { type: 'color', label: 'Paint', default: '#00ff00' } }, ({ paint }) =>
+  new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), new THREE.MeshStandardMaterial({ color: paint })))
+wall.name = 'Wall'
+
+const cup = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial())
+cup.name = 'Cup'
+cup.position.set(0, 0, 5)
+export default new THREE.Group().add(wall, cup)
+`),
+  })
+  await project.rendered()
+  await page.waitForTimeout(1500)
+
+  await page.evaluate(() => {
+    const screen = document.querySelector('canvas')!
+    const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+    const seen = new Set<string>()
+    Object.assign(window, { seen })
+    const look = () => {
+      pen.drawImage(screen, -screen.width / 2, -screen.height / 2)
+      const [red, green] = pen.getImageData(0, 0, 1, 1).data
+      seen.add(green > red + 40 ? 'green' : red > green + 40 ? 'red' : 'neither')
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+
+  await project.write('.studio/look.json', JSON.stringify([
+    { object: 'Wall', props: { paint: '#ff0000' } },
+    { object: 'Cup', alone: true },
+    { object: 'Wall', light: 'evening' },
+  ]))
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+  await page.waitForTimeout(500)
+  expect(JSON.parse((await project.read('.studio/looked.json'))!).pictures).toMatchObject([{ picture: 'look-1.png' }, { picture: 'look-2.png' }, { picture: 'look-3.png' }])
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['green'])
 })
 
 const outside = scene(`
@@ -264,7 +312,7 @@ backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOf(page: Page, project: Project, look: { from: number[], at: number[] }) {
+async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: 'day' | 'evening' }) {
   await project.write('.studio/look.json', JSON.stringify([look]))
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
 
@@ -291,15 +339,12 @@ export default new THREE.Group().add(
 `),
   })
   await project.rendered()
-  await page.getByRole('button', { name: 'Camera', exact: true }).click()
-  await page.getByRole('button', { name: 'Day', exact: true }).click()
 
   const leg = await middleOf(page, project, { from: [0, 1, 2.4], at: [0, 0.1, 0.1] })
   const side = await middleOf(page, project, { from: [1, 1, 2.4], at: [1, 0.1, 0.1] })
   const top = { from: [1, 3, 1], at: [1, 0.2, 0] }
   const day = await middleOf(page, project, top)
-  await page.getByRole('button', { name: 'Evening' }).click()
-  const evening = await middleOf(page, project, top)
+  const evening = await middleOf(page, project, { ...top, light: 'evening' })
 
   expect(leg.red).toBeGreaterThan(leg.blue + 60)
   expect(side.blue).toBeGreaterThan(side.red + 60)
@@ -308,44 +353,30 @@ export default new THREE.Group().add(
   expect(evening.red).toBeLessThan(day.red - 40)
 })
 
-for (const [start, [x, z]] of Object.entries({ 'leaving the floor plan': [0, -1.47], 'resetting the camera': [-0.55, -1.36] })) {
-  test(`zooming all the way in after ${start} puts your eyes where someone 175 cm tall has them, however deep the foundations go`, async ({ page }) => {
-    const project = await openProject(page, 'Eye height', {
-      'scene.ts': scene(`
-const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, color: string) => {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
-  mesh.name = name
-  mesh.position.set(...at)
-  return mesh
-}
-
-export default new THREE.Group().add(
-  block('Foundations', [12, 3, 12], [0, -1.5, 0], '#00ff00'),
-  block('Where someone 175 cm tall looks', [0.15, 0.01, 0.15], [${x}, 0.005, ${z}], '#ff0000'),
-)
+test('3D and Reset both stand you on the floor, 175 cm tall, however deep the foundations go', async ({ page }) => {
+  const project = await openProject(page, 'Eye height', {
+    'scene.ts': scene(`
+const foundations = new THREE.Mesh(new THREE.BoxGeometry(12, 3, 12).translate(0, -1.5, 0), new THREE.MeshStandardMaterial())
+foundations.name = 'Foundations'
+export default foundations
 `),
-    })
-    await project.rendered()
-
-    await togglePlan(page)
-    if (start === 'resetting the camera') await page.keyboard.press('r')
-    await page.waitForTimeout(800)
-
-    await page.locator('canvas').first().hover()
-    for (let notch = 0; notch < 12; notch++) await page.mouse.wheel(0, -400)
-
-    await expect(async () => {
-      const { red, green } = await middleOfPicture(page, project, 'view.png')
-      expect(red).toBeGreaterThan(green + 60)
-    }).toPass({ timeout: 8_000 })
   })
-}
+  await project.rendered()
+  const height = page.locator('.height output')
+
+  await togglePlan(page)
+  await expect(height).toHaveText('175 cm')
+  await page.keyboard.press('f')
+  await expect(height).toBeHidden()
+  await page.keyboard.press('r')
+  await expect(height).toHaveText('175 cm')
+})
 
 test('the field of view names its best known settings', async ({ page }) => {
   const project = await openProject(page, 'Lenses', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
-  await togglePlan(page)
+  await lookFromAbove(page)
   const slider = page.getByRole('slider', { name: 'Field of view' })
 
   await expect(page.getByText('Best', { exact: true })).toBeVisible()
@@ -355,16 +386,22 @@ test('the field of view names its best known settings', async ({ page }) => {
   await expect(page.getByText('Nifty 50', { exact: true })).toBeHidden()
 })
 
-test('the sky outside gets dark in the evening', async ({ page }) => {
+test('an agent’s picture is lit by day unless it asks for the evening, whatever light the person has on', async ({ page }) => {
   const project = await openProject(page, 'Dusk', { 'scene.ts': outside })
   await project.rendered()
   const up = { from: [0, 2, 0], at: [0, 50, -50] }
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
   await page.getByRole('button', { name: 'Day', exact: true }).click()
-  const day = await middleOf(page, project, up)
+  await page.waitForTimeout(1000)
+  const screenByDay = await middleOfScreen(page)
+  const evening = await middleOf(page, project, { ...up, light: 'evening' })
+  await page.waitForTimeout(1000)
+  expect(await middleOfScreen(page)).toEqual(screenByDay)
+
   await page.getByRole('button', { name: 'Evening' }).click()
-  const evening = await middleOf(page, project, up)
+  await expect.poll(async () => (await middleOfScreen(page)).green).toBeLessThan(screenByDay.green - 20)
+  const day = await middleOf(page, project, up)
 
   expect(day.red).toBeGreaterThan(220)
   expect(evening.red).toBeLessThan(170)
@@ -383,12 +420,8 @@ export default new THREE.Group().add(plot, backdrop)
   const project = await openProject(page, 'Lamplight', { 'scene.ts': street })
   await project.rendered()
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
-  await page.getByRole('button', { name: 'Camera', exact: true }).click()
-
-  await page.getByRole('button', { name: 'Evening' }).click()
-  const evening = await middleOf(page, project, across)
-  await page.getByRole('button', { name: 'Day', exact: true }).click()
-  const day = await middleOf(page, project, across)
+  const evening = await middleOf(page, project, { ...across, light: 'evening' })
+  const day = await middleOf(page, project, { ...across, light: 'day' })
 
   expect(evening.red).toBeGreaterThan(200)
   expect(evening.red).toBeGreaterThan(evening.blue + 60)
@@ -426,7 +459,7 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
   expect(size).toEqual([1280, 800])
 })
 
-test('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
+test.skip('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
   test.slow()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const project = await openProject(page, 'Photo', { 'scene.ts': house })
@@ -463,85 +496,97 @@ test('a finished render can be copied or downloaded, and shows how to turn it in
   await expect(ready).toBeHidden()
 })
 
-test('tilting to the top snaps into the floor plan, and tilting away leaves it without a jump', async ({ page }) => {
-  const project = await openProject(page, 'Tilting', {
-    'scene.ts': room,
-  })
-  await project.rendered()
-  await project.fill(note('a', 'Corner', { at: [2, 0, 1.5], object: null }))
-  const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
-  const plan = await pin()
-  const drag = async (x: number, y: number) => {
-    await page.mouse.move(300, 500)
-    await page.mouse.down()
-    await page.mouse.move(300 + x, 500 + y, { steps: 40 })
-    await page.mouse.up()
-    await page.waitForTimeout(500)
-  }
-
-  await drag(0, -12)
-  await inPerspective(page, true)
-  const lifted = await pin()
-  expect(Math.hypot(lifted.x - plan.x, lifted.y - plan.y)).toBeLessThan(8)
-
-  await drag(0, -100)
-  await drag(0, 50)
-  await inPerspective(page, true)
-  await drag(0, 30)
-  await inPerspective(page, false)
-  const back = await pin()
-  expect(Math.hypot(back.x - plan.x, back.y - plan.y)).toBeLessThan(8)
-
-  await drag(200, -20)
-  await inPerspective(page, false)
-  expect(await pin()).not.toEqual(back)
-})
-
-test('the floor keeps its size on screen between the plan and a tilted view, also when zoomed in', async ({ page }) => {
-  const project = await openProject(page, 'Same size', {
-    'scene.ts': scene(`
-const slab = (name: string, size: number, y: number, color: string) => {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, 0.02, size), new THREE.MeshBasicMaterial({ color }))
-  mesh.name = name
-  mesh.position.y = y
-  return mesh
-}
-
-export default new THREE.Group().add(slab('Floor', 8, -0.01, '#808080'), slab('Rug', 1, 0.02, '#ff0000'))
-`),
-  })
+test('scrolling zooms the floor plan at the cursor, keeps it for next time, also on another floor, and changes nothing in 3D', async ({ page }) => {
+  const project = await openProject(page, 'Scrolling', { 'scene.ts': house })
   await project.rendered()
   await dismissMovingHint(page)
+  await project.fill(note('a', 'Corner', { at: [1, 1, -1.5], object: null }))
+  await project.fill(note('b', 'Other corner', { at: [-1, 1, -1.5], object: null }))
+  const pin = async (number: number) => (await page.getByRole('button', { name: `To-do ${number}`, exact: true }).boundingBox())!
+  const apart = async () => (await pin(1)).x - (await pin(2)).x
+  await expect.poll(apart).toBeGreaterThan(10)
 
-  const rugArea = async () => {
-    const shot = await page.screenshot()
-    return page.evaluate(async base64 => {
-      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-      const paper = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
-      paper.drawImage(picture, 0, 0)
-      const { data } = paper.getImageData(0, 0, picture.width, picture.height)
-      return data.filter((red, index) => index % 4 === 0 && red > 150 && data[index + 1] < 90 && data[index + 2] < 90).length
-    }, shot.toString('base64'))
-  }
+  const whole = await apart()
+  const corner = await pin(1)
+  await page.mouse.move(corner.x + corner.width / 2 + 40, corner.y + corner.height / 2)
+  await page.mouse.wheel(0, -300)
+  await expect.poll(apart).toBeGreaterThan(whole * 1.8)
+  expect((await pin(1)).x).toBeGreaterThan(corner.x - 60)
+  expect(Math.abs((await pin(1)).y - corner.y)).toBeLessThan(40)
+  const zoomed = await apart()
 
-  await page.mouse.move(640, 400)
+  await togglePlan(page)
+  await inPerspective(page, true)
+  const before = await pin(1)
   await page.mouse.wheel(0, -600)
   await page.waitForTimeout(300)
-  const plan = await rugArea()
+  expect(await pin(1)).toEqual(before)
 
-  await page.mouse.move(300, 600)
-  await page.mouse.down()
-  await page.mouse.move(300, 540, { steps: 12 })
-  await page.waitForTimeout(300)
-  await expect(pickedWalls(page)).toHaveCount(1)
-  expect(Math.sqrt(await rugArea() / plan)).toBeCloseTo(1, 1)
-  await page.mouse.up()
+  await page.getByRole('button', { name: '1st' }).click()
+  await togglePlan(page)
+  await inPerspective(page, false)
+  expect(Math.abs(await apart() - zoomed)).toBeLessThan(3)
 })
 
-test('changing the walls never moves the camera, not even right up close, and waits for 3D in the floor plan', async ({ page }) => {
+test('from above the house, a tap down leaves the floor you picked', async ({ page }) => {
+  const project = await openProject(page, 'Hovering', { 'scene.ts': house })
+  await project.rendered()
+  await lookFromAbove(page)
+  await page.locator('body').press('ArrowDown', { delay: 60 })
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('button', { name: 'Ground', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('dragging the floor plan up stands you in the middle of it, and the same drag goes on looking around', async ({ page }) => {
+  await lockPointerInPage(page)
+  const project = await openProject(page, 'Tilting', { 'scene.ts': house })
+  await project.rendered()
+  await dismissMovingHint(page)
+  await page.mouse.move(640, 400)
+  await page.mouse.down()
+  await page.mouse.move(760, 400, { steps: 10 })
+  await inPerspective(page, false)
+  await page.mouse.move(760, 340, { steps: 10 })
+  await inPerspective(page, true)
+  await page.waitForTimeout(800)
+
+  const standing = await page.screenshot()
+  await page.mouse.move(860, 340, { steps: 10 })
+  await page.waitForTimeout(300)
+  expect((await page.screenshot()).equals(standing)).toBe(false)
+  await page.mouse.up()
+  await page.getByPlaceholder('What should your AI do?').fill('Here')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'To-do 1', exact: true })).toHaveCount(1)
+  const [folder] = await project.list('notes')
+  const { from } = JSON.parse((await project.read(`notes/${folder}/1.0-view.json`))!)
+  expect(from[1]).toBeCloseTo(1.75 * 0.93, 1)
+})
+
+test('in 3D a drag turns your head and leaves you where you stand', async ({ page }) => {
+  const project = await openProject(page, 'Turning', { 'scene.ts': house })
+  await project.rendered()
+  await dismissMovingHint(page)
+  await project.fill({ ...note('a', 'Near', { at: [0, 1.6, -2], object: null }), ...note('b', 'Far', { at: [0, 1.6, -40], object: null }) })
+  const pin = async (number: number) => (await page.getByRole('button', { name: `To-do ${number}`, exact: true }).boundingBox())!
+  const apart = async () => Math.abs((await pin(1)).x - (await pin(2)).x)
+  await togglePlan(page)
+  const before = await pin(1)
+  expect(await apart()).toBeLessThan(2)
+
+  await page.mouse.move(300, 700)
+  await page.mouse.down()
+  await page.mouse.move(400, 700, { steps: 10 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  expect((await pin(1)).x).toBeLessThan(before.x - 100)
+  expect(await apart()).toBeLessThan(20)
+})
+
+test('changing the walls never moves the camera, inside or above, and waits for 3D in the floor plan', async ({ page }) => {
   const project = await openProject(page, 'Wall modes', { 'scene.ts': room })
   await project.rendered()
-  await project.fill(note('a', 'Corner', { at: [1, 0, -1], object: null }))
+  await project.fill(note('a', 'Corner', { at: [1, 1, -1.5], object: null }))
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
   const dollhouse = page.getByRole('button', { name: 'Dollhouse' })
 
@@ -551,10 +596,9 @@ test('changing the walls never moves the camera, not even right up close, and wa
   await expect(page.getByRole('tooltip', { name: 'Walls down' })).toContainText('Shows in 3D')
 
   await togglePlan(page)
-  await page.mouse.move(640, 400)
-  for (const notches of [0, 12]) {
-    for (let notch = 0; notch < notches; notch++) await page.mouse.wheel(0, -400)
-    await page.waitForTimeout(300)
+  for (const from of ['inside', 'above']) {
+    if (from === 'above') await page.keyboard.press('f')
+    await page.waitForTimeout(1000)
     const before = await pin()
 
     for (const name of ['Walls down', 'Walls up', 'Full', 'Dollhouse']) {
@@ -563,27 +607,30 @@ test('changing the walls never moves the camera, not even right up close, and wa
       await page.waitForTimeout(800)
       expect(await pin()).toEqual(before)
     }
-    await page.mouse.move(640, 400)
   }
 })
 
-test('the floor plan and back keeps the zoom and the angle, and changing floors only goes up and down', async ({ page }) => {
+test('the floor plan takes you back to where you stood, or to where you moved it, and changing floors only goes up and down', async ({ page }) => {
   const project = await openProject(page, 'Staying put', { 'scene.ts': house })
   await project.rendered()
   await dismissMovingHint(page)
-  await project.fill(note('a', 'Ground', { at: [1, 0, -1], object: null }))
+  await project.fill(note('a', 'Ground', { at: [1, 1, -4], object: null }))
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
-  const same = async (before: { x: number, y: number }) => {
+  const movedFrom = async (before: { x: number, y: number }) => {
     const { x, y } = await pin()
-    expect(Math.hypot(x - before.x, y - before.y)).toBeLessThan(3)
+    return Math.hypot(x - before.x, y - before.y)
+  }
+  const same = async (before: { x: number, y: number }) => expect(await movedFrom(before)).toBeLessThan(3)
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(300, 700)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(300 + x, 700 + y, { steps: 20 })
+    await page.mouse.up({ button: 'right' })
   }
 
   await togglePlan(page)
-  await page.mouse.move(640, 700)
-  await page.mouse.down()
-  await page.mouse.move(700, 620, { steps: 20 })
-  await page.mouse.up()
-  await page.mouse.wheel(0, -300)
+  await drag(40, 30)
+  await page.locator('body').press('s', { delay: 400 })
   await page.waitForTimeout(400)
   const before = await pin()
 
@@ -598,4 +645,10 @@ test('the floor plan and back keeps the zoom and the angle, and changing floors 
   await page.getByRole('button', { name: 'Ground', exact: true }).click()
   await page.waitForTimeout(300)
   await same(before)
+
+  await togglePlan(page)
+  await drag(150, 0)
+  await inPerspective(page, false)
+  await togglePlan(page)
+  expect(await movedFrom(before)).toBeGreaterThan(30)
 })

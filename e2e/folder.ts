@@ -135,6 +135,12 @@ export async function togglePlan(page: Page) {
   await page.waitForTimeout(800)
 }
 
+export async function lookFromAbove(page: Page) {
+  await togglePlan(page)
+  await page.keyboard.press('f')
+  await page.waitForTimeout(800)
+}
+
 export async function pickWalls(page: Page, name: string) {
   await page.getByRole('group', { name: 'Walls' }).getByRole('button', { name }).click()
 }
@@ -218,6 +224,5 @@ export const middleOfScreen = (page: Page) => page.evaluate(() => {
 
 export async function pickQuality(page: Page, level: 1 | 2 | 3) {
   await page.locator('.frame-rate').click()
-  await page.getByRole('dialog', { name: 'Quality' }).getByRole('slider').fill(String(level))
-  await page.keyboard.press('Escape')
+  await page.getByRole('slider', { name: 'Quality' }).fill(String(level))
 }

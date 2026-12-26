@@ -17,6 +17,8 @@ newest=$heard
 for message in $(ls "$note" | grep -E '^[0-9]+-you\.md$' | sort -n); do
   number=${message%%-*}
   [ "$number" -gt "$heard" ] && [ -s "$note$message" ] || continue
+  view="${message%-you.md}.0-view.json"
+  [ -e "$note$view" ] && echo "--- $view" && cat "$note$view"
   echo "--- $message"
   cat "$note$message"
   newest=$number

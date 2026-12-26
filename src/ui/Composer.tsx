@@ -1,9 +1,11 @@
-import { ArrowUp, FileText, MapPinPlus, Paperclip, Pencil, X } from 'lucide-react'
+import { ArrowUp, Box, FileText, MapPinPlus, Paperclip, Pencil, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { canSend, composedIn, type Session, type SessionState } from '../session/session'
+import { attachedIn, canSend, composedIn, type Session, type SessionState } from '../session/session'
 import type { Attachment } from '../studio/todos'
 import { toast } from './toast'
 import './Composer.css'
+
+const MOST_PILLS = 3
 
 const isPicture = (file: File) => /^image\/(png|jpe?g|webp|gif|avif)$/.test(file.type)
 
@@ -23,9 +25,10 @@ export function Composer({ session, state, placeholder, about, options, finish, 
   const box = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const { text, attachments } = composedIn(state)
+  const objects = attachedIn(state)
 
   useEffect(() => {
-    if (state.updatedAt && !state.drawing) box.current?.focus({ preventScroll: true })
+    if (state.updatedAt && !state.drawing && !state.talk.quiet) box.current?.focus({ preventScroll: true })
   }, [state.drawing, state.talk])
 
   async function send() {
@@ -45,6 +48,18 @@ export function Composer({ session, state, placeholder, about, options, finish, 
   return (
     <form className="composer" onSubmit={event => { event.preventDefault(); send() }}>
       {about && <span className="composer-about">{about}</span>}
+      {objects.length > 0 && (
+        <ul className="composer-objects" aria-label="Attached objects">
+          {objects.slice(0, MOST_PILLS).map(name => (
+            <li key={name} title={name}>
+              <Box size={13} />
+              <span>{name}</span>
+              <button type="button" onClick={() => session.detachObject(name)} aria-label={`Leave out ${name}`}><X size={12} /></button>
+            </li>
+          ))}
+          {objects.length > MOST_PILLS && <li title={objects.slice(MOST_PILLS).join(', ')}><span>+{objects.length - MOST_PILLS} more</span></li>}
+        </ul>
+      )}
       {options}
 
       {attachments.length > 0 && (
@@ -68,7 +83,7 @@ export function Composer({ session, state, placeholder, about, options, finish, 
           </button>
         )}
         {finish && !canSend(state) ? finish : (
-          <button type="submit" className="composer-send" disabled={!canSend(state)} aria-label="Send">
+          <button type="submit" className="composer-send" disabled={!canSend(state)} data-tip="Your AI also gets your view and what you selected" data-tip-side="up-end" aria-label="Send">
             <ArrowUp size={16} strokeWidth={2.4} />
           </button>
         )}

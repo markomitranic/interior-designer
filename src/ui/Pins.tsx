@@ -12,19 +12,20 @@ import './Pins.css'
 const SIDE_ROOM = 750
 const TOP_ROOM = 440
 const BELOW_POINT = 45
+const BESIDE = 30
 
-type PinProps = { session: Session, spot: Spot, className: string, children: ReactNode }
+type PinProps = { session: Session, spot: Spot, beside?: number, className: string, children: ReactNode }
 
-function Pin({ session, spot, className, children }: PinProps) {
+function Pin({ session, spot, beside = 0, className, children }: PinProps) {
   const element = useRef<HTMLDivElement>(null)
 
   useEffect(() => session.viewer.onFrame(() => {
     const { x, y, hidden } = session.viewer.toScreen(session.viewer.pointOf(spot))
-    element.current?.style.setProperty('transform', `translate3d(${x}px, ${y}px, 0)`)
+    element.current?.style.setProperty('transform', `translate3d(${x + beside * BESIDE}px, ${y}px, 0)`)
     element.current?.style.setProperty('visibility', hidden ? 'hidden' : '')
     element.current?.toggleAttribute('data-left', x > innerWidth - SIDE_ROOM)
     element.current?.toggleAttribute('data-below', y < TOP_ROOM)
-  }), [session, spot])
+  }), [session, spot, beside])
 
   return <div ref={element} className={className}>{children}</div>
 }
@@ -32,15 +33,17 @@ function Pin({ session, spot, className, children }: PinProps) {
 export function Pins({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
   const roofed = state.walls === 'roof' && !state.inside
   const inPanel = inTodoPanel(state)
+  const active = activeIn(state.todos)
 
   return (
     <div className="pins">
-      {activeIn(state.todos).map((todo, index) => {
+      {active.map((todo, index) => {
         if (!todo.pin || (roofed && session.viewer.isUnderRoof(session.viewer.pointOf(todo.pin)))) return null
         const open = openTodoIn(state) === todo.id
+        const beside = active.slice(0, index).filter(({ pin }) => String(pin?.at) === String(todo.pin?.at)).length
 
         return (
-          <Pin key={todo.id} session={session} spot={todo.pin} className={`pin ${todo.state} ${open ? 'open' : ''}`}>
+          <Pin key={todo.id} session={session} spot={todo.pin} beside={beside} className={`pin ${todo.state} ${open ? 'open' : ''}`}>
             <button className="plate pin-dot" onClick={() => open ? session.closeTodo() : session.openTodo(todo.id)} aria-label={`To-do ${index + 1}`}>
               {index + 1}
             </button>
@@ -70,7 +73,7 @@ export function Pins({ session, state, demo }: { session: Session, state: Sessio
         <Pin session={session} spot={state.talk.spot} className="pin composing">
           <span className="plate pin-dot">+</span>
           <div className="pin-card pin-draft">
-            <Composer session={session} state={state} about={state.talk.spot.object && `On ${state.talk.spot.object}`} placeholder="What should change here?" onCancel={session.closeTodo} />
+            <Composer session={session} state={state} placeholder="What should change here?" onCancel={session.closeTodo} />
           </div>
         </Pin>
       )}
