@@ -76,6 +76,80 @@ export default new THREE.Group().add(mirror, room)
   await expect.poll(async () => (await middleOfScreen(page)).green).toBeGreaterThan(100)
 })
 
+const spreadAboveMiddle = (page: Page) => page.evaluate(() => {
+  const screen = document.querySelector('canvas')!
+  const pen = new OffscreenCanvas(300, 150).getContext('2d')!
+  pen.drawImage(screen, 150 - screen.width / 2, 150 - screen.height / 2)
+  const { data } = pen.getImageData(0, 0, 300, 150)
+  const greens = Array.from({ length: 300 * 150 }, (_, spot) => data[spot * 4 + 1])
+  return Math.max(...greens) - Math.min(...greens)
+})
+
+const brightestOfNextFrames = (page: Page, frames: number) => page.evaluate(async frames => {
+  const screen = document.querySelector('canvas')!
+  const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+  let brightest = 0
+  for (let frame = 0; frame < frames; frame++) {
+    await new Promise(requestAnimationFrame)
+    pen.drawImage(screen, -screen.width / 2, -screen.height / 2)
+    brightest = Math.max(brightest, pen.getImageData(0, 0, 1, 1).data[1])
+  }
+  return brightest
+}, frames)
+
+const wallWithMirror = (depth: number) => scene(`
+const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
+silver.userData.mirror = true
+const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.004), silver)
+mirror.name = 'Mirror'
+mirror.position.z = ${depth}
+
+const partition = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 0.05), new THREE.MeshBasicMaterial({ color: '#0000ff' }))
+partition.name = 'Partition'
+
+const room = new THREE.Mesh(new THREE.SphereGeometry(200), new THREE.MeshBasicMaterial({ color: '#ff0000', side: THREE.BackSide }))
+room.name = 'Red room'
+room.userData.type = 'backdrop'
+export default new THREE.Group().add(mirror, partition, room)
+`)
+
+test('a mirror without a reflection is an even grey, with no bright lamps in it', async ({ page }) => {
+  const project = await openProject(page, 'Dull mirror', { 'scene.ts': scene(`
+const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
+silver.userData.mirror = true
+const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.004), silver)
+mirror.name = 'Mirror'
+export default new THREE.Group().add(mirror)
+`) })
+  await project.rendered()
+  await togglePlan(page)
+  await pickQuality(page, 1)
+  await page.waitForTimeout(500)
+  expect(await spreadAboveMiddle(page)).toBeLessThan(30)
+  expect((await middleOfScreen(page)).green).toBeLessThan(180)
+})
+
+test('looking for a mirror behind a wall never draws on the wall, even when the graphics card ignores the colour mask', async ({ page }) => {
+  await page.addInitScript(() => { WebGL2RenderingContext.prototype.colorMask = () => {} })
+  const project = await openProject(page, 'Hidden mirror', { 'scene.ts': wallWithMirror(-0.1) })
+  await project.rendered()
+  await togglePlan(page)
+  await page.mouse.move(640, 400)
+  await page.mouse.wheel(0, -20)
+  expect(await brightestOfNextFrames(page, 30)).toBeLessThan(60)
+})
+
+test('a mirror on a wall keeps its reflection when you come right up to it', async ({ page }) => {
+  const project = await openProject(page, 'Close mirror', { 'scene.ts': wallWithMirror(0.03) })
+  await project.rendered()
+  await togglePlan(page)
+  await page.mouse.move(640, 400)
+  for (let step = 0; step < 60; step++) {
+    await page.mouse.wheel(0, -20)
+    expect(await brightestOfNextFrames(page, 6)).toBeLessThan(60)
+  }
+})
+
 test('the agent hears about a mirror that isn’t flat', async ({ page }) => {
   const project = await openProject(page, 'Ball', { 'scene.ts': roomWith('new THREE.Mesh(new THREE.SphereGeometry(0.5), silver)') })
   const { logs } = await project.rendered()

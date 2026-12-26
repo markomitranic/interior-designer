@@ -74,10 +74,11 @@ export function createFilm({ renderer, scene, sun, mirrors, quality, print }: St
     shadowMap.needsUpdate = recast && quality.shadows
     sun.shadow.intensity = quality.shadows ? 1 : 0
 
-    const showGlass = quality.mirrors ? mirrors.reflect(camera, size, quality.mirrors, !print) : null
+    const showGlass = mirrors.reflect(camera, size, quality.mirrors, !print)
     renderer.setRenderTarget(exposed)
     renderer.render(scene, camera)
-    showGlass?.()
+    showGlass()
+    if (!print) mirrors.watch(camera, exposed.depthTexture!, size)
     shadowMap.needsUpdate = recast && !quality.shadows
     if (quality.shade !== 'none') occlusion.render(renderer, shaded, exposed, 0, false)
     output.renderToScreen = !print && !floor
