@@ -91,7 +91,7 @@ const words = (messages: Pick<Message, 'author' | 'text'>[]) => messages.filter(
 const isMine = ({ id, messages }: Todo) => localStorage.getItem(receipt(id)) === words(messages)
 const claimAsMine = (id: string, messages: Pick<Message, 'author' | 'text'>[]) => localStorage.setItem(receipt(id), words(messages))
 
-const plain = (name: string) => name.replace(/[^\p{L}\p{N}. _-]/gu, '-')
+export const plain = (name: string) => name.replace(/[^\p{L}\p{N}. _-]/gu, '-')
 
 export async function sendMessage(folder: Folder, { id, messages }: Pick<Todo, 'id' | 'messages'>, { text, attachments, view, picture }: Draft) {
   const number = (messages.at(-1)?.number ?? 0) + 1

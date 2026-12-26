@@ -65,10 +65,7 @@ export function createPortraits({ renderer, environment, original, find, busy }:
   const output = new OutputPass()
   output.renderToScreen = false
 
-  const taken = new Map<string, { look: string, picture: Promise<string | null> }>()
-  let queue: Promise<unknown> = Promise.resolve()
-
-  async function take(name: string) {
+  async function portrait(name: string) {
     while (busy()) await nextFrame()
     const piece = find(name)
     if (!piece) return null
@@ -91,36 +88,18 @@ export function createPortraits({ renderer, environment, original, find, busy }:
       renderer.render(studio, camera)
       output.render(renderer, printed, exposed, 0, false)
       renderer.setRenderTarget(null)
-      return URL.createObjectURL(await print(renderer, printed, { type: 'image/webp', quality: 0.9 }))
+      return await print(renderer, printed, { type: 'image/webp', quality: 0.9 })
     } finally {
       studio.remove(sitter)
       discard(sitter)
     }
   }
 
-  function portrait(name: string) {
-    const look = lookOf(original(name))
-    const known = taken.get(name)
-    if (known?.look === look) return known.picture
-    if (known) forget(known.picture)
-
-    const picture = queue.then(() => take(name)).catch(error => {
-      console.error(error)
-      return null
-    })
-    queue = picture
-    taken.set(name, { look, picture })
-    return picture
-  }
-
-  const forget = (picture: Promise<string | null>) => picture.then(url => { if (url) URL.revokeObjectURL(url) })
-
   function dispose() {
-    taken.forEach(({ picture }) => forget(picture))
     exposed.dispose()
     printed.dispose()
     output.dispose()
   }
 
-  return { portrait, dispose }
+  return { portrait, lookOf: (name: string) => lookOf(original(name)), dispose }
 }

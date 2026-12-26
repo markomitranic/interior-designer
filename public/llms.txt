@@ -344,7 +344,7 @@ Then ask for pictures in the same `look.json`, with `workshop` for the file:
 
 ## History
 
-Every version that changes the house is saved in `.studio/history/`, so the person can look back and restore one. A run of changes to `layout.json` alone, like the person arranging a room, is saved as one version. Don't edit that folder.
+Every version that changes the house is saved in `.studio/history/`, so the person can look back and restore one. `.studio/thumbnails/` holds the pictures in their Library, which the app takes itself. A run of changes to `layout.json` alone, like the person arranging a room, is saved as one version. Don't edit either folder.
 
 # In-project assistant mode
 

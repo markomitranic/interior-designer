@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
-import { discard, fieldsOf, propsOf, type Props } from '../kit/adjustable'
+import { discard, fieldsOf, isAdjustable, propsOf, type Props } from '../kit/adjustable'
 import type { Type } from '../kit/flags'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { remember } from '../runtime/keep'
@@ -884,6 +884,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
     putBack: arrange.putBack,
     carry,
     portrait: portraits.portrait,
+    lookOf: portraits.lookOf,
+    isAdjustable(name: string) {
+      const original = pieces.original(name)
+      return original !== null && isAdjustable(original)
+    },
     brushAt,
     tryPaint,
     painted: paint.painted,

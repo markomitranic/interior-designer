@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { HeldBy } from '../kit/flags'
-import { adjust, another, discard, isAdjustable } from '../kit/adjustable'
+import { adjust, another, discard, isAdjustable, propsOf } from '../kit/adjustable'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { aboutOf, type About } from './about'
 import { footOf, isShown, shade, sizeOf } from './bounds'
@@ -63,6 +63,7 @@ function aimLights(source: THREE.Object3D, copy: THREE.Object3D) {
 
 export function copyPiece(source: THREE.Object3D, last?: THREE.Object3D) {
   const copy = another(source, last)
+  if (!last) adjust(copy, propsOf(source) ?? {})
   copy.rotation.copy(source.rotation)
   if (!isAdjustable(source)) aimLights(source, copy)
 

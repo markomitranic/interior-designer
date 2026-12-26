@@ -1,7 +1,7 @@
 import type { Object3D, Vector3Tuple } from 'three'
 import { stampOf } from '../bridge/serve'
 import { watch } from '../bridge/watch'
-import { CHECK_REQUEST, listFiles, LOOK_REQUEST, readFile, removeEntry, writeFile, type Folder } from '../folder/files'
+import { CHECK_REQUEST, listFiles, LOOK_REQUEST, MANIFEST, readFile, removeEntry, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
 import { entriesIn } from '../paths'
 import type { Fields, Value } from '../kit/adjustable'
@@ -15,6 +15,7 @@ import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks } from '../studio/look'
 import { activeIn, deleteTodo, isNote, markDone, NEW_FINISH, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
+import { createThumbnails } from '../studio/thumbnails'
 import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
@@ -235,10 +236,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let rest: ReturnType<typeof setTimeout> | undefined
   let changedAt = 0
   let brokenAt = 0
+  let codeSavedAt = 0
 
   const enqueue = createQueue()
   const enqueueTodo = createQueue()
   const enqueueLooks = createQueue()
+  const thumbnails = createThumbnails(folder, viewer, createQueue(), () => codeSavedAt)
 
   const lookAtHouse = (look: Look) => new Promise<Blob>((resolve, reject) => enqueue(async () => {
     if (store.get().error) return reject(new Error('Your last save isn’t in the model yet, because .studio/status.json lists errors in it. Fix those first, or this shows you the version before.'))
@@ -373,6 +376,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function rearrange() {
     findings = viewer.arrange(layout)
     reselect(true)
+    thumbnails.refresh()
   }
 
   async function saveLayout() {
@@ -611,6 +615,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (errors.length) return holdBack(seen, errors, logs)
     }
 
+    codeSavedAt = Math.max(0, ...Object.entries(codeIn(seen)).map(([path, stamp]) => path === MANIFEST ? 0 : parseInt(stamp)))
     const result = await show(folder, null, () => loadLive(sources, mustPass))
     const found = await checking
     if (!result || disposed) return
@@ -1069,6 +1074,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   return {
     store,
     viewer,
+    thumbnails: thumbnails.store,
+    wantThumbnail: thumbnails.want,
 
     clearSelection: () => select([]),
     detachObject,
@@ -1196,6 +1203,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       stopWatching()
       stopListening()
       stopArranging()
+      thumbnails.dispose()
       canvas.removeEventListener('pointerdown', press)
       canvas.removeEventListener('pointermove', track)
       canvas.removeEventListener('pointerup', release)

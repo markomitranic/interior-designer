@@ -1,5 +1,6 @@
 import { readChoices, writeChoices } from '../studio/choices'
 import { readTapes, writeTapes } from '../studio/tapes'
+import { thumbnailsIn } from '../studio/thumbnails'
 import { deactivateUnknown } from '../studio/todos'
 import { hasPermission, listFiles, MANIFEST, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
@@ -92,7 +93,7 @@ export async function openDemo(): Promise<Opened> {
 export async function saveDemo(demo: Folder, target: Folder): Promise<Opened> {
   if (await recognise(target) !== 'empty') throw new Error(`“${target.name}” already has files in it. Make a new, empty folder for your project.`)
 
-  for (const { path, file } of await listFiles(demo)) await writeFile(target, path, file)
+  for (const { path, file } of [...await thumbnailsIn(demo), ...await listFiles(demo)]) await writeFile(target, path, file)
   await writeChoices(target, await readChoices(demo))
   await writeTapes(target, await readTapes(demo))
   await prepare(target)

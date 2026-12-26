@@ -47,6 +47,10 @@ test('an agent’s fields become a form that rebuilds the object, and only what 
   await clickCentre(page)
   const form = properties(page)
 
+  const thumbnail = () => project.read('.studio/thumbnails/Cabinet.webp')
+  await expect.poll(async () => (await thumbnail())?.length ?? 0).toBeGreaterThan(0)
+  const plain = await thumbnail()
+
   await expect(form).toContainText('100 cm')
   await form.getByRole('slider', { name: 'Width' }).fill('200')
   await form.getByRole('switch', { name: 'Doors open' }).click()
@@ -57,6 +61,7 @@ test('an agent’s fields become a form that rebuilds the object, and only what 
 
   await expect.poll(() => propsIn(project)).toEqual({ Cabinet: { width: 200, open: true, finish: 'Tall', paint: '#00ff00', sign: 'Paint' } })
   await expect.poll(() => sizeOf(project, 'Cabinet')).toEqual([2, 2, 1.5])
+  await expect.poll(async () => await thumbnail() === plain).toBe(false)
 
   await form.getByRole('slider', { name: 'Width' }).fill('100')
   await expect.poll(() => propsIn(project)).toEqual({ Cabinet: { open: true, finish: 'Tall', paint: '#00ff00', sign: 'Paint' } })
@@ -104,6 +109,9 @@ test('a copy starts with the values of what you copied, and then has its own', a
 test('values an agent writes in layout.json show right away, and the ones that don’t fit are reported', async ({ page }) => {
   const project = await open(page, 'Written')
   await clickCentre(page)
+  const thumbnail = () => project.read('.studio/thumbnails/Cabinet.webp')
+  await expect.poll(async () => (await thumbnail())?.length ?? 0).toBeGreaterThan(0)
+  const plain = await thumbnail()
   const status = await project.edit('layout.json', placed({ props: { Cabinet: { width: 200, finish: 'Round', colour: 'red' }, Shelf: { open: true } } }))
 
   await expect(properties(page)).toContainText('200 cm')
@@ -112,6 +120,7 @@ test('values an agent writes in layout.json show right away, and the ones that d
   expect(warnings).toContain('“finish”')
   expect(warnings).toContain('“colour”')
   expect(warnings).toContain('“Shelf”')
+  await expect.poll(async () => await thumbnail() === plain).toBe(false)
 })
 
 test('a value the agent writes and one the person picks at the same moment are both kept', async ({ page }) => {

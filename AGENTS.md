@@ -23,6 +23,7 @@ Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](pub
 - Put every picture next to a real photo of the thing and list what differs. Assume it isn't good enough until nothing the owner would notice is left on that list. Praise the pictures don't earn costs trust.
 - Do the owner's main request first, and work through their notes after. Remove a note only once a picture shows it done.
 - The demo is type-checked with the app, and the app's own check has to pass it without a warning (`e2e/checking.spec.ts`).
+- After you add or change a piece in the demo, run `bun run thumbnails`, which takes its Library thumbnails again.
 - `bun run typecheck` and `bun run test` must pass.
 
 ## Changing the guide

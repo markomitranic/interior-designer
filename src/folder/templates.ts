@@ -7,7 +7,7 @@ import listen from './listen.sh?raw'
 import say from './say.sh?raw'
 
 const sources = import.meta.glob<string>('../demo/**/*.{ts,json,md}', { query: '?raw', import: 'default', eager: true })
-const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true })
+const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true, exhaustive: true })
 
 const pathOf = (source: string) => source.slice('../demo/'.length)
 
