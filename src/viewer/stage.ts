@@ -15,8 +15,6 @@ const lights = {
   evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sun: 0.12, sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } },
 }
 
-const darkScheme = matchMedia('(prefers-color-scheme: dark)')
-
 const EXPOSURE = 1.15
 
 function beforeToneMapping(hex: string) {
@@ -81,7 +79,7 @@ function dimLamps(scene: THREE.Scene, level: number, glow: number) {
   return () => brighten.forEach(back => back())
 }
 
-export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void) {
+export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void, darkScheme?: MediaQueryList) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.NeutralToneMapping
@@ -127,7 +125,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
 
   function light() {
     if (daylight !== 'auto') return lights[daylight]
-    return darkScheme.matches ? lights.evening : lights.day
+    return darkScheme?.matches ? lights.evening : lights.day
   }
 
   function placeSun() {
@@ -136,7 +134,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   }
 
   function paint() {
-    const theme = darkScheme.matches ? themes.dark : themes.light
+    const theme = darkScheme?.matches ? themes.dark : themes.light
     paper.copy(beforeToneMapping(theme.paper))
     fog.color.copy(paper)
     shadows.opacity = theme.shadow
@@ -247,7 +245,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
   }
 
   paint()
-  darkScheme.addEventListener('change', paint)
+  darkScheme?.addEventListener('change', paint)
 
   return {
     scene,
@@ -259,6 +257,6 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void)
     setDaylight,
     daylight: () => daylight,
     forTracing,
-    dispose: () => darkScheme.removeEventListener('change', paint),
+    dispose: () => darkScheme?.removeEventListener('change', paint),
   }
 }

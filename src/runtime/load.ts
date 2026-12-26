@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import * as kit from '../kit'
 import { tests } from '../kit/test'
-import { addressOf, mount, numberIn } from '../bridge/serve'
+import { addressOf, missingFrom, mount, numberIn } from '../bridge/serve'
 import { listFiles, type Folder } from '../folder/files'
 import { entriesIn } from '../paths'
 import { isNote } from '../studio/todos'
 import type { Sources } from '../studio/history'
+import { build } from './build'
 import { describeError, type SceneError } from './errors'
 import { createKeeper } from './keep'
 import { createLinker, type Log } from './link'
@@ -25,8 +26,6 @@ const PATIENCE_MS = 20_000
 
 globalThis.__three = THREE
 globalThis.__kit = kit
-
-const isModel = (made: unknown): made is THREE.Object3D => (made as THREE.Object3D | null)?.isObject3D === true
 
 function format(value: unknown) {
   if (typeof value === 'string') return value
@@ -50,13 +49,6 @@ async function inTime<Made>(work: Promise<Made>, what: string) {
 }
 
 const open = (number: number, path: string) => import(/* @vite-ignore */ addressOf(number, path))
-
-async function build(number: number, scene: string) {
-  const { default: exported } = await open(number, scene)
-  const made = typeof exported === 'function' ? await exported() : exported
-  if (!isModel(made)) throw new Error(`${scene} must export default a THREE.Object3D, or a function that returns one.`)
-  return made
-}
 
 async function failuresIn(number: number, files: string[], model: THREE.Object3D) {
   const failures: Failure[] = []
@@ -93,7 +85,7 @@ async function run(number: number, [scene, ...testFiles]: string[], heard: Heard
   const restore = captureConsole(heard)
 
   try {
-    const model = await inTime(build(number, scene), 'The model')
+    const model = await inTime(build(addressOf(number, scene), scene), 'The model')
     const failures = await failuresIn(number, testFiles, model)
     return { model: mustPass && failures.length ? null : model, failures }
   } catch (thrown) {
@@ -114,10 +106,9 @@ export async function loadScene(root: Folder, fallback: Folder | null, mustPass 
   const { number, asked } = mount(root, { fallback })
   const entries = entriesIn((await listFiles(root)).map(({ path }) => path).filter(path => !isNote(path)))
   const heard: Heard[] = []
-  const pathsWhere = (isThere: boolean) => [...asked].flatMap(([path, stamp]) => (stamp !== null) === isThere ? [path] : [])
 
   const { model, failures } = await run(number, entries, heard, mustPass)
-  return { model, errors: errorsOf(failures, pathsWhere(false)), served: () => new Set(pathsWhere(true)), logs: withoutSource(heard), alwaysRemade: [] }
+  return { model, errors: errorsOf(failures, missingFrom(asked)), served: () => new Set(asked.keys()), logs: withoutSource(heard), alwaysRemade: [] }
 }
 
 export function createLoader(root: Folder, hold: () => () => void) {

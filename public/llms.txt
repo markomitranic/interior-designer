@@ -115,7 +115,7 @@ When the person names something specific, such as a product, a model, an artwork
 - Do what the person asked first. Side tasks and to-dos come after the main request is done and checked.
 - Be your own harshest critic. Put each picture next to a real photo of the thing and list what differs: proportions, thicknesses, the number of parts, colours. Assume it isn't good enough until that list is empty of anything the person would notice. A check that always passes is worse than none, and praise the pictures don't earn costs the person's trust.
 - Before you report back, look at every object you made in the pictures and compare it with its reference. Fix what doesn't match, then look again.
-- The overview shows the whole room, and small mistakes hide in it. Look at every piece you make up close, from more than one side, with close-ups (see The loop). They are quick and cheap, so take them often: after every piece, and again in the room.
+- The overview shows the whole room, and small mistakes hide in it. Look at every piece you make up close, from more than one side, with close-ups (see The loop). They are quick and cheap, so take them often: while you build it, in the workshop if you like (see The workshop), and again in the room.
 - Tell the person what you couldn't match, and why.
 
 ### Keeping it fast
@@ -271,14 +271,14 @@ It waits until the app has looked at everything you saved, moved or deleted, and
 
 - An error holds the model back. Fix all of them; each has its `file`, `line` and `column`. A build that fails reports only the first thing that went wrong.
 - `logs` never hold anything back: what the model logged with `console.log`, and warnings about code nothing uses, names used twice, pieces that lack something, objects on the wrong floor (see Floors and storeys) or pieces outside the property (see Where things stand). Clear the warnings too before you report back.
-- A mistake in a file that neither `scene.ts` nor a test uses is only a warning, so you can prepare a new piece in its own file and add it when it is right.
+- A mistake in a file that neither `scene.ts` nor a test uses is only a warning, so you can prepare a new piece in its own file, look at it in the workshop, and add it when it is right.
 - Files that fit together show up at once, also when you aren't done. When a change to several files should show in one go, save the file that calls the new code last.
 - Write `layout.json` last. The person can move things meanwhile, so read it right before.
 - When nothing passes for three minutes, the person sees the first error. Don't leave a broken save behind: finish it, or put it back.
 
 When the check passes, look at the result:
 
-- `.studio/status.json`: besides `ok`, `errors` and `logs`, it has the open decisions with their options and their to-do, the paintable `surfaces` and the `finishes` for them, `unused`, the code, pictures and models in the folder that the model no longer loads, `alwaysRemade`, the parts that make every edit slow (see Keeping it fast), and the `type`, centre and size of every named object, in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95. Stowed pieces are listed under `storage` instead.
+- `.studio/status.json`: besides `ok`, `errors` and `logs`, it has the open decisions with their options and their to-do, the paintable `surfaces` and the `finishes` for them, `unused`, the code, pictures and models in the folder that the model no longer loads, workshops aside, `alwaysRemade`, the parts that make every edit slow (see Keeping it fast), and the `type`, centre and size of every named object, in metres. The size is measured along the object's own axes, so a sofa turned 90° still reads 2.2 × 0.95. Stowed pieces are listed under `storage` instead.
 - `.studio/view.png`: a quick snapshot of what the person sees. It updates after every change to the model, and when they move the camera in Edit. It saves you asking for a render.
 - `.studio/overview.png`: the whole model from above at an angle, always from the same direction, with the walls the way the person has them set.
 - `.studio/top.png`: the plan, straight from above, with north at the top and the walls cut at 1.2 m.
@@ -310,9 +310,41 @@ The pictures show the floor the person is looking at and the floors below it, at
 
 A close-up shows the model on the screen. While your last save is held back, the app takes none and `looked.json` says so: fix the errors first.
 
+### The workshop
+
+The house is what the person is looking at. The workshop is an empty space of your own, where you build a piece and photograph it without it being in the house. Nothing in there shows on their screen or slows it down. Which of the two you work in is up to you:
+
+- **The workshop**, when you want the place to yourself: for a new piece, for rebuilding one, for comparing versions or finishes.
+- **The house**, for a small change, and for whatever depends on the room: how the piece fits, how its colour sits beside the walls, what the lamps do to it.
+
+A workshop is a file that exports a model, the way `scene.ts` does. Put it beside the piece, with a name that ends in `.workshop.ts`, such as `furniture/side-table.workshop.ts` for the table in Making an object:
+
+```ts
+import { sideTable } from './side-table.ts'
+
+export default sideTable()
+```
+
+Then ask for pictures in the same `look.json`, with `workshop` for the file:
+
+```json
+[
+  { "workshop": "furniture/side-table.workshop.ts" },
+  { "workshop": "furniture/side-table.workshop.ts", "from": "left", "props": { "height": 64, "finish": "Black ash" } }
+]
+```
+
+- `from`, `at`, `light` and `props` work as they do in the house. Without `object` the picture shows everything in the file; with it, the thing with that name.
+- What stands in it is up to you: only the piece, a wall behind it, a lamp of your own, or the old version and the new one side by side. The floor is at y = 0, and the pictures are always at full quality, with shadows.
+- A save that touches only files the house doesn't use leaves the house alone: the app checks the types and nothing else. So keep everything new in the piece's own files until it is done, its materials too. A change to `materials.ts`, or to anything else the house uses, goes into the house at once.
+- To rebuild a piece that already stands in the house, write the new version in a file of its own, and change the import in `scene.ts` when it is done. Then delete the old file.
+- Textures, models, three.js add-ons and `document.createElement('canvas')` work as they do in the house. The rest of the browser page isn't there, and `console.log` isn't passed on.
+- A mistake comes back as the picture's `error` in `looked.json`, with its file and line. A workshop that doesn't finish within 20 seconds is stopped.
+- When the piece is right, add it to `scene.ts` and place it, and look at it once more in the room. Leave the workshop file where it is, for the next time you work on the piece.
+
 ## History
 
-Every version that renders is saved in `.studio/history/`, so the person can look back and restore one. A run of changes to `layout.json` alone, like the person arranging a room, is saved as one version. Don't edit that folder.
+Every version that changes the house is saved in `.studio/history/`, so the person can look back and restore one. A run of changes to `layout.json` alone, like the person arranging a room, is saved as one version. Don't edit that folder.
 
 # In-project assistant mode
 
@@ -594,7 +626,7 @@ export const sideTable = () => adjustable({
 2. Decide its properties while you design it, not afterwards (see the table below). When nothing about it changes, leave `adjustable` out: `export function vase() { …; return group }`.
 3. Add it to `scene.ts`: `home.add(sideTable())`.
 4. Place it in `layout.json`: `"Side table Ø55": { "at": [1.2, 0, -0.4], "turn": 0 }`. A fixture gets its place in code instead, and `userData.type = 'fixture'` when it isn't `adjustable`: `const curtains = drapes(); curtains.position.set(…)`.
-5. Run `sh .studio/check`, then look at it in close-ups, at its default and at every other setting.
+5. Run `sh .studio/check`, then look at it in close-ups, at its default and at every other setting. You can do that before steps 3 and 4 too, in the workshop (see The workshop).
 
 Ask of every object: what would its owner do with it in real life? That is its form.
 

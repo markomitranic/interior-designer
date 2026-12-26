@@ -3,6 +3,7 @@ import { stampOf } from '../bridge/serve'
 import { watch } from '../bridge/watch'
 import { CHECK_REQUEST, listFiles, LOOK_REQUEST, readFile, removeEntry, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
+import { entriesIn } from '../paths'
 import type { Fields, Value } from '../kit/adjustable'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { check } from '../check/checker'
@@ -18,7 +19,7 @@ import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '.
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import type { Shelf } from '../kit/finishes'
-import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type WallMode } from '../viewer/viewer'
+import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type Look, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
 
@@ -224,6 +225,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let past: Layout[] = []
   let future: Layout[] = []
   let loaded: Loaded = { errors: [], logs: [], alwaysRemade: [], levels: [], decisions: [], served: () => new Set() }
+  let checked: { errors: SceneError[], logs: Log[], used: string[] } = { errors: [], logs: [], used: [] }
+  let shown: Stamps = {}
   let reported: Stamps = {}
   let findings: Arranged = { unplaced: [], guessed: {}, misfits: {} }
   let folding = false
@@ -235,6 +238,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const enqueue = createQueue()
   const enqueueTodo = createQueue()
+  const enqueueLooks = createQueue()
+
+  const lookAtHouse = (look: Look) => new Promise<Blob>((resolve, reject) => enqueue(async () => {
+    if (store.get().error) return reject(new Error('Your last save isn’t in the model yet, because .studio/status.json lists errors in it. Fix those first, or this shows you the version before.'))
+    await viewer.look(look).then(resolve, reject)
+  }))
 
   const attempt = (task: () => Promise<unknown>) => new Promise<string | null>(resolve => enqueueTodo(() => task().then(
     () => resolve(null),
@@ -258,7 +267,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     changedAt = Date.now()
     if (changed.some(isNote)) refreshTodos()
     enqueue(follow)
-    if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer, store.get().error !== null))
+    if (changed.includes(LOOK_REQUEST)) enqueueLooks(() => answerLooks(folder, lookAtHouse))
     enqueue(answerCheck)
   })
 
@@ -603,19 +612,26 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     }
 
     const result = await show(folder, null, () => loadLive(sources, mustPass))
-    const checked = await checking
+    const found = await checking
     if (!result || disposed) return
-
-    const logs = [...result.logs, ...checked.logs]
-    if (!result.model) return holdBack(seen, checked.errors.length ? checked.errors : result.errors, logs)
+    if (!result.model) return holdBack(seen, found.errors.length ? found.errors : result.errors, [...result.logs, ...found.logs])
 
     brokenAt = 0
-    const served = () => new Set([...result.served(), ...checked.used])
-    loaded = { errors: [...checked.errors, ...result.errors], logs, alwaysRemade: result.alwaysRemade, levels: result.levels, decisions: result.decisions, served }
+    shown = seen
+    checked = found
+    loaded = result
     await record(seen, sources, false)
   }
 
   const codeIn = ({ [LAYOUT]: _, ...code }: Stamps) => code
+
+  const usedByHouse = () => new Set([...loaded.served(), ...checked.used].map(path => path.normalize()))
+
+  function touchesHouse(seen: Stamps) {
+    const used = usedByHouse()
+    const paths = Object.keys({ ...shown, ...seen }).filter(path => path !== LAYOUT && seen[path] !== shown[path])
+    return paths.some(path => used.has(path.normalize()) || entriesIn([path]).includes(path))
+  }
 
   async function follow() {
     const seen = await stamps()
@@ -623,11 +639,17 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     const { error, preview } = store.get()
     const read = await readLayout(folder)
-    if (read.error || error || !isSame(codeIn(seen), codeIn(reported))) return reload()
-    if (preview) return read.text === filed.text ? undefined : reload()
+    const isSameCode = isSame(codeIn(seen), codeIn(reported))
+    if (read.error || error || touchesHouse(seen)) return reload()
+    if (preview) return isSameCode && read.text === filed.text ? undefined : reload()
+
+    const sources = await readSources(folder)
+    if (!isSameCode) checked = await check(sources).catch(unchecked)
+    if (checked.errors.length) return reload()
+    if (seen[LAYOUT] === reported[LAYOUT]) return describe(seen)
 
     if (adopt(read.layout, read.text)) rearrange()
-    await record(seen, await readSources(folder), true)
+    await record(seen, sources, true)
   }
 
   async function record(seen: Stamps, sources: Sources, arranged: boolean) {
@@ -640,17 +662,23 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ history })
 
     await writePhotos(folder, viewer)
+    await describe(seen)
+  }
 
-    const { served, ...found } = loaded
+  async function describe(seen: Stamps) {
+    const { alwaysRemade, levels, decisions } = loaded
     const objects = viewer.inventory()
     await report(seen, {
-      ...found,
-      logs: [...found.logs, ...arrangedLogs(findings), ...twinLogs(objects.map(({ name }) => name)), ...strayLogs(), ...paintLogs(), ...looseLogs()],
+      alwaysRemade,
+      levels,
+      decisions,
+      errors: [...checked.errors, ...loaded.errors],
+      logs: [...loaded.logs, ...checked.logs, ...arrangedLogs(findings), ...twinLogs(objects.map(({ name }) => name)), ...strayLogs(), ...paintLogs(), ...looseLogs()],
       objects,
       surfaces: viewer.surfaces(),
       finishes: { walls: finishesOn('walls'), floors: finishesOn('floors') },
       storage: viewer.stored(),
-      unused: await unusedIn(folder, served()),
+      unused: await unusedIn(folder, usedByHouse()),
     })
   }
 

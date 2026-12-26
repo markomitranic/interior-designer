@@ -4,6 +4,8 @@ export const isCode = (path: string) => /\.(ts|m?js)$/.test(path)
 
 const isTest = (path: string) => path.endsWith('.test.ts')
 
+export const isWorkshop = (path: string) => path.endsWith('.workshop.ts')
+
 export const entriesIn = (paths: string[]) => ['scene.ts', ...paths.filter(isTest)]
 
 export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')

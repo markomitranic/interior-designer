@@ -4,7 +4,7 @@ import type { Log } from '../runtime/load'
 import type { SceneError } from '../runtime/errors'
 import type { Shelf } from '../kit/finishes'
 import type { Decision, Described, Viewer } from '../viewer/viewer'
-import { isCode } from '../paths'
+import { isCode, isWorkshop } from '../paths'
 import { isNote } from './todos'
 
 const MOST_LISTED = 50
@@ -24,10 +24,9 @@ export async function writeStatus(folder: Folder, status: Status) {
   await writeFile(folder, '.studio/status.json', format(report))
 }
 
-export async function unusedIn(folder: Folder, served: Set<string>) {
-  const used = new Set([...served].map(path => path.normalize()))
+export async function unusedIn(folder: Folder, used: Set<string>) {
   const paths = (await listFiles(folder)).map(({ path }) => path)
-  return paths.filter(path => (isCode(path) || /\.(gltf|glb|png|jpe?g|webp|avif)$/i.test(path)) && !isNote(path) && !used.has(path.normalize()))
+  return paths.filter(path => (isCode(path) || /\.(gltf|glb|png|jpe?g|webp|avif)$/i.test(path)) && !isNote(path) && !isWorkshop(path) && !used.has(path.normalize()))
 }
 
 export async function writeView(folder: Folder, viewer: Viewer) {

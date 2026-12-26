@@ -9,8 +9,8 @@ export type SceneError = {
   stack?: string
 }
 
-const projectUrl = /(?:https?:\/\/[^/\s]+)?\/project\/\d+\//g
-const frame = /\/project\/\d+\/([^\s:()?]+)(?:\?import)?:(\d+):(\d+)/
+const projectUrl = /(?:https?:\/\/[^/\s]+)?\/project\/[^/]+\//g
+const frame = /\/project\/[^/]+\/([^\s:()?]+)(?:\?import)?:(\d+):(\d+)/
 
 function cleanStack(stack: string) {
   return stack

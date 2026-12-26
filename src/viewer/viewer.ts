@@ -5,6 +5,7 @@ import type { Type } from '../kit/flags'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { remember } from '../runtime/keep'
 import type { Spot } from '../studio/todos'
+import { aim, type Aim } from './aim'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
 import { isShown, onThePlot, ownBox, shade, sizeOf } from './bounds'
@@ -41,26 +42,11 @@ export type { Arranged, Choices, Daylight, Decision, Finish, Item, Level, WallMo
 
 export type Photo = 'view' | 'overview' | 'top'
 
-export type Side = 'front' | 'back' | 'left' | 'right' | 'above'
-
-export type Look = {
-  object?: string
-  from?: Side | THREE.Vector3Tuple
-  at?: THREE.Vector3Tuple
+export type Look = Aim & {
   alone?: boolean
   props?: Props
   light?: Exclude<Daylight, 'auto'>
 }
-
-const sides: Record<Side, THREE.Vector3Tuple> = {
-  front: [0.35, 0.3, 1],
-  back: [-0.35, 0.3, -1],
-  left: [-1, 0.3, 0.35],
-  right: [1, 0.3, -0.35],
-  above: [0, 1, 0.01],
-}
-
-const LOOK_LENS = 40
 
 export type Described = {
   name: string
@@ -176,7 +162,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const invalidate = () => { stale = true }
   const recast = () => { renderer.shadowMap.needsUpdate = true }
 
-  const stage = createStage(renderer, invalidate)
+  const stage = createStage(renderer, invalidate, matchMedia('(prefers-color-scheme: dark)'))
   const { scene, sun, fit } = stage
   const spares = createSpareLights(scene)
   const mirrors = createMirrors(renderer, scene)
@@ -708,34 +694,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
   function aimLook(look: Look) {
     if (!model) throw new Error('There is no model to look at yet.')
 
-    const camera = new THREE.PerspectiveCamera(LOOK_LENS, canvas.width / canvas.height, 0.01, 2000)
     const subject = look.object ? model.getObjectByName(look.object) ?? pieces.stowed().find(({ name }) => name === look.object) ?? null : null
 
     if (look.object && !subject) throw new Error(`There is no object named “${look.object}”.`)
     if (subject && !isShown(subject)) throw new Error(`“${look.object}” isn’t showing: it is on another floor, or in an option that isn’t picked.`)
 
-    if (Array.isArray(look.from)) {
-      const at = look.at ?? (subject && metres(boundsOf(subject).getCenter(new THREE.Vector3())))
-      if (!at) throw new Error('Give an object to look at, or both at and from as [x, y, z].')
-
-      camera.position.set(...look.from)
-      camera.lookAt(...at)
-      return { camera, subject }
-    }
-
-    if (!subject) throw new Error('Give an object to look at, or both at and from as [x, y, z].')
-
-    const side = look.from ?? 'front'
-    if (!(side in sides)) throw new Error(`from is one of ${Object.keys(sides).join(', ')}, or a point [x, y, z].`)
-
-    const sphere = boundsOf(subject).getBoundingSphere(new THREE.Sphere())
-    const direction = new THREE.Vector3(...sides[side]).normalize().applyQuaternion(subject.getWorldQuaternion(new THREE.Quaternion()))
-    const narrowest = Math.min(LOOK_LENS, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(LOOK_LENS) / 2) * camera.aspect)))
-    const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(narrowest) / 2) * 1.05
-
-    camera.position.copy(sphere.center).addScaledVector(direction, distance)
-    camera.lookAt(sphere.center)
-    return { camera, subject }
+    return { camera: aim(look, subject, subject && boundsOf(subject), canvas.width / canvas.height), subject }
   }
 
   function hideAllBut(subject: THREE.Object3D) {
@@ -758,10 +722,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   async function look(request: Look) {
-    const { light = 'day' } = request
-    if ('traced' in request) throw new Error('There are no traced pictures anymore. Leave out traced, and set light to day or evening.')
-    if (light !== 'day' && light !== 'evening') throw new Error('light is day or evening.')
-
     const daylight = stage.daylight()
     const mode = wallMode
     const named = request.object ? model?.getObjectByName(request.object) : null
@@ -769,7 +729,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     showWhole(wallMode === 'roof')
 
     try {
-      stage.setDaylight(light)
+      stage.setDaylight(request.light ?? 'day')
       if (request.props) tryOn(request.object, request.props)
       return shoot(request)
     } finally {
@@ -783,7 +743,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   function shoot(request: Look) {
     const { camera, subject } = aimLook(request)
-    camera.updateMatrixWorld()
 
     const stowed = subject && !subject.parent ? subject : null
     if (stowed) model?.add(stowed)

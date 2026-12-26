@@ -1,10 +1,16 @@
 import { strip } from '../check/checker'
 import { readFile, type Folder } from '../folder/files'
-import { decodePath, encodePath, isTyped } from '../paths'
+import { decodePath, encodePath, isCode } from '../paths'
 
-type Mount = { root: Folder, fallback: Folder | null, modules: Map<string, string>, asked: Map<string, string | null> }
+type Mount = { root: Folder, fallback: Folder | null, modules: Map<string, string>, isRemote: boolean, asked: Map<string, string | null> }
 
 const mounts: Mount[] = []
+
+const TAB = crypto.randomUUID()
+
+const libraries: Record<string, string> = { three: '/three/three.js', 'interior-designer': '/interior-designer.js' }
+
+const withoutImportMap = (code: string) => code.replace(/(\b(?:from|import)\s*\(?\s*)(['"])(three|interior-designer|three\/addons\/[^'"]+)\2/g, (_, before, quote, name) => `${before}${quote}${libraries[name] ?? `/${name}`}${quote}`)
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -13,7 +19,7 @@ export const stampOf = ({ lastModified, size }: File) => `${lastModified}:${size
 async function respond(url: string) {
   const [, , number, ...rest] = url.split('/')
   const path = decodePath(rest.join('/'))
-  const mount = mounts[Number(number)]
+  const mount = mounts[parseInt(number)]
   const module = mount?.modules.get(path)
   if (module !== undefined) return { status: 200, body: module }
 
@@ -24,10 +30,14 @@ async function respond(url: string) {
   mount?.asked.set(path, file ? stampOf(file) : null)
   if (!file) return { status: 404, body: `${path} is not in this project.` }
 
-  return { status: 200, body: isTyped(path) ? await strip(path, await file.text()) : await file.arrayBuffer() }
+  if (!isCode(path)) return { status: 200, body: await file.arrayBuffer() }
+  const code = await strip(path, await file.text())
+  return { status: 200, body: mount.isRemote ? withoutImportMap(code) : code }
 }
 
 async function answer({ data, ports: [port] }: MessageEvent<{ path: string }>) {
+  const [, tab = TAB] = data.path.split('/')[2].split('@')
+  if (tab !== TAB) return
   const reply = await respond(data.path).catch(() => ({ status: 500, body: `${data.path} could not be read.` }))
   port.postMessage(reply, typeof reply.body === 'string' ? [] : [reply.body])
 }
@@ -46,12 +56,14 @@ export async function startServing() {
   }
 }
 
-export function mount(root: Folder, { fallback = null, modules = new Map() }: Partial<Pick<Mount, 'fallback' | 'modules'>> = {}) {
+export function mount(root: Folder, { fallback = null, modules = new Map(), isRemote = false }: Partial<Omit<Mount, 'root' | 'asked'>> = {}) {
   const asked: Mount['asked'] = new Map()
-  const number = mounts.push({ root, fallback, modules, asked }) - 1
+  const number = mounts.push({ root, fallback, modules, isRemote, asked }) - 1
   return { number, asked }
 }
 
-export const addressOf = (number: number, path: string) => `/project/${number}/${encodePath(path)}`
+export const missingFrom = (asked: Mount['asked']) => [...asked].flatMap(([path, stamp]) => stamp ? [] : [path])
+
+export const addressOf = (number: number, path: string) => `/project/${number}${mounts[number].isRemote ? `@${TAB}` : ''}/${encodePath(path)}`
 
 export const numberIn = (text = '') => Number([...text.matchAll(/\/project\/(\d+)\//g)].at(-1)?.[1] ?? NaN)

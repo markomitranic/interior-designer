@@ -15,8 +15,6 @@ type Found = { unit: Unit, name: string } | Imported
 
 const quoted = (text: string) => JSON.stringify(text)
 
-const assetsIn = (asked: Made['asked']) => [...asked].flatMap(([path, stamp]) => stamp ? [path] : [])
-
 function namesOf(sources: Map<string, Source>) {
   function follow(path: string, { from, name }: Imported): Found | null {
     if (!isLocal(from)) return { from, name }
@@ -196,7 +194,7 @@ export function createLinker(root: Folder) {
       reused: new Set(used.filter(({ read }) => read)),
       waits: /\b(async|await|Promise)\b|\.then\b/.test(sources.get(entries[0])!.code),
       settings: () => used.flatMap(({ unit, read }) => unit.isLive && read ? Object.values(read()).filter(value => Object(value) !== value) : []),
-      served: () => new Set([...sources.keys(), ...assetsIn(asked), ...used.flatMap(({ asked }) => assetsIn(asked))]),
+      served: () => new Set([...sources.keys(), ...asked.keys(), ...used.flatMap(({ asked }) => [...asked.keys()])]),
     }
   }
 

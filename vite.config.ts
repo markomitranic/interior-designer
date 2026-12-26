@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import react from '@vitejs/plugin-react'
 import * as THREE from 'three'
@@ -11,6 +11,8 @@ const shim = [
   `export const { ${Object.keys(THREE).join(', ')} } = THREE`,
   '',
 ].join('\n')
+
+const withoutImportMap = (file: string) => readFileSync(file, 'utf8').replaceAll("from 'three';", "from '/three/three.js';")
 
 const kitNames: Record<keyof typeof import('./src/kit'), true> = { adjustable: true, decide: true, expect: true, finishes: true, gap: true, house: true, keysOf: true, measure: true, test: true }
 
@@ -85,7 +87,8 @@ function libraryForProjects(): Plugin {
         if (!file.startsWith(addons) || !existsSync(file) || !statSync(file).isFile()) return next()
 
         response.setHeader('content-type', types[extname(file)] ?? 'application/octet-stream')
-        createReadStream(file).pipe(response)
+        if (extname(file) === '.js') response.end(withoutImportMap(file))
+        else createReadStream(file).pipe(response)
       })
     },
 
@@ -96,7 +99,11 @@ function libraryForProjects(): Plugin {
     },
 
     writeBundle(options) {
-      cpSync(addons, join(options.dir ?? 'dist', 'three/addons'), { recursive: true })
+      const copy = join(options.dir ?? 'dist', 'three/addons')
+      cpSync(addons, copy, { recursive: true })
+      for (const path of readdirSync(copy, { recursive: true, encoding: 'utf8' })) {
+        if (extname(path) === '.js') writeFileSync(join(copy, path), withoutImportMap(join(copy, path)))
+      }
     },
   }
 }
