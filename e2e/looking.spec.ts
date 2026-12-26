@@ -319,6 +319,40 @@ async function middleOf(page: Page, project: Project, look: { from: number[], at
   return middleOfPicture(page, project, 'look-1.png')
 }
 
+test('a wall cut low shows its side, and never covers what stands in front of it', async ({ page }) => {
+  const project = await openProject(page, 'Cut low', {
+    'scene.ts': scene(`
+const box = (size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, color: string, isWall: boolean) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
+  mesh.position.set(...at)
+  if (isWall) Object.assign(mesh.userData, { type: 'wall', solid: true })
+  return mesh
+}
+
+export default new THREE.Group().add(
+  box([6, 0.1, 6], [0, -0.05, 0], '#00ff00', false),
+  box([6, 2.6, 0.2], [0, 1.3, -3], '#0000ff', true),
+  box([6, 2.6, 0.2], [0, 1.3, 0], '#0000ff', true),
+  box([6, 2.6, 0.2], [0, 1.3, 3], '#0000ff', true),
+  box([0.1, 0.6, 0.1], [0, 0.3, 0.2], '#ff0000', false),
+)
+`),
+  })
+  await project.rendered()
+
+  const leg = await middleOf(page, project, { from: [0, 1, 2.4], at: [0, 0.1, 0.1] })
+  const side = await middleOf(page, project, { from: [1, 1, 2.4], at: [1, 0.1, 0.1] })
+  const top = { from: [1, 3, 1], at: [1, 0.2, 0] }
+  const day = await middleOf(page, project, top)
+  const evening = await middleOf(page, project, { ...top, light: 'evening' })
+
+  expect(leg.red).toBeGreaterThan(leg.blue + 60)
+  expect(side.blue).toBeGreaterThan(side.red + 60)
+  expect(Math.min(day.red, day.green)).toBeGreaterThan(day.blue - 30)
+  expect(Math.min(evening.red, evening.green)).toBeGreaterThan(evening.blue - 30)
+  expect(evening.red).toBeLessThan(day.red - 40)
+})
+
 test('3D and Reset both stand you on the floor, 175 cm tall, however deep the foundations go', async ({ page }) => {
   const project = await openProject(page, 'Eye height', {
     'scene.ts': scene(`

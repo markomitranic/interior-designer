@@ -11,34 +11,17 @@ type Wall = {
   level: number
   opening: boolean
   outer: boolean
-  cut: boolean
+  cut: number | null
 }
 
-type Floor = { plane: THREE.Plane, height: { value: number }, bottom: number, centre: THREE.Vector3 }
+type Floor = { plane: THREE.Plane, bottom: number, centre: THREE.Vector3 }
 
 const STUB = 0.2
 const PLAN_CUT = 1.2
 const OUTER_MARGIN = 0.4
 const SHORT = 1
 
-const lidColor = { value: new THREE.Color('#c9c1b4') }
-
-const lidVertex = `
-#include <project_vertex>
-vLidWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
-`
-
-const lidFragment = `
-#include <dithering_fragment>
-gl_FragDepth = gl_FragCoord.z;
-vec3 toward = isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(vLidWorld - cameraPosition);
-if (!gl_FrontFacing && abs(toward.y) > 0.0001) {
-  vec3 lid = vLidWorld + toward * ((lidHeight - vLidWorld.y) / toward.y);
-  vec4 clip = projectionMatrix * viewMatrix * vec4(lid, 1.0);
-  gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
-  gl_FragColor = vec4(lidColor, 1.0);
-}
-`
+const lidMaterial = new THREE.MeshStandardMaterial({ color: '#c9c1b4', emissive: '#c9c1b4', emissiveIntensity: 0.15, roughness: 1 })
 
 const isWallRoot = (object: THREE.Object3D) => ownType(object) === 'wall' && !(object.parent && typeOf(object.parent) === 'wall')
 
@@ -46,17 +29,56 @@ function cutMaterial(material: THREE.Material, floor: Floor, solid: boolean) {
   const clone = material.clone()
   clone.clippingPlanes = [floor.plane]
   clone.clipShadows = true
-  if (!solid) return clone
-
-  clone.side = THREE.DoubleSide
-  clone.onBeforeCompile = shader => {
-    shader.uniforms.lidHeight = floor.height
-    shader.uniforms.lidColor = lidColor
-    shader.vertexShader = `varying vec3 vLidWorld;\n${shader.vertexShader.replace('#include <project_vertex>', lidVertex)}`
-    shader.fragmentShader = `uniform float lidHeight;\nuniform vec3 lidColor;\nuniform mat4 projectionMatrix;\nvarying vec3 vLidWorld;\n${shader.fragmentShader.replace('#include <dithering_fragment>', lidFragment)}`
-  }
-  clone.customProgramCacheKey = () => 'wall-cut'
+  if (solid) clone.side = THREE.DoubleSide
   return clone
+}
+
+function crossing(triangle: THREE.Vector3[], height: number, rising: boolean) {
+  const from = triangle.findIndex((corner, index) => corner.y < height === rising && triangle[(index + 1) % 3].y < height !== rising)
+  if (from < 0) return null
+
+  const ends = [triangle[from], triangle[(from + 1) % 3]]
+  const [low, high] = rising ? ends : ends.reverse()
+  const { x, z } = low.clone().lerp(high, (height - low.y) / (high.y - low.y))
+  return new THREE.Vector2(x, -z)
+}
+
+function edgesAt(mesh: THREE.Mesh, height: number) {
+  const { index, attributes: { position } } = mesh.geometry
+  const corner = (at: number) => new THREE.Vector3().fromBufferAttribute(position, index ? index.getX(at) : at).applyMatrix4(mesh.matrixWorld)
+
+  return Array.from({ length: (index ?? position).count / 3 }, (_, triangle) => triangle * 3).flatMap(first => {
+    const triangle = [corner(first), corner(first + 1), corner(first + 2)]
+    const from = crossing(triangle, height, true)
+    const to = crossing(triangle, height, false)
+    return from && to ? { from, to } : []
+  })
+}
+
+function outlinesOf(edges: { from: THREE.Vector2, to: THREE.Vector2 }[]) {
+  const outlines = new THREE.ShapePath()
+  const left = new Set(edges)
+
+  for (const first of left) {
+    outlines.moveTo(first.from.x, first.from.y)
+
+    for (let edge = first; left.delete(edge);) {
+      const { to } = edge
+      outlines.lineTo(to.x, to.y)
+      edge = [first, ...left].reduce((best, next) => next.from.distanceToSquared(to) < best.from.distanceToSquared(to) ? next : best)
+    }
+  }
+
+  return outlines
+}
+
+function lidOf(mesh: THREE.Mesh, height: number) {
+  const geometry = new THREE.ShapeGeometry(outlinesOf(edgesAt(mesh, height)).toShapes())
+  geometry.rotateX(-Math.PI / 2).translate(0, height, 0).applyMatrix4(mesh.matrixWorld.clone().invert())
+  const lid = new THREE.Mesh(geometry, lidMaterial)
+  lid.receiveShadow = true
+  lid.raycast = () => {}
+  return lid
 }
 
 function isOuter(box: THREE.Box3, around: THREE.Box3) {
@@ -73,12 +95,13 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
   const floors = new Map<number, Floor>()
   const originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   const clones = new Map<string, THREE.Material>()
+  const lids = new Map<THREE.Mesh, THREE.Mesh>()
 
   function floorFor(level: number) {
     const known = floors.get(level)
     if (known) return known
 
-    const floor = { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), height: { value: 0 }, bottom: 0, centre: new THREE.Vector3() }
+    const floor = { plane: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), bottom: 0, centre: new THREE.Vector3() }
     floors.set(level, floor)
     return floor
   }
@@ -100,7 +123,7 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
 
       const box = new THREE.Box3().setFromObject(object)
       if (meshes.length && !box.isEmpty()) {
-        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object) ?? lowest, opening, outer: false, cut: false })
+        walls.push({ meshes, box, centre: box.getCenter(new THREE.Vector3()), level: levelOf(object) ?? lowest, opening, outer: false, cut: null })
       }
     })
 
@@ -122,7 +145,7 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
   }
 
   function raise() {
-    for (const wall of walls) setCut(wall, false)
+    for (const wall of walls) setCut(wall, null)
   }
 
   function clipped(material: THREE.Material, wall: Wall, solid: boolean) {
@@ -131,7 +154,20 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
     return clones.get(id)!
   }
 
-  function setCut(wall: Wall, cut: boolean) {
+  function uncover(mesh: THREE.Mesh) {
+    const lid = lids.get(mesh)
+    lid?.removeFromParent()
+    lid?.geometry.dispose()
+    lids.delete(mesh)
+  }
+
+  function cover(mesh: THREE.Mesh, height: number) {
+    const lid = lidOf(mesh, height)
+    lids.set(mesh, lid)
+    mesh.add(lid)
+  }
+
+  function setCut(wall: Wall, cut: number | null) {
     if (wall.cut === cut) return
     wall.cut = cut
     recast()
@@ -139,7 +175,9 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
     for (const mesh of wall.meshes) {
       const original = originals.get(mesh)!
       const solid = mesh.userData.solid === true
-      mesh.material = !cut ? original : Array.isArray(original) ? original.map(material => clipped(material, wall, solid)) : clipped(original, wall, solid)
+      mesh.material = cut === null ? original : Array.isArray(original) ? original.map(material => clipped(material, wall, solid)) : clipped(original, wall, solid)
+      uncover(mesh)
+      if (solid && cut !== null) cover(mesh, cut)
     }
   }
 
@@ -156,25 +194,23 @@ export function createWalls(model: THREE.Object3D, lowest: number, isWall: (mesh
     camera.getWorldDirection(ahead).setY(0).normalize()
 
     for (const floor of floors.values()) {
-      const height = floor.bottom + (plan ? PLAN_CUT : STUB)
-      if (floor.height.value !== height) recast()
-      floor.plane.constant = height
-      floor.height.value = height
+      floor.plane.constant = floor.bottom + (plan ? PLAN_CUT : STUB)
     }
 
     for (const wall of walls) {
       const onLevel = wall.level === level
       const floor = floors.get(wall.level)!
+      const cut = floor.plane.constant
 
-      if (!onLevel || (wall.opening && !plan)) setCut(wall, false)
-      else if (plan || mode === 'down') setCut(wall, true)
-      else if (mode === 'up' || mode === 'roof') setCut(wall, false)
-      else setCut(wall, !wall.outer || facesCamera(wall, floor))
+      if (!onLevel || (wall.opening && !plan)) setCut(wall, null)
+      else if (plan || mode === 'down') setCut(wall, cut)
+      else if (mode === 'up' || mode === 'roof') setCut(wall, null)
+      else setCut(wall, !wall.outer || facesCamera(wall, floor) ? cut : null)
     }
   }
 
   function forTracing() {
-    const hidden = walls.filter(wall => wall.cut).flatMap(wall => wall.meshes.filter(mesh => mesh.visible))
+    const hidden = walls.filter(wall => wall.cut !== null).flatMap(wall => wall.meshes.filter(mesh => mesh.visible))
     for (const mesh of hidden) mesh.visible = false
     return () => { for (const mesh of hidden) mesh.visible = true }
   }
