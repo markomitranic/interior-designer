@@ -7,9 +7,9 @@ import { story } from './steps'
 import './Help.css'
 
 const anywhere = [
-  ['F', 'Show everything'],
-  ['R', 'Reset camera, or take a picture in View'],
-  ['V', 'Floor plan, and back'],
+  ['F', 'Show everything, from above'],
+  ['R', 'Back to where you started, or take a picture in View'],
+  ['V', 'Floor plan, and back to where you stood'],
   ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light'],
   ['C', 'Walls down, dollhouse, walls up or full, in 3D'],

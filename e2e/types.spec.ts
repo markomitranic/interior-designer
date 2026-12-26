@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, dismissMovingHint, middleOfPicture, openProject, pickWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, dismissMovingHint, middleOfPicture, openProject, pickWalls, scene, lookFromAbove, type Project } from './folder'
 
 const details = (page: Page) => page.getByTestId('details')
 const clickAt = (page: Page, down: number) => page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height * down)
@@ -38,14 +38,14 @@ export default new THREE.Group().add(floor)
 
   await page.keyboard.press('n')
   await clickCentre(page)
-  await expect(page.getByText('On Oak floor')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Attached objects' })).toHaveText('Oak floor')
 })
 
 test('what hangs on a wall stays whole and can be clicked when the wall is down', async ({ page }) => {
   const project = await openProject(page, 'Curtains', { 'scene.ts': room })
   await project.rendered()
   await dismissMovingHint(page)
-  await togglePlan(page)
+  await lookFromAbove(page)
   await pickWalls(page, 'Walls down')
   await clickCentre(page)
   await expect(details(page)).toContainText('Curtains')
@@ -77,8 +77,8 @@ export default house({
   expect(closed.size[2]).toBeLessThan(0.4)
 
   await dismissMovingHint(page)
-  await togglePlan(page)
-  await clickAt(page, 0.65)
+  await lookFromAbove(page)
+  await clickAt(page, 0.56)
   await expect(details(page)).toContainText('Door')
   await expect(details(page)).toContainText('Fixed in place')
   await page.getByRole('group', { name: 'Properties' }).getByRole('switch', { name: 'Open' }).click()

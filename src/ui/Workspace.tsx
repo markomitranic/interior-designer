@@ -89,7 +89,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}
-      {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} />}
+      {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} flat={state.wantFlat} />}
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}

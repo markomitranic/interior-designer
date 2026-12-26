@@ -307,6 +307,18 @@ kbd {
   transform: none;
 }
 
+[data-tip-side='up-end']::after {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: auto;
+  transform: translate(0, 3px);
+}
+
+[data-tip-side='up-end']:hover::after {
+  transform: none;
+}
+
 .segmented {
   display: inline-flex;
   padding: 3px;

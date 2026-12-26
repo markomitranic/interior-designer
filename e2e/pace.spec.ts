@@ -74,7 +74,7 @@ test('long freezes don’t count as slow', () => {
   expect(level()).toBe(3)
 })
 
-test('clicking the meter lets you pick a level, which shows at once and is remembered', async ({ page }) => {
+test('clicking the meter opens the Camera panel, where you pick a level, which shows at once and is remembered', async ({ page }) => {
   const project = await openProject(page, 'Meter', { 'scene.ts': scene(`
 const paint = new THREE.MeshStandardMaterial()
 const block = (size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
@@ -92,28 +92,28 @@ export default new THREE.Group().add(block([4, 0.1, 4], [0, 0, 0]), block([1, 1,
   const advanced = await picture()
 
   await meter.click()
-  const dialog = page.getByRole('dialog', { name: 'Quality' })
-  const slider = dialog.getByRole('slider')
-  await expect(dialog).toContainText('Everything on')
+  const quality = page.getByRole('region', { name: 'Quality' })
+  const slider = quality.getByRole('slider')
+  await expect(page.getByRole('button', { name: 'Camera', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  await expect(quality).toContainText('Everything on')
   const top = async () => (await slider.boundingBox())!.y
-  await expect.poll(() => dialog.evaluate(card => card.getAnimations().length)).toBe(0)
   const before = await top()
 
   await slider.fill('2')
-  await expect(dialog).toContainText('Compared with Advanced')
+  await expect(quality).toContainText('Compared with Advanced')
   await slider.fill('1')
-  await expect(dialog).toContainText('Compared with Balanced')
+  await expect(quality).toContainText('Compared with Balanced')
   expect(await top()).toBe(before)
   await expect(meter).toHaveText(/lv1$/)
   await expect.poll(picture).not.toBe(advanced)
 
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
+  await meter.click()
+  await expect(quality).toBeVisible()
   await page.reload()
   await expect(meter).toHaveText(/lv1$/)
 
   await meter.click()
-  await dialog.getByRole('button', { name: 'Choose for me' }).click()
+  await quality.getByRole('button', { name: 'Choose for me' }).click()
   await expect(meter).toHaveText(/lv3$/)
   await expect.poll(picture).toBe(advanced)
 })

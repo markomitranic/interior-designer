@@ -1,4 +1,5 @@
 import type { Vector3Tuple } from 'three'
+import type { Viewpoint } from '../viewer/viewer'
 import { openFolder, readFile, readText, removeEntry, writeFile, type Folder } from '../folder/files'
 import { stamp } from './stamp'
 
@@ -8,7 +9,7 @@ const HEARTBEAT = '.studio/listening'
 export const NEW_PIECE = 'New piece for the library: '
 export const NEW_FINISH = { walls: 'New wall finish: ', floors: 'New floor finish: ' }
 
-export type Spot = { at: Vector3Tuple, object: string | null, offset?: Vector3Tuple }
+export type Spot = { at: Vector3Tuple, object: string | null, offset?: Vector3Tuple, standing?: boolean }
 
 export type Attachment = { file: File, label: string }
 
@@ -18,7 +19,9 @@ export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive' | 'done'
 
 export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, doing: string, kept: string }
 
-export type Draft = { text: string, attachments: Attachment[], view: Blob | null }
+export type View = Viewpoint & { level: number, selected: string[] }
+
+export type Draft = { text: string, attachments: Attachment[], view: View | null, picture: Blob | null }
 
 export const activeIn = (todos: Todo[]) => todos.filter(({ state }) => state !== 'inactive')
 
@@ -33,7 +36,7 @@ function isSpot(value: unknown): value is Spot {
 
 async function readPin(note: Folder) {
   const pin: unknown = await readText(note, 'pin.json').then(JSON.parse).catch(() => null)
-  return isSpot(pin) ? { at: pin.at, object: typeof pin.object === 'string' ? pin.object : null, offset: pin.offset } : null
+  return isSpot(pin) ? { at: pin.at, object: typeof pin.object === 'string' ? pin.object : null, offset: pin.offset, standing: pin.standing } : null
 }
 
 const writePin = (folder: Folder, id: string, pin: Spot) => writeFile(folder, pathOf(id, 'pin.json'), `${JSON.stringify(pin, null, 2)}\n`)
@@ -90,11 +93,12 @@ const claimAsMine = (id: string, messages: Pick<Message, 'author' | 'text'>[]) =
 
 const plain = (name: string) => name.replace(/[^\p{L}\p{N}. _-]/gu, '-')
 
-export async function sendMessage(folder: Folder, { id, messages }: Pick<Todo, 'id' | 'messages'>, { text, attachments, view }: Draft) {
+export async function sendMessage(folder: Folder, { id, messages }: Pick<Todo, 'id' | 'messages'>, { text, attachments, view, picture }: Draft) {
   const number = (messages.at(-1)?.number ?? 0) + 1
   const links: string[] = []
 
-  if (view) await writeFile(folder, pathOf(id, `${number}.0-view.jpg`), view)
+  if (picture) await writeFile(folder, pathOf(id, `${number}.0-view.jpg`), picture)
+  if (view) await writeFile(folder, pathOf(id, `${number}.0-view.json`), `${JSON.stringify(view)}\n`)
   for (const [index, { file, label }] of attachments.entries()) {
     const name = `${number}.${index + 1}-${plain(file.name)}`
     await writeFile(folder, pathOf(id, name), file)

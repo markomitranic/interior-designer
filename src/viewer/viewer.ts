@@ -71,12 +71,15 @@ export type Described = {
   props?: Props
 }
 
+export type Viewpoint = { in: '3D' | 'floor plan', from: THREE.Vector3Tuple, at: THREE.Vector3Tuple, lookingAt: string | null }
+
 const SETTLE_FRAMES = 32
 const PLAY_MS = 1000 / 24
 const PORTRAITS_WAIT_MS = 250
 const REST_MS = 200
 
 const NEARBY = 4
+const AHEAD = 3
 const HEADROOM = 2.5
 const PAST_THE_PLOT = 1.5
 const PAPER_GRID = 25
@@ -182,7 +185,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const darkrooms = new Map<Quality, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
-  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
+  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor, standable)
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const paint = createPaint()
@@ -431,6 +434,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return model ? houseBounds(model) : ROOM.clone()
   }
 
+  function room() {
+    return model ? standingRoom(model) : ROOM.clone()
+  }
+
+  function standable() {
+    return level > 0 ? room() : bounds()
+  }
+
   const floor = () => storeyOn(level).line
 
   function show(next: THREE.Object3D, layout: Layout) {
@@ -467,7 +478,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     reveal()
     fit(everything)
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
-    if (first) navigation.reset(house(), floor(), false)
+    if (first) navigation.reset(house(), floor())
 
     return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next) }
   }
@@ -528,6 +539,24 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const name = piece && pieces.nameOf(piece)
     const offset = name && offsetIn(name, at)
     return { at, ...(offset && { on: { object: name, offset } }) }
+  }
+
+  function viewpoint(): Viewpoint {
+    const { left, top, width, height } = canvas.getBoundingClientRect()
+    const middle = pick(left + width / 2, top + height / 2)
+    const camera = navigation.camera()
+    const ahead = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(AHEAD).add(camera.position)
+
+    return {
+      in: navigation.isFlat() ? 'floor plan' : '3D',
+      from: metres(camera.position),
+      at: middle?.point ?? metres(ahead),
+      lookingAt: middle?.part?.name ?? null,
+    }
+  }
+
+  function standing() {
+    return metres(standable().clampPoint(navigation.place(), new THREE.Vector3()).setY(floor()))
   }
 
   function measure(clientX: number, clientY: number, from: End | null, { shiftKey, ctrlKey }: Keys): Reading | null {
@@ -929,17 +958,15 @@ export function createViewer(canvas: HTMLCanvasElement) {
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(house(), floor()),
     isInside: navigation.isInside,
-    standUp() {
-      const room = model ? standingRoom(model) : ROOM
-      if (navigation.isFlat()) navigation.stepInside(room)
-      else navigation.stepDown(room)
-    },
+    standUp: () => navigation.stepDown(room()),
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
     pauseWalking: navigation.pauseWalking,
     resumeWalking: navigation.resumeWalking,
     isWalking: navigation.isWalking,
     pick,
+    viewpoint,
+    standing,
     measure,
     tapeLine,
     goTo,

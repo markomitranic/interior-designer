@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, middleOfPicture, openProject, scene, togglePlan } from './folder'
+import { dismissMovingHint, middleOfPicture, openProject, scene, lookFromAbove } from './folder'
 
 const twoRooms = scene(`
 import { finishes, house, type Path } from 'interior-designer'
@@ -36,7 +36,7 @@ async function open(page: Page, name: string, layout?: object) {
 
 async function pick(page: Page, name: string) {
   await dismissMovingHint(page)
-  await togglePlan(page)
+  await lookFromAbove(page)
   await page.getByTestId('sidebar').getByRole('button', { name: 'Walls & floors', exact: true }).click()
   await page.getByTestId('finishes').getByRole('button', { name }).click()
 }

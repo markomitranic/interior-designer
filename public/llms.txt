@@ -2,7 +2,7 @@
 
 This folder is a 3D model of a space. A browser tab with Interior Designer has it open and renders `scene.ts` live. Every time a file in this folder changes, the tab checks it and swaps what changed into the model within a second or two. When something is wrong it keeps the old model and tells you what to fix (see The loop).
 
-You are the editor. The person mostly looks: they orbit the camera, click furniture and fixtures, and pin to-dos for you. In Edit they also move, turn, copy and stow the furniture themselves, which the app writes into `layout.json` (see Where things stand). They ask you for things in your chat, or in to-dos beside the model.
+You are the editor. The person mostly looks: they stand in the model and look around, click furniture and fixtures, and pin to-dos for you. In Edit they also move, turn, copy and stow the furniture themselves, which the app writes into `layout.json` (see Where things stand). They ask you for things in your chat, or in to-dos beside the model.
 
 The code is TypeScript. The tab reads it as it is and checks its types, so there is nothing to install or build.
 
@@ -361,9 +361,10 @@ Each to-do is a conversation with the person, in its own folder:
 
 ```
 notes/2026-12-22_14-03-11-482/
-  pin.json        what it is about; missing when it isn't about one spot
+  pin.json        the object or spot it is about, or where they stood; can be missing
   1-you.md        what the person wrote
   1.0-view.jpg    what they saw when they wrote it
+  1.0-view.json   where they were in the model then, and what they had selected
   1.1-stool.png   a file they sent with it
   2-ai.md         your answer
   3-you.md        their reply
@@ -371,7 +372,11 @@ notes/2026-12-22_14-03-11-482/
 
 - The last message decides whose turn it is. When it is a `you` message, the person is waiting for you.
 - `pin.json` has the `object` it was pinned on and `at`, the point (x, y, z) in the model. If the person has moved the piece since, `at` is where it used to be, so go by `object`. `offset` is for the app.
-- Look at `1.0-view.jpg` when the words alone leave room for doubt, such as "this one" or "over there". A link that starts with `Drawing` is that view with the person's own marks on it.
+- `"standing": true` in `pin.json` means the person picked nothing: they wrote in the sidebar, and `at` is only the floor where they were. The message can be about that room, about what they looked at, or about the whole project, so go by the words and the view.
+- A message comes with the person's view at the moment they sent it. Read both files before you start: "this one", "here" and "over there" mean something in them. The picture shows no outline around what they had selected, so go by `selected` for that.
+- `1.0-view.json` has `in`, which is `3D` or `floor plan`, `from`, where they stood, or in the floor plan a point high above the middle of what they saw, `at`, the point in the middle of their screen, `lookingAt`, the object there, `level`, the floor they were on, and `selected`, the objects they had selected. To check your work from the same place, copy `from` and `at` into `.studio/look.json` (see Close-ups). Its lens is narrower than theirs, so it shows the middle of what they saw.
+- `selected` can name something else than `pin.json`. The pin is the spot the message is about, and what they selected is often the piece they mean: with a chair selected and a pin on the floor by the window, “put it here” is about that chair.
+- A link that starts with `Drawing` is that view with the person's own marks on it.
 - A message links the files sent with it, by their names in the same folder. The to-do's folder is deleted when the person has marked it as done, so **copy a file into the project, such as into `assets/`, before the model uses it**. Never load anything from `notes/` in `scene.ts`.
 - A message that starts with `New wall finish:` or `New floor finish:` asks for a colour, a wallpaper, tiles or a floor to try. Add it to that shelf of `finishes` (see Walls & floors), and leave the house as it is unless the message says where it goes.
 - A message that starts with `New piece for the library:` asks for furniture to try out. Build it and leave it stowed (see The library), unless the message says where it goes.

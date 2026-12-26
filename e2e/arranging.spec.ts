@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openLibrary, openProject, scene, togglePlan } from './folder'
+import { openLibrary, openProject, scene, lookFromAbove } from './folder'
 
 const room = scene(`
 import type { HeldBy } from 'interior-designer'
@@ -117,7 +117,7 @@ test('selecting a piece points the message box at it, and it still moves', async
   const middle = await centre(page)
 
   await page.mouse.click(middle.x, middle.y)
-  await expect(page.getByTestId('sidebar')).toContainText('On Table 120×80')
+  await expect(page.getByRole('list', { name: 'Attached objects' })).toHaveText('Table 120×80')
   await drag(page, middle, { x: 120, y: 0 })
 
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.5)
@@ -205,23 +205,23 @@ test('in 3D too, a piece turns the way the mouse circles around it', async ({ pa
   const project = await open(page, 'Circling')
   const middle = await centre(page)
   await page.mouse.click(middle.x, middle.y)
-  await togglePlan(page)
+  await lookFromAbove(page)
   const turn = page.getByRole('button', { name: 'Turn', exact: true })
   const reading = page.locator('.reading')
 
-  const circleTo = async (y: number, label: RegExp) => {
+  const circleTo = async (x: number, y: number, label: RegExp) => {
     await turn.hover()
     const from = await middleOf(turn)
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
-    await page.mouse.move(from.x - 66, from.y + y, { steps: 12 })
+    await page.mouse.move(from.x + x, from.y + y, { steps: 12 })
     await expect(reading).toHaveText(label)
     await page.keyboard.press('Escape')
     await page.mouse.up()
   }
 
-  await circleTo(80, /^-(75|90|105)°$/)
-  await circleTo(-80, /^(75|90|105)°$/)
+  await circleTo(-149, -42, /^-(75|90|105)°$/)
+  await circleTo(57, -110, /^(75|90|105)°$/)
   expect(await project.read('layout.json')).toBe(layoutOf())
 })
 
@@ -261,7 +261,7 @@ test('in 3D a picture moves along its wall and up or down, a table only across t
   })
   await project.rendered()
   await openLibrary(page)
-  await togglePlan(page)
+  await lookFromAbove(page)
   const at = async (name: string) => (await project.layout()).objects[name].at
   const pick = async (name: string) => {
     await page.getByTestId('library').getByRole('button', { name }).click()

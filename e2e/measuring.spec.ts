@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { folder, note, openProject, scene, togglePlan, type Files } from './folder'
+import { folder, note, openProject, scene, lookFromAbove, togglePlan, type Files } from './folder'
 
 const spots = {
   'scene.ts': scene(`
@@ -83,7 +83,7 @@ test('the plan measures across the floor between two clicks, and Shift keeps the
 
 test('in 3D the ruler measures heights too', async ({ page }) => {
   await openSpots(page, 'Measuring in 3D')
-  await togglePlan(page)
+  await lookFromAbove(page)
 
   await page.keyboard.press('m')
   await clickAt(page, ON_THE_FLOOR)
@@ -126,6 +126,7 @@ test('in 3D the ruler catches the corners of a piece with rounded edges', async 
   await page.keyboard.press('Escape')
 
   await togglePlan(page)
+  await page.locator('body').press('s', { delay: 1000 })
   await expect(labels(page)).toHaveText(['100 cm'])
   const ends = await page.getByRole('group', { name: 'Measurements' }).locator('line').first().evaluate((line: SVGLineElement) => {
     const { left, top } = line.ownerSVGElement!.getBoundingClientRect()

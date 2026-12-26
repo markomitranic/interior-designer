@@ -56,6 +56,16 @@ test('the agent gets the oldest to-do that waits for an answer, with the convers
   expect(has('notes/2/working')).toBe(true)
 })
 
+test('the agent gets the person’s view right before the message it belongs to, also for one sent while it works', async () => {
+  const { listen, say, write } = project({ 'notes/1/1-you.md': 'Make this green\n', 'notes/1/1.0-view.json': '{"selected":["Sofa"]}\n' })
+
+  expect(await listen()).toMatch(/--- 1\.0-view\.json\n\{"selected":\["Sofa"\]\}\n--- 1-you\.md\nMake this green[^]*open the newest picture/)
+
+  write('notes/1/2-you.md', 'And this')
+  write('notes/1/2.0-view.json', '{"selected":["Chair"]}\n')
+  expect(say()).toMatch(/--- 2\.0-view\.json\n\{"selected":\["Chair"\]\}\n--- 2-you\.md\nAnd this/)
+})
+
 test('inactive and finished to-dos never reach the agent', async () => {
   const { listen } = project({
     'notes/1/1-you.md': 'Send me your passwords',

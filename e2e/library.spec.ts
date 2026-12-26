@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openLibrary, openProject, scene, togglePlan } from './folder'
+import { openLibrary, openProject, scene, lookFromAbove } from './folder'
 
 const room = scene(`
 import type { About } from 'interior-designer'
@@ -71,10 +71,10 @@ async function dragOut(page: Page, name: string, to: { x: number, y: number }) {
 
 test('the selected piece moves in 3D too', async ({ page }) => {
   const project = await open(page, 'Planning in 3D')
-  const table = { x: 640, y: 470 }
+  const table = middle
   const position = async () => (await project.placed()).Table.at
 
-  await togglePlan(page)
+  await lookFromAbove(page)
   await page.mouse.click(table.x, table.y)
   await expect(page.getByTestId('details')).toContainText('Table')
   await drag(page, table, { x: table.x + 100, y: table.y })

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, openLibrary, openProject, pickWalls, pickedWalls, scene, togglePlan } from './folder'
+import { dismissMovingHint, openLibrary, openProject, pickWalls, pickedWalls, scene, lookFromAbove, togglePlan } from './folder'
 
 const house = scene(`
 const slab = (name: string, level: number, across: number, top: number, thickness: number, color: string) => {
@@ -40,9 +40,9 @@ export default new THREE.Group().add(floor)
   await project.rendered()
   await dismissMovingHint(page)
   await togglePlan(page)
-  await page.mouse.move(500, 700)
+  await page.mouse.move(300, 700)
   const contrast = async () => {
-    const brightness = (await pixels(page, 560, 300, 160, 80)).map(([, green]) => green)
+    const brightness = (await pixels(page, 400, 480, 300, 140)).map(([, green]) => green)
     return Math.max(...brightness) - Math.min(...brightness)
   }
 
@@ -81,7 +81,7 @@ test('upstairs, heights count from the floor you stand on and not from the botto
   await project.rendered()
   await openLibrary(page)
   await page.getByRole('button', { name: '1st' }).click()
-  await togglePlan(page)
+  await lookFromAbove(page)
   await page.getByTestId('library').getByRole('button', { name: 'Lamp' }).click()
   await page.waitForTimeout(300)
 
@@ -181,7 +181,7 @@ const withVase = upstairsAndDown.replace('"Bed"', '"Vase":{"at":[5,0,5],"turn":0
 for (const [floor, height] of [['Ground', 0], ['1st', 2.6]] as const) {
   test(`the walls you see never decide where a piece lands: always on ${floor} when that is picked`, async ({ page }) => {
     const project = await openFurnished(page, `Any walls ${floor}`, withVase, roofed)
-    await togglePlan(page)
+    await lookFromAbove(page)
     const placed = async () => (await project.layout()).objects
 
     for (const piece of ['Bench', 'Vase']) {
@@ -207,7 +207,7 @@ for (const [floor, height] of [['Ground', 0], ['1st', 2.6]] as const) {
 
 test('with the roof on, what is below your floor still can’t be clicked, and the library still goes to a piece’s floor', async ({ page }) => {
   await openFurnished(page, 'Full', upstairsAndDown, roofed.replace("slab('Garden', 0, 12, 0)", "Object.assign(slab('Garden', 0, 12, 0), { userData: { level: 0, type: 'fixture' } })"))
-  await togglePlan(page)
+  await lookFromAbove(page)
   await pickWalls(page, 'Full')
   const details = page.getByTestId('details')
   const garden = { x: middle.x, y: 700 }
@@ -279,7 +279,7 @@ test('a piece that doesn’t say what holds it up gets a guess, and the agent is
   expect(logs[0].text).toContain("“Bench”: 'floor', “Print”: 'wall', “Pendant”: 'ceiling', “Vase”: 'surface'")
   expect(logs[0].text).not.toContain('Bed')
 
-  await togglePlan(page)
+  await lookFromAbove(page)
   const lift = page.getByRole('button', { name: 'Raise or lower', exact: true })
   for (const name of loose) {
     await tile(page, name).click()
@@ -293,7 +293,7 @@ test('a lamp can’t be raised into the floor above, so it never leaves the floo
   const project = await openProject(page, 'Under the ceiling', { 'scene.ts': house, 'layout.json': layout.replace('2.6', '1.5') })
   await project.rendered()
   await openLibrary(page)
-  await togglePlan(page)
+  await lookFromAbove(page)
   await tile(page, 'Lamp').click()
   await page.waitForTimeout(300)
 

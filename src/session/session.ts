@@ -36,7 +36,7 @@ export type Panel = 'library' | 'finishes' | 'camera' | 'todo' | 'help'
 
 export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 
-export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'finish', on: Shelf } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }
+export type Talk = ({ at: 'list' } | { at: 'piece' } | { at: 'finish', on: Shelf } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }) & { quiet?: boolean }
 
 export type Compose = { text: string, attachments: Attachment[] }
 
@@ -104,11 +104,15 @@ const QUIET_AFTER = 180_000
 const SHORTEST_TAPE = 0.005
 
 const LIST: Talk = { at: 'list' }
+const ASIDE: Talk = { at: 'list', quiet: true }
 const nothing: Compose = { text: '', attachments: [] }
 
 export const openTodoIn = ({ talk }: SessionState) => talk.at === 'todo' ? talk.id : null
 
-export const pointedAt = ({ talk, selection, selected }: SessionState) => talk.at === 'list' && selected.length === 1 ? selection : null
+export function attachedIn({ talk, selected }: SessionState) {
+  const pinned = talk.at === 'spot' ? talk.spot.object : null
+  return pinned ? [pinned, ...selected.filter(name => name !== pinned)] : selected
+}
 
 export const looseIn = ({ decisions, todos }: Pick<SessionState, 'decisions' | 'todos'>) => decisions.filter(({ todo }) => !activeIn(todos).some(({ id }) => id === todo))
 
@@ -747,10 +751,16 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set(state => ({ composing: { ...state.composing, [boxOf(state)]: { ...composedIn(state), ...change } } }))
   }
 
-  function spotIn(state: SessionState): Spot | null {
-    if (state.talk.at === 'spot') return state.talk.spot
-    const piece = pointedAt(state)
-    return piece && spotAt(piece.point, piece.name)
+  function spotIn({ talk, selection, updatedAt }: SessionState): Spot | null {
+    if (talk.at === 'spot') return talk.spot
+    if (talk.at !== 'list' || !updatedAt) return null
+    return selection ? spotAt(selection.point, selection.name) : { at: viewer.standing(), object: null, standing: true }
+  }
+
+  function detachObject(name: string) {
+    const { talk, selected } = store.get()
+    if (talk.at === 'spot' && talk.spot.object === name) store.set({ talk: { at: 'spot', spot: { at: viewer.pointOf(talk.spot), object: null } } })
+    if (selected.includes(name)) select(selected.filter(other => other !== name))
   }
 
   async function send() {
@@ -763,13 +773,14 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const box = boxOf(state)
     const spot = spotIn(state)
     const photograph = state.updatedAt ? viewer.photograph('view', 1280, 'image/jpeg') : null
+    const view = state.updatedAt ? { ...viewer.viewpoint(), level: state.level, selected: state.selected } : null
     const { [box]: _, ...composing } = state.composing
     store.set({ composing })
 
     const problem = await attempt(async () => {
       const photo = talk.at === 'product' ? await photoFileOf(talk.product) : null
       const attachments = [...photo ? [{ file: photo, label: 'IKEA’s photo' }] : [], ...composed.attachments]
-      const message = { text: worded(talk, text), attachments, view: await photograph }
+      const message = { text: worded(talk, text), attachments, view, picture: await photograph }
       const next = talk.at === 'todo' && !inTodoPanel(state) ? talk : LIST
 
       if (talk.at === 'todo') {
@@ -843,9 +854,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (piece) showFloorOf(piece)
   }
 
-  function goToTodo(todo: Todo) {
-    store.set({ talk: { at: 'todo', id: todo.id } })
-    if (!todo.pin) return
+  function goToTodo(todo: Todo, quiet = true) {
+    store.set({ talk: { at: 'todo', id: todo.id, quiet } })
+    if (!todo.pin || todo.pin.standing) return
 
     const object = todo.pin.object ? viewer.findByName(todo.pin.object) : null
     if (object) showFloorOf(object)
@@ -894,7 +905,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function putTalkAside() {
-    if (store.get().talk.at !== 'todo') store.set({ talk: LIST })
+    if (!['todo', 'list'].includes(store.get().talk.at)) store.set({ talk: ASIDE })
   }
 
   function setPanning(panning: boolean) {
@@ -977,14 +988,16 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function openSidebar(sidebarOpen: boolean) {
     localStorage.setItem(SIDEBAR_OPEN, sidebarOpen ? 'yes' : 'no')
     const open = store.get().todos.find(({ id }) => id === openTodoIn(store.get()))
-    store.set({ sidebarOpen, ...(!sidebarOpen && open && !open.pin && { talk: LIST }) })
+    store.set({ sidebarOpen, ...(!sidebarOpen && open && (!open.pin || open.pin.standing) && { talk: LIST }) })
   }
 
-  function showTodos() {
+  function showPanel(panel: Panel) {
     if (viewer.isWalking()) viewer.stopWalking()
     if (!store.get().sidebarOpen) openSidebar(true)
-    if (store.get().panel !== 'todo') setPanel('todo')
+    if (store.get().panel !== panel) setPanel(panel)
   }
+
+  const showTodos = () => showPanel('todo')
 
   function setQuality(quality: Level | null) {
     if (quality) localStorage.setItem(QUALITY, String(quality))
@@ -1030,6 +1043,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer,
 
     clearSelection: () => select([]),
+    detachObject,
     undo,
     redo,
     group,
@@ -1071,6 +1085,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (panel !== current) setPanel(panel)
     },
 
+    showPanel,
     showTodos,
     startTodo: beginTodo,
     todoAtSelection() {
@@ -1089,7 +1104,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       store.set({ tape })
     },
 
-    goToTodo,
+    goToTodo: (todo: Todo) => goToTodo(todo),
+    replyTo: (todo: Todo) => goToTodo(todo, false),
+    foldTodo: () => store.set({ talk: ASIDE }),
     openDecision: (name: string) => store.set({ talk: { at: 'decision', name } }),
     openTodo: (id: string) => store.set({ talk: { at: 'todo', id } }),
     write: (text: string) => compose({ text }),
@@ -1100,7 +1117,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       compose({ attachments: [...composedIn(store.get()).attachments, ...attachments] })
     },
     detach: (attachment: Attachment) => compose({ attachments: composedIn(store.get()).attachments.filter(other => other !== attachment) }),
-    draw: (drawing: boolean) => store.set({ drawing }),
+    draw: (drawing: boolean) => store.set(({ talk }) => ({ drawing, talk: { ...talk, quiet: false } })),
     showTodo(todo: Todo) {
       showTodos()
       goToTodo(todo)

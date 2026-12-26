@@ -1,0 +1,34 @@
+.quality {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.quality p {
+  min-height: 80px;
+  margin: 10px 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.quality-choice {
+  min-height: 35px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.quality-choice button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.quality-choice button:hover {
+  text-decoration: underline;
+}
