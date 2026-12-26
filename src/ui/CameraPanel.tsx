@@ -23,7 +23,6 @@ export function CameraPanel({ session, state, name }: { session: Session, state:
         <p>Export a picture of your room, and Gemini, ChatGPT or any other AI can make it photorealistic.</p>
       </section>
       <SavePicture session={session} name={name} disabled={!state.updatedAt} />
-      <small>A render in a minute, a snapshot now</small>
 
       {!state.flat && (
         <Slider label="Field of view" value={state.fieldOfView} shown={`${state.fieldOfView}°`} min={40} max={120} step={1} marks={lenses} onInput={session.setFieldOfView} />

@@ -49,13 +49,12 @@ const topics = {
     ],
   },
   camera: {
-    ask: 'How renders and photos work',
+    ask: 'How pictures and photos work',
     title: 'From your model to a photo',
     picture: <div className="about-photo"><RenderToPhoto /></div>,
     points: [
-      ['Render', 'Draws what you see again, with real light, shadows and reflections. It takes about a minute, and then you can copy or download it.'],
-      ['Make it a photo', 'Paste the render in Gemini, ChatGPT or any other AI that makes images. We give you the message to send with it.'],
       ['Snapshot', 'Downloads the view exactly as it is on screen, right away.'],
+      ['Make it a photo', 'Put the snapshot in Gemini, ChatGPT or any other AI that makes images. Press R in View for the message to send with it.'],
     ],
   },
 } satisfies Record<string, Topic>

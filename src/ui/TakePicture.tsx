@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Session, SessionState } from '../session/session'
 import { Light } from './Light'
-import { PictureToPhoto } from './MakePhoto'
+import { MakePhoto } from './MakePhoto'
 import { Curtain, PictureButtons, PictureJob, usePicture } from './SavePicture'
 import './TakePicture.css'
 
@@ -18,7 +18,7 @@ export function TakePicture({ session, state, name }: { session: Session, state:
   }
 
   return (
-    <Curtain title="Take a picture" aspect={innerWidth / innerHeight} picture={<Viewfinder view={view} />} side={<PictureToPhoto />} onClose={session.closeCamera} onEscape={session.closeCamera}>
+    <Curtain title="Take a picture" aspect={innerWidth / innerHeight} picture={<Viewfinder view={view} />} side={<MakePhoto />} onClose={session.closeCamera} onEscape={session.closeCamera}>
       <div className="take-picture">
         <Light session={session} state={state} />
         <PictureButtons onRender={render} onSnap={snap} autoFocus />
@@ -33,7 +33,7 @@ function useView(session: Session, { daylight }: SessionState) {
   useEffect(() => {
     let url = ''
     let gone = false
-    session.viewer.photograph('view', 1200, 'image/jpeg').then(picture => {
+    session.viewer.snapshot(1200).then(picture => {
       if (gone) return
       url = URL.createObjectURL(picture)
       setView(url)

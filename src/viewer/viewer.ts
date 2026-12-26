@@ -49,7 +49,7 @@ export type Look = {
   at?: THREE.Vector3Tuple
   alone?: boolean
   props?: Props
-  traced?: boolean
+  light?: Exclude<Daylight, 'auto'>
 }
 
 const sides: Record<Side, THREE.Vector3Tuple> = {
@@ -81,9 +81,8 @@ const HEADROOM = 2.5
 const PAST_THE_PLOT = 1.5
 const PAPER_GRID = 25
 const SCREENSHOT_SAMPLES = 128
-const LOOK_SAMPLES = 72
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
-const LOOK_MAX = { width: 1280, height: 1280 }
+const PICTURE_WIDTH = 1280
 
 type Watch = Pick<Trace, 'onProgress' | 'signal'> & { canvas?: HTMLCanvasElement }
 type TraceOptions = { maxSize: { width: number, height: number }, type?: string }
@@ -180,8 +179,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
   const films = new Map<Quality, ReturnType<typeof createFilm>>()
+  const darkrooms = new Map<Quality, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
-  const darkroom = createFilm({ renderer, scene, sun, mirrors, quality: FULL, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor)
   const camera = () => navigation.camera()
@@ -303,6 +302,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const film = films.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality })
     films.set(quality, film)
     return film
+  }
+
+  function darkroomFor(quality: Quality) {
+    const darkroom = darkrooms.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality, print: printed })
+    darkrooms.set(quality, darkroom)
+    return darkroom
   }
 
   const shown = { quality: FULL, camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0, movedAt: 0 }
@@ -646,7 +651,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return piece ? metres(piece.localToWorld(new THREE.Vector3(...offset!))) : at
   }
 
-  async function capture(camera: THREE.Camera, width = LOOK_MAX.width, type = 'image/png') {
+  async function capture(camera: THREE.Camera, width = PICTURE_WIDTH, type = 'image/png', quality = pace.quality()) {
     const scale = Math.min(1, width / canvas.width)
     printed.setSize(Math.round(canvas.width * scale), Math.round(canvas.height * scale))
 
@@ -654,7 +659,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     clearView(camera)
     spares.balance()
     recast()
-    darkroom.render(camera, paperGrid())
+    darkroomFor(quality).render(camera, paperGrid())
 
     recast()
     showOutlines(true)
@@ -663,11 +668,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return print(renderer, printed, { type, quality: 0.86 })
   }
 
-  function photograph(kind: Photo, width = 1280, type = 'image/png') {
+  function photograph(kind: Photo, width?: number, type?: string) {
     const aspect = canvas.width / canvas.height
     const camera = kind === 'view' ? navigation.camera() : kind === 'top' ? planCamera(bounds(), aspect) : overviewCamera(bounds(), aspect)
     return capture(camera, width, type)
   }
+
+  const snapshot = (width = Infinity) => capture(navigation.camera(), width, 'image/jpeg', FULL)
 
   function aimLook(look: Look) {
     if (!model) throw new Error('There is no model to look at yet.')
@@ -722,15 +729,22 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   async function look(request: Look) {
+    const { light = 'day' } = request
+    if ('traced' in request) throw new Error('There are no traced pictures anymore. Leave out traced, and set light to day or evening.')
+    if (light !== 'day' && light !== 'evening') throw new Error('light is day or evening.')
+
+    const daylight = stage.daylight()
     const mode = wallMode
     const named = request.object ? model?.getObjectByName(request.object) : null
     wallMode = mode === 'roof' || (named && isRoof(named)) ? 'roof' : 'cutaway'
     showWhole(wallMode === 'roof')
 
     try {
+      stage.setDaylight(light)
       if (request.props) tryOn(request.object, request.props)
-      return await shoot(request)
+      return shoot(request)
     } finally {
+      stage.setDaylight(daylight)
       if (request.props) setProps(props)
       wallMode = mode
       clearView(navigation.camera())
@@ -738,7 +752,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function shoot(request: Look) {
+  function shoot(request: Look) {
     const { camera, subject } = aimLook(request)
     camera.updateMatrixWorld()
 
@@ -747,7 +761,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     const show = (request.alone || stowed) && subject ? hideAllBut(subject) : () => {}
 
     try {
-      return request.traced ? await traced(camera, LOOK_SAMPLES, { maxSize: LOOK_MAX }) : await capture(camera)
+      return capture(camera)
     } finally {
       show()
       stowed?.removeFromParent()
@@ -846,7 +860,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     sweep()
     for (const resource of resourcesInUse()) resource.dispose()
     films.forEach(film => film.dispose())
-    darkroom.dispose()
+    darkrooms.forEach(darkroom => darkroom.dispose())
     mirrors.dispose()
     printed.dispose()
     renderer.dispose()
@@ -938,6 +952,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     inventory,
     highlight,
     photograph,
+    snapshot,
     look,
     screenshot,
     toScreen,

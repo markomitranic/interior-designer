@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, dismissMovingHint, inPerspective, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { clickCentre, dismissMovingHint, inPerspective, middleOfPicture, middleOfScreen, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -240,6 +240,8 @@ export default wardrobe
   await project.write('.studio/look.json', JSON.stringify([
     { object: 'Wardrobe 220×60', from: 'left', alone: true },
     { object: 'Sofa' },
+    { object: 'Wardrobe 220×60', traced: true },
+    { object: 'Wardrobe 220×60', light: 'night' },
   ]))
 
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
@@ -247,7 +249,52 @@ export default wardrobe
 
   expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
   expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
+  expect(pictures[2].error).toContain('There are no traced pictures anymore')
+  expect(pictures[3].error).toBe('light is day or evening.')
   expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
+})
+
+test('a close-up never shows on the person’s screen', async ({ page }) => {
+  const project = await openProject(page, 'Behind the scenes', {
+    'scene.ts': scene(`
+import { adjustable } from 'interior-designer'
+
+const wall = adjustable({ paint: { type: 'color', label: 'Paint', default: '#00ff00' } }, ({ paint }) =>
+  new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), new THREE.MeshStandardMaterial({ color: paint })))
+wall.name = 'Wall'
+
+const cup = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial())
+cup.name = 'Cup'
+cup.position.set(0, 0, 5)
+export default new THREE.Group().add(wall, cup)
+`),
+  })
+  await project.rendered()
+  await page.waitForTimeout(1500)
+
+  await page.evaluate(() => {
+    const screen = document.querySelector('canvas')!
+    const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+    const seen = new Set<string>()
+    Object.assign(window, { seen })
+    const look = () => {
+      pen.drawImage(screen, -screen.width / 2, -screen.height / 2)
+      const [red, green] = pen.getImageData(0, 0, 1, 1).data
+      seen.add(green > red + 40 ? 'green' : red > green + 40 ? 'red' : 'neither')
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+
+  await project.write('.studio/look.json', JSON.stringify([
+    { object: 'Wall', props: { paint: '#ff0000' } },
+    { object: 'Cup', alone: true },
+    { object: 'Wall', light: 'evening' },
+  ]))
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+  await page.waitForTimeout(500)
+  expect(JSON.parse((await project.read('.studio/looked.json'))!).pictures).toMatchObject([{ picture: 'look-1.png' }, { picture: 'look-2.png' }, { picture: 'look-3.png' }])
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['green'])
 })
 
 const outside = scene(`
@@ -264,7 +311,7 @@ backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOf(page: Page, project: Project, look: { from: number[], at: number[] }) {
+async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: 'day' | 'evening' }) {
   await project.write('.studio/look.json', JSON.stringify([look]))
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
 
@@ -318,16 +365,22 @@ test('the field of view names its best known settings', async ({ page }) => {
   await expect(page.getByText('Nifty 50', { exact: true })).toBeHidden()
 })
 
-test('the sky outside gets dark in the evening', async ({ page }) => {
+test('an agent’s picture is lit by day unless it asks for the evening, whatever light the person has on', async ({ page }) => {
   const project = await openProject(page, 'Dusk', { 'scene.ts': outside })
   await project.rendered()
   const up = { from: [0, 2, 0], at: [0, 50, -50] }
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
   await page.getByRole('button', { name: 'Day', exact: true }).click()
-  const day = await middleOf(page, project, up)
+  await page.waitForTimeout(1000)
+  const screenByDay = await middleOfScreen(page)
+  const evening = await middleOf(page, project, { ...up, light: 'evening' })
+  await page.waitForTimeout(1000)
+  expect(await middleOfScreen(page)).toEqual(screenByDay)
+
   await page.getByRole('button', { name: 'Evening' }).click()
-  const evening = await middleOf(page, project, up)
+  await expect.poll(async () => (await middleOfScreen(page)).green).toBeLessThan(screenByDay.green - 20)
+  const day = await middleOf(page, project, up)
 
   expect(day.red).toBeGreaterThan(220)
   expect(evening.red).toBeLessThan(170)
@@ -346,12 +399,8 @@ export default new THREE.Group().add(plot, backdrop)
   const project = await openProject(page, 'Lamplight', { 'scene.ts': street })
   await project.rendered()
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
-  await page.getByRole('button', { name: 'Camera', exact: true }).click()
-
-  await page.getByRole('button', { name: 'Evening' }).click()
-  const evening = await middleOf(page, project, across)
-  await page.getByRole('button', { name: 'Day', exact: true }).click()
-  const day = await middleOf(page, project, across)
+  const evening = await middleOf(page, project, { ...across, light: 'evening' })
+  const day = await middleOf(page, project, { ...across, light: 'day' })
 
   expect(evening.red).toBeGreaterThan(200)
   expect(evening.red).toBeGreaterThan(evening.blue + 60)
@@ -389,7 +438,7 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
   expect(size).toEqual([1280, 800])
 })
 
-test('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
+test.skip('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
   test.slow()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const project = await openProject(page, 'Photo', { 'scene.ts': house })

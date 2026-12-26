@@ -19,7 +19,7 @@ Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](pub
 
 ## Checking your work
 
-- Look at what you built in the running app before you call it done. Open the demo room with "Try the demo room", which replaces its files from the bundle, and write `.studio/look.json` into the browser's private storage (the `Demo room` folder) to get close-ups, as the loop in `llms.txt` describes. Use `traced: true` for finished pieces.
+- Look at what you built in the running app before you call it done. Open the demo room with "Try the demo room", which replaces its files from the bundle, and write `.studio/look.json` into the browser's private storage (the `Demo room` folder) to get close-ups, as the loop in `llms.txt` describes.
 - Put every picture next to a real photo of the thing and list what differs. Assume it isn't good enough until nothing the owner would notice is left on that list. Praise the pictures don't earn costs trust.
 - Do the owner's main request first, and work through their notes after. Remove a note only once a picture shows it done.
 - The demo is type-checked with the app, and the app's own check has to pass it without a warning (`e2e/checking.spec.ts`).

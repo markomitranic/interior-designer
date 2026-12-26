@@ -27,7 +27,7 @@ export const story: Step[] = [
   },
   {
     title: 'Walk, measure and arrange',
-    text: 'Switch to 2D plan to measure clearances and drag furniture, or step inside at eye height to check proportions and daylight. Save a path-traced render from any angle.',
+    text: 'Switch to 2D plan to measure clearances and drag furniture, or step inside at eye height to check proportions and daylight. Save a snapshot from any angle.',
     picture: <StoryWalk />,
   },
   {

@@ -66,7 +66,7 @@ The person wants their real home as an architectural visualisation that reads li
 
 1. Shape and proportions. The right silhouette, the right parts and the right sizes. This is what makes a thing recognisable.
 2. Clutter and composition. Books, ceramics, plants, throws, things on surfaces, and a garden that is planted. A room with the right furniture and nothing else looks like a showroom render.
-3. Light. The viewer and the path tracer handle most of it; lamps need their own lights.
+3. Light. The viewer handles most of it; lamps need their own lights.
 4. Textures, last. A perfect texture on the wrong shape is still the wrong object.
 
 Spend your time in that order. Never polish surfaces while a shape is still wrong.
@@ -115,7 +115,6 @@ When the person names something specific, such as a product, a model, an artwork
 - Do what the person asked first. Side tasks and to-dos come after the main request is done and checked.
 - Be your own harshest critic. Put each picture next to a real photo of the thing and list what differs: proportions, thicknesses, the number of parts, colours. Assume it isn't good enough until that list is empty of anything the person would notice. A check that always passes is worse than none, and praise the pictures don't earn costs the person's trust.
 - Before you report back, look at every object you made in the pictures and compare it with its reference. Fix what doesn't match, then look again.
-- Check with the quick pictures. Tracing runs the person's computer flat out and keeps you both waiting, so take one `traced: true` picture at most, of the finished work, or more when the person asks for them.
 - The overview shows the whole room, and small mistakes hide in it. Look at every piece you make up close, from more than one side, with close-ups (see The loop). They are quick and cheap, so take them often: after every piece, and again in the room.
 - Tell the person what you couldn't match, and why.
 
@@ -295,6 +294,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 [
   { "object": "Bookcase wall 246×240" },
   { "object": "Bookcase wall 246×240", "from": "left", "alone": true },
+  { "object": "Bookcase wall 246×240", "light": "evening" },
   { "from": [1.2, 1.1, 0.4], "at": [1.6, 0.9, -2.1] }
 ]
 ```
@@ -302,11 +302,11 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 - `object` is a name from `status.json`, stowed pieces included; those are shown on their own. The camera frames it from its `front`, which is the object's own +z, or from `back`, `left`, `right` or `above`.
 - `props` shows the object with other settings than the person's, for this picture only. See Properties.
 - `alone: true` hides everything else, so you see the piece on its own. Without it you see the piece in the room, with the walls in front of it cut away.
-- `traced: true` path traces the picture: real bounce light, soft shadows and reflections, the way the person's saved pictures look. It takes 10 to 40 seconds of the person's graphics card at full power, where a picture without it takes a fraction of a second and costs next to nothing. Leave it out by default. Use it once, to judge the finished work, or when the person asks. Traced pictures are taken the way a photographer takes them: the exposure and the white balance follow the light in the room, so white walls come out white in a dim room too, and the view through a window keeps its detail. By day the sun and the sky do most of the work and lamps run at half strength; in the evening the lamps light the room. Glowing (`emissive`) materials are toned down, because the light inside a lamp really lights its shade there. Put in the lamps it really has, rather than brightening its materials.
+- `light` is `'day'`, also when you leave it out, or `'evening'`. It changes your picture only, whatever light the person has on, so judge shapes, materials and colours by day. Use `'evening'` to see what the lamps do, and then without `alone`, which hides the lamps with everything else and leaves the piece in the dark.
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
-The pictures show the floor the person is looking at and the floors below it, in the light they see, day or evening, which follows their system's light or dark theme unless they pick one, with the option they picked for each open decision. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, at the quality they have set (`Minimal` has no shadows and no mirrors, so don't fix those), with the option they picked for each open decision. `view.png`, `overview.png` and `top.png` are in the light they see, day or evening; close-ups are in the light you ask for. Look at them after every change, and fix what looks wrong before you report back.
 
 A close-up shows the model on the screen. While your last save is held back, the app takes none and `looked.json` says so: fix the errors first.
 
@@ -795,7 +795,7 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
   play(0)
   ```
 - `userData.finishes`, on the default export of `scene.ts`, holds what `finishes({ walls, floors })` made, and fills the Walls & floors tab. `userData.paintable = true` on a named object lets the person paint it like a wall, and `'floor'` like a floor. See Walls & floors, and Painted surfaces.
-- `userData.mirror = true` on a material makes the flat glass that wears it a real mirror: it shows the room, live, as the person moves. Without it a shiny material only reflects a blurry stand-in for a room, except in saved and `traced: true` pictures. Put it on the glass alone, never on the frame, and keep the glass flat and under 2 cm thick; on anything curved or thicker it does nothing, and `status.json` warns you. One material can serve every mirror in the house.
+- `userData.mirror = true` on a material makes the flat glass that wears it a real mirror: it shows the room, live, as the person moves. Without it a shiny material only reflects a blurry stand-in for a room. Put it on the glass alone, never on the frame, and keep the glass flat and under 2 cm thick; on anything curved or thicker it does nothing, and `status.json` warns you. One material can serve every mirror in the house.
 
   ```ts
   const mirrorGlass = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })

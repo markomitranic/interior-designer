@@ -221,7 +221,7 @@ test('View from far above an upper floor comes down to that floor', async ({ pag
   await on(page, '1st')
 })
 
-test('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
+test.skip('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
   test.slow()
   await openInView(page, 'Photographing', roofed)
   await leave(page)
@@ -374,7 +374,7 @@ test('R in View opens the camera and frees the cursor, and closing it puts you b
   expect(await project.list('notes')).toEqual([])
 })
 
-test('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
+test.skip('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
   test.slow()
   await openInView(page, 'Rendering in View', roofed)
   const camera = page.getByRole('dialog', { name: 'Take a picture' })

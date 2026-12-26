@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createPace } from '../src/viewer/pace'
-import { middleOfScreen, openProject, pickQuality, scene } from './folder'
+import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene } from './folder'
 
 function walker() {
   const pace = createPace()
@@ -118,7 +118,7 @@ export default new THREE.Group().add(block([4, 0.1, 4], [0, 0, 0]), block([1, 1,
   await expect.poll(picture).toBe(advanced)
 })
 
-test('nothing casts a shadow at Minimal, and the shadows come back with the next level', async ({ page }) => {
+test('nothing casts a shadow at Minimal, not even in the agent’s pictures, and the shadows come back with the next level', async ({ page }) => {
   const project = await openProject(page, 'Shade', { 'scene.ts': scene(`
 const slab = (y: number, material: THREE.Material) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), material)
@@ -134,9 +134,16 @@ export default new THREE.Group().add(
   await page.waitForTimeout(1000)
   const brightness = async () => (await middleOfScreen(page)).green
   const inTheShade = await brightness()
+  const inPicture = async () => {
+    await project.write('.studio/look.json', JSON.stringify({ from: [0, 0.9, 0.1], at: [0, 0, 0] }))
+    await expect.poll(() => project.read('.studio/look.json')).toBeNull()
+    return (await middleOfPicture(page, project, 'look-1.png')).green
+  }
+  const picturedInTheShade = await inPicture()
 
   await pickQuality(page, 1)
   await expect.poll(brightness).toBeGreaterThan(inTheShade + 15)
+  expect(await inPicture()).toBeGreaterThan(picturedInTheShade + 15)
   await pickQuality(page, 2)
   await expect.poll(async () => Math.abs(await brightness() - inTheShade)).toBeLessThan(5)
 })
