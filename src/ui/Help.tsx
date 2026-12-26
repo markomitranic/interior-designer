@@ -1,5 +1,7 @@
-import { ArrowUpRight, CodeXml, History } from 'lucide-react'
+import { ArrowUpRight, CodeXml, History, MonitorDown } from 'lucide-react'
+import { install, installApp } from '../install'
 import type { SessionState } from '../session/session'
+import { useStore } from '../session/store'
 import { Keys, lookingAround } from './Keys'
 import { story } from './steps'
 import './Help.css'
@@ -41,6 +43,8 @@ const painting = [
 type Props = { state: SessionState, showingHistory: boolean, toggleHistory: () => void }
 
 export function Help({ state, showingHistory, toggleHistory }: Props) {
+  const { offer } = useStore(install)
+
   return (
     <div className="help-panel">
       <nav aria-label="Project">
@@ -54,6 +58,12 @@ export function Help({ state, showingHistory, toggleHistory }: Props) {
           Open source
           <ArrowUpRight size={13} />
         </a>
+        {offer && (
+          <button className="button secondary small" onClick={installApp}>
+            <MonitorDown size={15} />
+            Install app
+          </button>
+        )}
       </nav>
 
       <section>

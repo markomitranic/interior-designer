@@ -5,6 +5,14 @@ interface FileSystemHandle {
   requestPermission?(descriptor: PermissionMode): Promise<PermissionState>
 }
 
+interface InstallOffer extends Event {
+  prompt(): Promise<unknown>
+}
+
+interface WindowEventMap {
+  beforeinstallprompt: InstallOffer
+}
+
 interface Window {
   showDirectoryPicker?(options?: { id?: string, mode?: 'read' | 'readwrite' }): Promise<FileSystemDirectoryHandle>
 }

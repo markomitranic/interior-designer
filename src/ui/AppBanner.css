@@ -1,0 +1,36 @@
+.app-banner {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: var(--card-solid);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  animation: fade 0.4s ease-out;
+}
+
+.app-banner img {
+  width: 38px;
+}
+
+.app-banner p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.app-banner strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.app-banner .icon-button {
+  margin-left: -6px;
+}

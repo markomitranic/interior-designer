@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Opened } from '../folder/projects'
 import { activeTool, createSession, isWritingInModel, type Session } from '../session/session'
 import { useStore } from '../session/store'
+import { AppBanner } from './AppBanner'
 import { Brush } from './Brush'
 import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
@@ -92,6 +93,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <Details session={session} state={state} />}
       {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
+      {!project.demo && planning && !placing && <AppBanner session={session} />}
       <EditingBanner isEditing={state.isEditing} />
       {state.error && !state.isEditing && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
