@@ -368,3 +368,108 @@ test('nothing can be dragged, dropped, copied or turned past the edge of the plo
   await expect.poll(async () => (await placed())['Bed (2)'].turn).not.toBe(0)
   expect((await placed())['Bed (2)'].at[2]).toBeLessThan(5.4)
 })
+
+const storeyed = (height: number, body: string) => scene(`
+const box = (name: string, [width, tall, depth]: THREE.Vector3Tuple, [x, bottom, z]: THREE.Vector3Tuple, flags = {}) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, tall, depth).translate(x, bottom + tall / 2, z), new THREE.MeshStandardMaterial())
+  mesh.name = name
+  Object.assign(mesh.userData, flags)
+  return mesh
+}
+
+const group = (name: string, flags: object, ...children: THREE.Object3D[]) => {
+  const made = new THREE.Group().add(...children)
+  made.name = name
+  Object.assign(made.userData, flags)
+  return made
+}
+
+const upper = ${height}
+const ground = group('Ground floor', { level: 0 }, box('Garden', [20, 0.1, 20], [0, -0.1, 0]))
+const first = group('First floor', { level: 1 }, box('Boards', [4, 0.3, 4], [0, upper - 0.3, 0]))
+const home = new THREE.Group().add(ground, first)
+${body}
+export default home
+`)
+
+const warnings = async (page: Page, name: string, height: number, body: string) => {
+  const { ok, logs } = await (await openProject(page, name, { 'scene.ts': storeyed(height, body) })).rendered()
+  expect(ok).toBe(true)
+  return logs.map(({ text }) => text)
+}
+
+test('an object with the level of another floor than it stands on is pointed out once, at any storey height', async ({ page }) => {
+  const logs = await warnings(page, 'Wrong floor', 3.4, `
+const desk = group('Desk', {}, box('Desk top', [1.4, 0.04, 0.7], [0, upper + 0.7, 0]), box('Desk leg', [0.05, 0.7, 0.05], [0.6, upper, 0]))
+ground.add(group('Furniture', {}, desk, box('Bench', [1, 0.45, 0.4], [1, 0, 1]), box('Shelf below the ceiling', [1, 0.3, 0.3], [0, 2.7, 1])))
+first.add(box('Sofa', [2, 0.8, 0.9], [1, 0, 0]), box('Bed', [1.4, 0.5, 2], [-1, upper, 0]))
+`)
+
+  expect(logs).toHaveLength(2)
+  expect(logs[0]).toMatch(/“Desk”.*level 0.*height of level 1.*layout\.json.*userData\.level = 1/)
+  expect(logs[1]).toMatch(/“Sofa”.*level 1.*height of level 0.*userData\.level = 0/)
+})
+
+test('giving a wrongly levelled object an entry in layout.json clears the warning', async ({ page }) => {
+  const project = await openProject(page, 'Cleared', { 'scene.ts': storeyed(2.6, "ground.add(box('Desk', [1.4, 0.7, 0.7], [0, 0, 0], { heldBy: 'floor' }).translateY(upper))") })
+  expect((await project.rendered()).logs).toHaveLength(1)
+  expect((await project.edit('layout.json', JSON.stringify({ objects: { Desk: { at: [0, 2.6, 0], turn: 0 } } }))).logs).toEqual([])
+})
+
+test('what reaches, touches or hangs past another storey belongs where its code says', async ({ page }) => {
+  expect(await warnings(page, 'Right floor', 2.6, `
+ground.add(
+  group('Stairs', {}, box('Lowest step', [0.9, 0.18, 0.25], [1.5, 0, 0]), box('Rail', [0.05, 3.5, 2], [1, 0, 0])),
+  box('Nosing', [0.9, 0.18, 0.05], [0, 0, 1]).translateY(2.42),
+  box('Thin nosing', [0.9, 0.03, 0.05], [0, 2.57, 1]),
+  box('Ceiling', [4, 0.02, 4], [0, 2.28, 0]),
+  box('Pendant', [0.4, 0.5, 0.4], [0, -0.5, 0]).translateY(2.3),
+  box('Pendant in the tall room', [0.4, 0.5, 0.4], [4, 3.2, 0]),
+  box('Upper wall', [4, 2.5, 0.2], [0, 2.6, 1.8], { type: 'wall' }),
+  box('Pond', [1, 0.4, 1], [6, -1, 6]),
+)
+first.add(
+  box('Joists', [4, 0.2, 4], [0, 2.1, 0]),
+  box('Balcony post', [0.1, 2.3, 0.1], [3, 0, 3]),
+  box('Roof', [5, 0.2, 5], [0, 5.2, 0], { type: 'roof' }),
+)
+ground.add(box('Solar panel', [1, 0.05, 1], [0, 5.45, 0]))
+home.add(
+  group('Street', { type: 'backdrop', level: 0 }, box('Neighbour', [4, 3, 4], [0, 4, 0]), box('Ground around', [90, 0.1, 90], [0, -0.3, 0])),
+  box('Shown option', [1, 1, 1], [0, 0, 0], { level: 0, decision: 'Nook', option: 'Kept' }),
+  box('Hidden option', [1, 1, 1], [0, 2.6, 0], { level: 0, decision: 'Nook', option: 'Other' }),
+)
+`)).toEqual([expect.stringContaining('The decision “Nook” belongs to no open to-do')])
+})
+
+test('rooms half a metre apart keep the levels their code gives them', async ({ page }) => {
+  expect(await warnings(page, 'Split level', 0.5, `
+ground.add(box('Picture', [0.7, 0.5, 0.03], [5, 1.4, 0]), box('High shelf', [1, 0.3, 0.3], [4, 1.8, 2]))
+first.add(box('Step', [1, 0.2, 0.3], [2.2, 0, 0]))
+`)).toEqual([])
+})
+
+const property = (at: number) => JSON.stringify({ objects: { Bench: { at: [at, 0, 0], turn: 0 }, Bed: { at: [0, 0, 40], turn: 0, stowed: true } } })
+
+const pieces = `
+home.add(box('Bench', [1.4, 0.45, 0.4], [0, 0, 0], { heldBy: 'floor' }), box('Bed', [1, 0.5, 2], [0, 0, 0], { heldBy: 'floor' }))
+`
+
+const street = "home.add(box('Street', [90, 0.1, 90], [0, -0.3, 0], { type: 'backdrop' }))"
+
+test('a piece outside the property is pointed out, also as a copy, and one that leans over its edge isn’t', async ({ page }) => {
+  const project = await openProject(page, 'Out of bounds', { 'scene.ts': storeyed(2.6, pieces + street), 'layout.json': property(9.9) })
+  expect((await project.rendered()).logs).toEqual([])
+
+  const copied = JSON.parse(property(9.9))
+  copied.objects['Bench (2)'] = { at: [0, 0, -12], turn: 0, copyOf: 'Bench' }
+  const { ok, logs } = await project.edit('layout.json', JSON.stringify(copied))
+  expect(ok).toBe(true)
+  expect(logs).toEqual([expect.objectContaining({ level: 'warn', text: expect.stringMatching(/“Bench \(2\)” stands outside the property.*z -12\.0.*layout\.json/) })])
+})
+
+test('without a backdrop, only a piece far from everything built is outside the property', async ({ page }) => {
+  const project = await openProject(page, 'No backdrop', { 'scene.ts': storeyed(2.6, pieces), 'layout.json': property(30) })
+  expect((await project.rendered()).logs).toEqual([])
+  expect((await project.edit('layout.json', property(40))).logs).toHaveLength(1)
+})

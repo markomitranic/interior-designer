@@ -3,7 +3,7 @@ import { ownType } from './types'
 
 const SMALLEST_FLOOR = 1
 const LEVEL_ENOUGH = 0.99
-const SUNK = 0.05
+export const SUNK = 0.05
 const GARDEN = 0.5
 
 const own = (object: Object3D) => typeof object.userData.level === 'number' ? object.userData.level as number : null

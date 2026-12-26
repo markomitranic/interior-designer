@@ -503,6 +503,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const finishesOn = (side: Shelf) => store.get().finishes.filter(({ on }) => on === side).map(({ name }) => name)
 
+  const strayLogs = () => viewer.strays().map((text): Log => ({ level: 'warn', text }))
+
   const paintLogs = () => viewer.unpaintable().map((text): Log => ({ level: 'warn', text }))
 
   const looseLogs = () => looseIn({ decisions: loaded.decisions, todos: store.get().todos }).map(({ name }): Log =>
@@ -639,7 +641,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const objects = viewer.inventory()
     await report(seen, {
       ...found,
-      logs: [...found.logs, ...arrangedLogs(findings), ...twinLogs(objects.map(({ name }) => name)), ...paintLogs(), ...looseLogs()],
+      logs: [...found.logs, ...arrangedLogs(findings), ...twinLogs(objects.map(({ name }) => name)), ...strayLogs(), ...paintLogs(), ...looseLogs()],
       objects,
       surfaces: viewer.surfaces(),
       finishes: { walls: finishesOn('walls'), floors: finishesOn('floors') },
