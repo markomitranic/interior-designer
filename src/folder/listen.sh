@@ -2,7 +2,7 @@ cd "$(dirname "$0")/.." || exit 1
 limit=${1:-0}
 waited=0
 mkdir -p notes
-rm -f notes/*/working .studio/editing
+rm -f notes/*/working
 echo $$ > .studio/listening
 
 messages() {

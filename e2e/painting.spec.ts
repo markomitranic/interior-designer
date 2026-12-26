@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { dismissMovingHint, middleOfPicture, openProject, scene, togglePlan } from './folder'
 
 const twoRooms = scene(`
-import { finishes, house } from 'interior-designer'
+import { finishes, house, type Path } from 'interior-designer'
 
-const outline = [[-3, -2], [3, -2], [3, 2], [-3, 2]]
+const outline: Path = [[-3, -2], [3, -2], [3, 2], [-3, 2]]
 const home = new THREE.Group().add(house({
   height: 2.6,
   walls: [
@@ -28,7 +28,7 @@ const inTheWestRoom = { x: 500, y: 215 }
 const onTheFloor = { x: 560, y: 420 }
 
 async function open(page: Page, name: string, layout?: object) {
-  const project = await openProject(page, name, { 'scene.js': twoRooms, ...(layout && { 'layout.json': JSON.stringify(layout) }) })
+  const project = await openProject(page, name, { 'scene.ts': twoRooms, ...(layout && { 'layout.json': JSON.stringify(layout) }) })
   const status = await project.rendered()
   const painted = async () => JSON.parse(await project.read('layout.json') || '{}').paint ?? {}
   return { ...project, opened: status, painted }

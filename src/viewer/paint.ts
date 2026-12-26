@@ -86,7 +86,7 @@ export function createPaint() {
   const coats = new Map<Made, Map<THREE.Material, THREE.Material>>()
 
   function load(model: THREE.Object3D, counts: (object: THREE.Object3D) => boolean) {
-    const offered = model.userData.finishes ?? []
+    const offered: unknown = model.userData.finishes
     finishes = isMade(offered) ? offered : []
     patches = []
     bare.clear()
@@ -98,7 +98,6 @@ export function createPaint() {
       if (object.userData.paintable && counts(object)) patches.push(...patchesOf(object))
     })
     for (const { mesh } of patches) bare.set(mesh, mesh.material)
-    return isMade(offered)
   }
 
   const finishFor = (name: string | null, on: Shelf) => finishes.find(finish => finish.name === name && finish.on === on)

@@ -15,7 +15,7 @@ export default house({
 `
 
 test('a house is built from walls, doors and windows the agent only describes', async ({ page }) => {
-  const project = await openProject(page, 'Studio', { 'scene.js': studio() })
+  const project = await openProject(page, 'Studio', { 'scene.ts': studio() })
   const status = await project.rendered()
   const named = (name: string) => status.objects?.find(object => object.name === name)
 
@@ -35,17 +35,17 @@ test('a house is built from walls, doors and windows the agent only describes', 
 })
 
 test('a door that misses every wall fails, naming the nearest one', async ({ page }) => {
-  const project = await openProject(page, 'Misplaced door', { 'scene.js': studio() })
+  const project = await openProject(page, 'Misplaced door', { 'scene.ts': studio() })
   await project.rendered()
 
-  const broken = await project.edit('scene.js', studio(", { name: 'Back door', at: [5, 0] }"))
+  const broken = await project.edit('scene.ts', studio(", { name: 'Back door', at: [5, 0] }"))
   expect(broken.ok).toBe(false)
-  expect(broken.error).toMatchObject({ file: 'scene.js', message: 'Back door at [5, 0] isn’t on a wall. The nearest wall is Studio – wall E, 3.00 m away.' })
+  expect(broken.errors[0]).toMatchObject({ file: 'scene.ts', message: 'Back door at [5, 0] isn’t on a wall. The nearest wall is Studio – wall E, 3.00 m away.' })
 })
 
 test('settling the last decision keeps the rest of the interior-designer import', async ({ page }) => {
   const project = await openProject(page, 'Kept import', {
-    'scene.js': `import * as THREE from 'three'
+    'scene.ts': `import * as THREE from 'three'
 import { decide, house } from 'interior-designer'
 
 const home = new THREE.Group()
@@ -66,7 +66,7 @@ export default home
   await page.getByRole('button', { name: 'Keep Wool' }).click()
   await expect(page.getByText('Kept Wool')).toBeVisible()
 
-  const source = await project.read('scene.js')
+  const source = await project.read('scene.ts')
   expect(source).toContain("import { house } from 'interior-designer'")
   expect(source).not.toContain('decide')
 })

@@ -263,12 +263,12 @@ function windowIn(opening: Opening, spec: OpeningSpec, name: string) {
   }
 
   if (spec.opens === false) return rectangularWindow(opening, spec, false)
-  return adjustable(opened, ({ open }) => rectangularWindow(opening, spec, open === true))
+  return adjustable(opened, ({ open }) => rectangularWindow(opening, spec, open))
 }
 
 function doorIn(opening: Opening, spec: OpeningSpec, floor: boolean) {
   if (spec.opens === false) return door(opening, spec, floor, false)
-  return adjustable(opened, ({ open }) => door(opening, spec, floor, open === true))
+  return adjustable(opened, ({ open }) => door(opening, spec, floor, open))
 }
 
 function ownFill(filled: THREE.Object3D) {

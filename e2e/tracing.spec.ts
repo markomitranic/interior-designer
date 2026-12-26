@@ -4,7 +4,7 @@ import { middleOfPicture, openProject, scene } from './folder'
 test('a wall painted triangle by triangle can be path traced, and keeps its colours', async ({ page }) => {
   test.setTimeout(120_000)
   const project = await openProject(page, 'Two-tone wall', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const geometry = new THREE.BoxGeometry(2, 2, 0.2, 10, 10).toNonIndexed()
 geometry.clearGroups()
 const { normal, position } = geometry.attributes

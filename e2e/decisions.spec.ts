@@ -4,7 +4,7 @@ import { clickCentre, note, openProject, scene } from './folder'
 const bedroom = scene(`
 import { decide } from 'interior-designer'
 
-const wardrobe = (name, colour) => {
+const wardrobe = (name: string, colour: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial({ color: colour }))
   mesh.name = name
   mesh.position.y = 1.05
@@ -27,7 +27,7 @@ export default room
 `)
 
 const decided = scene(`
-const wardrobe = (name, colour) => {
+const wardrobe = (name: string, colour: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial({ color: colour }))
   mesh.name = name
   mesh.position.y = 1.05
@@ -47,10 +47,10 @@ const loose = bedroom.replaceAll(", { todo: 'a' }", '')
 const answered = { ...note('a', 'Where do we put our clothes?'), 'notes/a/2-ai.md': 'Two wardrobes fit, with or without a mirror.' }
 
 test('a decision sits in the to-do it answers, shows one option at a time and tells the agent what the person picked', async ({ page }) => {
-  const project = await openProject(page, 'Deciding', { 'scene.js': loose })
+  const project = await openProject(page, 'Deciding', { 'scene.ts': loose })
   await project.rendered()
   await project.fill(answered)
-  const status = await project.edit('scene.js', bedroom)
+  const status = await project.edit('scene.ts', bedroom)
   expect(status.decisions).toEqual([
     { name: 'Bedroom storage', options: ['Oak', 'White'], todo: 'a' },
     { name: 'Mirror', options: ['Full height', 'No mirror'], todo: 'a' },
@@ -72,10 +72,10 @@ test('a decision sits in the to-do it answers, shows one option at a time and te
 })
 
 test('settling a to-do keeps the picked options in the code and finishes it, and Undo brings both back', async ({ page }) => {
-  const project = await openProject(page, 'Settling', { 'scene.js': loose, 'notes/b/1.1-copy.js': bedroom })
+  const project = await openProject(page, 'Settling', { 'scene.ts': loose, 'notes/b/1.1-copy.ts': bedroom })
   await project.rendered()
   await project.fill(answered)
-  await project.edit('scene.js', bedroom)
+  await project.edit('scene.ts', bedroom)
 
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'White' }).click()
@@ -83,7 +83,7 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
   const settle = page.getByRole('button', { name: 'Keep your picks' })
   await settle.click()
   await expect(page.getByText('Kept your picks')).toBeVisible()
-  expect(await project.read('scene.js')).toBe(decided)
+  expect(await project.read('scene.ts')).toBe(decided)
   expect(await project.read('notes/a/done')).toBe('White, No mirror')
   await page.getByText('1 done').click()
   await expect(page.getByRole('list', { name: 'Done' })).toHaveText(/Where do we put our clothes.*White, No mirror/)
@@ -91,19 +91,19 @@ test('settling a to-do keeps the picked options in the code and finishes it, and
 
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('1 done')).toHaveCount(0)
-  expect(await project.read('scene.js')).toBe(bedroom)
+  expect(await project.read('scene.ts')).toBe(bedroom)
   expect(await project.list('notes/a')).not.toContain('done')
 
   await page.getByRole('button', { name: 'Choose' }).click()
   await settle.click()
-  await expect.poll(() => project.read('scene.js')).toBe(decided)
-  expect(await project.read('notes/b/1.1-copy.js')).toBe(bedroom)
+  await expect.poll(() => project.read('scene.ts')).toBe(decided)
+  expect(await project.read('notes/b/1.1-copy.ts')).toBe(bedroom)
 })
 
 test('a kept decision leaves the list as soon as it is saved, also while a slow model is still building', async ({ page }) => {
   const slow = `${loose}\nawait new Promise(resolve => setTimeout(resolve, 3000))\n`
-  const project = await openProject(page, 'Slow', { 'scene.js': slow })
-  const { renderedAt } = await project.rendered()
+  const project = await openProject(page, 'Slow', { 'scene.ts': slow })
+  await project.rendered()
   const row = (name: string) => page.getByRole('listitem').filter({ hasText: name })
 
   await row('Bedroom storage').getByRole('button', { name: 'Choose' }).click()
@@ -115,7 +115,7 @@ test('a kept decision leaves the list as soon as it is saved, also while a slow 
   await row('Mirror').getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Keep Full height' }).click()
   await expect(row('Mirror')).toHaveCount(0, { timeout: 1500 })
-  await expect.poll(async () => (await project.status())!.renderedAt).not.toBe(renderedAt)
+  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
   await expect(row('Mirror')).toHaveCount(0, { timeout: 1 })
 
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
@@ -125,7 +125,7 @@ test('a kept decision leaves the list as soon as it is saved, also while a slow 
 })
 
 test('while a kept decision is being saved, its button says so and can’t be pressed again', async ({ page }) => {
-  const project = await openProject(page, 'Saving', { 'scene.js': loose })
+  const project = await openProject(page, 'Saving', { 'scene.ts': loose })
   await project.rendered()
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
   await page.evaluate(() => {
@@ -143,10 +143,10 @@ test('while a kept decision is being saved, its button says so and can’t be pr
 })
 
 test('writing instead of choosing takes the options out of the box until the AI answers again', async ({ page }) => {
-  const project = await openProject(page, 'Neither', { 'scene.js': loose })
+  const project = await openProject(page, 'Neither', { 'scene.ts': loose })
   await project.rendered()
   await project.fill(answered)
-  await project.edit('scene.js', bedroom)
+  await project.edit('scene.ts', bedroom)
 
   await page.getByRole('button', { name: 'Choose' }).click()
   await page.getByPlaceholder('Or write something else…').fill('Something in birch?')
@@ -164,7 +164,7 @@ test('writing instead of choosing takes the options out of the box until the AI 
 
 test('the project opens with the options the person picked last time', async ({ page }) => {
   const project = await openProject(page, 'Decided', {
-    'scene.js': bedroom,
+    'scene.ts': bedroom,
     '.studio/decisions.json': JSON.stringify({ 'Bedroom storage': 'White' }),
   })
   await project.rendered()
@@ -174,7 +174,7 @@ test('the project opens with the options the person picked last time', async ({ 
 })
 
 test('a decision without a to-do can still be settled, and the agent hears that it belongs nowhere', async ({ page }) => {
-  const project = await openProject(page, 'Loose', { 'scene.js': loose })
+  const project = await openProject(page, 'Loose', { 'scene.ts': loose })
   const { logs } = await project.rendered()
   expect(logs.map(({ text }) => text)).toEqual([expect.stringContaining('“Bedroom storage” belongs to no open to-do'), expect.stringContaining('“Mirror” belongs to no open to-do')])
 
@@ -188,11 +188,49 @@ test('a decision without a to-do can still be settled, and the agent hears that 
   await page.getByRole('button', { name: 'Keep No mirror' }).click()
   await expect(page.getByTestId('sidebar')).not.toContainText('Mirror')
 
-  expect(await project.read('scene.js')).toBe(decided)
+  expect(await project.read('scene.ts')).toBe(decided)
 })
 
+test('keeping a pick leaves the types that came with decide', async ({ page }) => {
+  const project = await openProject(page, 'Typed decision', {
+    'scene.ts': scene(`
+import { decide, type Point } from 'interior-designer'
+
+const at: Point = [0, 1]
+const box = (width: number) => new THREE.Mesh(new THREE.BoxGeometry(width, 1, at[1]))
+export default decide('Width', { Narrow: () => box(1), Wide: () => box(2) })
+`),
+  })
+  await project.rendered()
+
+  await page.getByRole('button', { name: 'Choose' }).click()
+  await page.getByRole('button', { name: 'Keep Narrow' }).click()
+  await expect.poll(() => project.read('scene.ts')).toContain(`import { type Point } from 'interior-designer'`)
+  await expect.poll(async () => (await project.status())?.decisions).toEqual([])
+  expect((await project.status())?.errors).toEqual([])
+})
+
+for (const [where, call] of Object.entries({ 'before another piece': 'decide(…) as THREE.Group, bed', 'after another piece': 'bed, decide(…) as THREE.Group', 'alone': 'decide(…) as THREE.Group' })) {
+  test(`keeping nothing takes the whole decision out, ${where}`, async ({ page }) => {
+    const project = await openProject(page, 'Nothing', {
+      'scene.ts': scene(`
+import { decide } from 'interior-designer'
+
+const bed = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 2))
+bed.name = 'Bed'
+export default new THREE.Group().add(bed.clone()).add(${call.replace('…', "'Rug', { None: () => new THREE.Group(), Red: () => new THREE.Mesh() }")})
+`),
+    })
+    await project.rendered()
+    await page.getByRole('button', { name: 'Choose' }).click()
+    await page.getByRole('button', { name: 'Keep None' }).click()
+    await expect.poll(() => project.read('scene.ts')).toContain(`.add(${where === 'alone' ? '' : 'bed'})\n`)
+    await expect.poll(async () => (await project.status())?.decisions).toEqual([])
+  })
+}
+
 test('writing about a decision without a to-do starts one that names it', async ({ page }) => {
-  const project = await openProject(page, 'Adopted', { 'scene.js': loose })
+  const project = await openProject(page, 'Adopted', { 'scene.ts': loose })
   await project.rendered()
 
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
@@ -206,25 +244,25 @@ test('writing about a decision without a to-do starts one that names it', async 
 
 test('the agent hears which files the model no longer loads', async ({ page }) => {
   const project = await openProject(page, 'Leftovers', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 import { decide } from 'interior-designer'
-import { oak } from './oak.js'
+import { oak } from './oak.ts'
 
 export default decide('Wood', { Oak: () => oak(), None: () => new THREE.Group() })
 `),
-    'oak.js': `import * as THREE from 'three'\nexport const oak = () => new THREE.Group()`,
-    'pine.js': 'export const pine = 1',
+    'oak.ts': `import * as THREE from 'three'\nexport const oak = () => new THREE.Group()`,
+    'pine.ts': 'export const pine = 1',
   })
-  expect((await project.rendered()).unused).toEqual(['pine.js'])
+  expect((await project.rendered()).unused).toEqual(['pine.ts'])
 })
 
 test('a decision the app can’t find in the code is reported, and the code stays as it was', async ({ page }) => {
   const hidden = loose.replace("decide('Mirror'", "decide(['Mir', 'ror'].join('')")
-  const project = await openProject(page, 'Hidden decision', { 'scene.js': hidden })
+  const project = await openProject(page, 'Hidden decision', { 'scene.ts': hidden })
   await project.rendered()
 
   await page.getByRole('listitem').filter({ hasText: 'Mirror' }).getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Keep Full height' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Couldn’t find “Mirror” in the code' })).toBeVisible()
-  expect(await project.read('scene.js')).toBe(hidden)
+  expect(await project.read('scene.ts')).toBe(hidden)
 })

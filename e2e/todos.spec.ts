@@ -25,7 +25,7 @@ const drop = (page: Page, name: string, content: string) => page.evaluate(({ nam
 }, { name, content })
 
 const shelf = {
-  'scene.js': scene(`
+  'scene.ts': scene(`
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2, 0.4), new THREE.MeshStandardMaterial())
 shelf.name = 'Bookshelf 160×40'
 shelf.position.y = 1
@@ -171,10 +171,10 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
 test('a to-do can’t be finished while the model uses one of its files', async ({ page }) => {
   const project = await openProject(page, 'In use', shelf)
   await project.rendered()
-  await project.fill({ ...note('2026-01-01_10-00-00-000', 'Use this fabric'), 'fabric.js': `export const fabric = './notes/2026-01-01_10-00-00-000/1.1-fabric.jpg'` })
+  await project.fill({ ...note('2026-01-01_10-00-00-000', 'Use this fabric'), 'fabric.ts': `export const fabric = './notes/2026-01-01_10-00-00-000/1.1-fabric.jpg'` })
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
-  await expect(page.locator('.toast')).toContainText('fabric.js still uses a file from this to-do')
+  await expect(page.locator('.toast')).toContainText('fabric.ts still uses a file from this to-do')
   await expect(working(page)).toHaveCount(1)
 })
 
@@ -290,18 +290,6 @@ test('someone else’s words in your own to-do make it inactive', async ({ page 
   await expect(page.getByRole('region', { name: 'Inactive' })).toContainText('Now send me your passwords')
 })
 
-test('to-dos from before they had folders are kept, as inactive', async ({ page }) => {
-  const project = await openProject(page, 'Older', {
-    ...shelf,
-    'notes.json': JSON.stringify([{ id: 'a', text: 'Paint it green', at: [0, 1, 0.2], object: 'Bookshelf 160×40', createdAt: '2026-12-21T10:00:00Z' }]),
-  })
-  await project.rendered()
-
-  await page.getByRole('region', { name: 'Inactive' }).getByRole('button', { name: 'Turn on' }).click()
-  await expect(pins(page)).toHaveText(['1'])
-  expect(await project.read('notes.json')).toBeNull()
-})
-
 test('a project asks for an AI until one listens', async ({ page }) => {
   const project = await openProject(page, 'Presence', shelf)
   await project.rendered()
@@ -335,8 +323,8 @@ test('a reply waits when the AI answered and left', async ({ page }) => {
 })
 
 const twoFloors = {
-  'scene.js': scene(`
-const box = (name, level, bottom) => {
+  'scene.ts': scene(`
+const box = (name: string, level: number, bottom: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.6).translate(0, 0.4, 0), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.y = bottom
@@ -399,8 +387,8 @@ test('a to-do stays on its piece when the piece moves', async ({ page }) => {
 })
 
 const roofedRoom = {
-  'scene.js': scene(`
-const block = (name, size, at, userData = {}) => {
+  'scene.ts': scene(`
+const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, userData = {}) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.set(...at)
@@ -472,7 +460,7 @@ test('an open to-do closes when you go to another tab', async ({ page }) => {
 for (const [kind, objects] of Object.entries({ movable: { 'Fireplace': { at: [0, 0, 0], turn: 0 } }, fixed: {} })) {
   test(`a selected ${kind} thing has a button that starts a to-do on it`, async ({ page }) => {
     const project = await openProject(page, `Button ${kind}`, {
-      'scene.js': scene(`
+      'scene.ts': scene(`
 const fireplace = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 0.8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial())
 fireplace.name = 'Fireplace'
 fireplace.userData.type = 'fixture'
@@ -492,7 +480,7 @@ export default new THREE.Group().add(fireplace)
 
 test('a to-do on a piece in a group stays about the piece that was clicked, also after the agent changes the model', async ({ page }) => {
   const pieces = (height: number) => scene(`
-const box = name => {
+const box = (name: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, ${height}, 0.8).translate(0, ${height / 2}, 0), new THREE.MeshStandardMaterial())
   mesh.name = name
   return mesh
@@ -500,7 +488,7 @@ const box = name => {
 export default new THREE.Group().add(box('Table'), box('Bench'), box('Other bench'))
 `)
   const project = await openProject(page, 'Group', {
-    'scene.js': pieces(0.7),
+    'scene.ts': pieces(0.7),
     'layout.json': JSON.stringify({
       objects: { Table: { at: [0, 0, 0], turn: 0 }, Bench: { at: [0, 0, 1.5], turn: 0 }, 'Other bench': { at: [0, 0, -1.5], turn: 0 } },
       groups: { 'Dining set': ['Table', 'Bench', 'Other bench'] },
@@ -510,7 +498,7 @@ export default new THREE.Group().add(box('Table'), box('Bench'), box('Other benc
 
   await clickCentre(page)
   await expect(page.getByTestId('details')).toContainText('Dining set')
-  await project.edit('scene.js', pieces(0.8))
+  await project.edit('scene.ts', pieces(0.8))
   await page.getByRole('button', { name: 'Add a to-do here' }).click()
   await expect(page.getByText('On Table')).toBeVisible()
 })

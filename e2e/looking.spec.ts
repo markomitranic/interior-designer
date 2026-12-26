@@ -4,7 +4,7 @@ import { clickCentre, dismissMovingHint, inPerspective, middleOfPicture, note, o
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
-const wall = (name, [width, depth], [x, z]) => {
+const wall = (name: string, [width, depth]: [number, number], [x, z]: [number, number]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 4, depth), plaster)
   mesh.name = name
   mesh.position.set(x, 2, z)
@@ -29,7 +29,7 @@ export default room
 `)
 
 const house = scene(`
-const block = (name, level, bottom) => {
+const block = (name: string, level: number, bottom: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 4), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.y = bottom + 0.6
@@ -45,7 +45,7 @@ export default house
 
 test('clicking an object shows its size and tells the agent what was clicked', async ({ page }) => {
   const project = await openProject(page, 'Clicking', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial())
 wardrobe.name = 'Wardrobe 220×60'
 wardrobe.position.y = 1.05
@@ -70,8 +70,8 @@ export default wardrobe
 
 test('clicking beside the selected object only lets go of it, and the next click selects', async ({ page }) => {
   const project = await openProject(page, 'Letting go', {
-    'scene.js': scene(`
-const box = (name, x) => {
+    'scene.ts': scene(`
+const box = (name: string, x: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.x = x
@@ -97,7 +97,7 @@ export default new THREE.Group().add(box('Left box', -1), box('Right box', 1))
 })
 
 test('walls can be put up, cut away on the camera side, or taken down', async ({ page }) => {
-  const project = await openProject(page, 'Walls', { 'scene.js': room })
+  const project = await openProject(page, 'Walls', { 'scene.ts': room })
   await project.rendered()
 
   await togglePlan(page)
@@ -119,7 +119,7 @@ test('walls can be put up, cut away on the camera side, or taken down', async ({
 })
 
 test('a model with levels gets a floor switcher that hides the floors above', async ({ page }) => {
-  const project = await openProject(page, 'Levels', { 'scene.js': house })
+  const project = await openProject(page, 'Levels', { 'scene.ts': house })
   await project.rendered()
 
   await clickCentre(page)
@@ -134,7 +134,7 @@ test('a model with levels gets a floor switcher that hides the floors above', as
 
 test('Full puts the roof on the whole house, and picking a floor leaves it on', async ({ page }) => {
   const project = await openProject(page, 'Roofed', {
-    'scene.js': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
+    'scene.ts': house.replace("export default house", `const roof = block('Roof', 1, 2.4)
 roof.userData.type = 'roof'
 house.add(roof)
 export default house`),
@@ -160,7 +160,7 @@ export default house`),
 })
 
 test('a house with one floor has no floor switcher', async ({ page }) => {
-  const project = await openProject(page, 'Flat', { 'scene.js': house.replace(/mesh.userData.level = level\n/, '') })
+  const project = await openProject(page, 'Flat', { 'scene.ts': house.replace(/mesh.userData.level = level\n/, '') })
   await project.rendered()
 
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible()
@@ -169,7 +169,7 @@ test('a house with one floor has no floor switcher', async ({ page }) => {
 
 test('floors use the names the model gives them', async ({ page }) => {
   const project = await openProject(page, 'Named levels', {
-    'scene.js': house.replace("block('Upper block', 1, 1.2))", "block('Upper block', 1, 1.2))\nhouse.children[1].userData.levelName = 'Attic'"),
+    'scene.ts': house.replace("block('Upper block', 1, 1.2))", "block('Upper block', 1, 1.2))\nhouse.children[1].userData.levelName = 'Attic'"),
   })
   await project.rendered()
 
@@ -178,7 +178,7 @@ test('floors use the names the model gives them', async ({ page }) => {
 })
 
 test('a project always opens on the ground floor, editing in 2D, with the light following the system', async ({ page }) => {
-  const project = await openProject(page, 'Opening', { 'scene.js': house })
+  const project = await openProject(page, 'Opening', { 'scene.ts': house })
   await project.rendered()
 
   const opensAsNew = async () => {
@@ -202,7 +202,7 @@ test('a project always opens on the ground floor, editing in 2D, with the light 
 })
 
 test('the light cycles from auto to day to evening', async ({ page }) => {
-  const project = await openProject(page, 'Light', { 'scene.js': house })
+  const project = await openProject(page, 'Light', { 'scene.ts': house })
   await project.rendered()
 
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
@@ -215,7 +215,7 @@ test('the light cycles from auto to day to evening', async ({ page }) => {
 })
 
 test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
-  const project = await openProject(page, 'Plan', { 'scene.js': house })
+  const project = await openProject(page, 'Plan', { 'scene.ts': house })
   await project.rendered()
 
   await page.getByRole('button', { name: '1st' }).click()
@@ -228,7 +228,7 @@ test('the plan view looks straight down and keeps working with clicks', async ({
 
 test('an agent can ask for close-ups of named objects and gets a picture of each', async ({ page }) => {
   const project = await openProject(page, 'Close-ups', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.1, 0.6), new THREE.MeshStandardMaterial())
 wardrobe.name = 'Wardrobe 220×60'
 wardrobe.position.y = 1.05
@@ -274,8 +274,8 @@ async function middleOf(page: Page, project: Project, look: { from: number[], at
 for (const [start, [x, z]] of Object.entries({ 'leaving the floor plan': [0, -1.47], 'resetting the camera': [-0.55, -1.36] })) {
   test(`zooming all the way in after ${start} puts your eyes where someone 175 cm tall has them, however deep the foundations go`, async ({ page }) => {
     const project = await openProject(page, 'Eye height', {
-      'scene.js': scene(`
-const block = (name, size, at, color) => {
+      'scene.ts': scene(`
+const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, color: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
   mesh.name = name
   mesh.position.set(...at)
@@ -305,7 +305,7 @@ export default new THREE.Group().add(
 }
 
 test('the field of view names its best known settings', async ({ page }) => {
-  const project = await openProject(page, 'Lenses', { 'scene.js': house })
+  const project = await openProject(page, 'Lenses', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
   await togglePlan(page)
@@ -319,7 +319,7 @@ test('the field of view names its best known settings', async ({ page }) => {
 })
 
 test('the sky outside gets dark in the evening', async ({ page }) => {
-  const project = await openProject(page, 'Dusk', { 'scene.js': outside })
+  const project = await openProject(page, 'Dusk', { 'scene.ts': outside })
   await project.rendered()
   const up = { from: [0, 2, 0], at: [0, 50, -50] }
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
@@ -343,7 +343,7 @@ const backdrop = new THREE.Group().add(pane)
 backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
-  const project = await openProject(page, 'Lamplight', { 'scene.js': street })
+  const project = await openProject(page, 'Lamplight', { 'scene.ts': street })
   await project.rendered()
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
@@ -359,7 +359,7 @@ export default new THREE.Group().add(plot, backdrop)
 })
 
 test('a tree outside the plot steps aside when you look down past it, and stays at eye level', async ({ page }) => {
-  const project = await openProject(page, 'Aside', { 'scene.js': outside })
+  const project = await openProject(page, 'Aside', { 'scene.ts': outside })
   await project.rendered()
 
   const fromAbove = await middleOf(page, project, { from: [0, 8, 18], at: [0, 0, 0] })
@@ -370,7 +370,7 @@ test('a tree outside the plot steps aside when you look down past it, and stays 
 })
 
 test('Snapshot downloads the view as it is, without rendering', async ({ page }) => {
-  const project = await openProject(page, 'Snap', { 'scene.js': house })
+  const project = await openProject(page, 'Snap', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
@@ -392,7 +392,7 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
 test('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
   test.slow()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  const project = await openProject(page, 'Photo', { 'scene.js': house })
+  const project = await openProject(page, 'Photo', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
@@ -428,7 +428,7 @@ test('a finished render can be copied or downloaded, and shows how to turn it in
 
 test('tilting to the top snaps into the floor plan, and tilting away leaves it without a jump', async ({ page }) => {
   const project = await openProject(page, 'Tilting', {
-    'scene.js': room,
+    'scene.ts': room,
   })
   await project.rendered()
   await project.fill(note('a', 'Corner', { at: [2, 0, 1.5], object: null }))
@@ -462,8 +462,8 @@ test('tilting to the top snaps into the floor plan, and tilting away leaves it w
 
 test('the floor keeps its size on screen between the plan and a tilted view, also when zoomed in', async ({ page }) => {
   const project = await openProject(page, 'Same size', {
-    'scene.js': scene(`
-const slab = (name, size, y, color) => {
+    'scene.ts': scene(`
+const slab = (name: string, size: number, y: number, color: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, 0.02, size), new THREE.MeshBasicMaterial({ color }))
   mesh.name = name
   mesh.position.y = y
@@ -502,7 +502,7 @@ export default new THREE.Group().add(slab('Floor', 8, -0.01, '#808080'), slab('R
 })
 
 test('changing the walls never moves the camera, not even right up close, and waits for 3D in the floor plan', async ({ page }) => {
-  const project = await openProject(page, 'Wall modes', { 'scene.js': room })
+  const project = await openProject(page, 'Wall modes', { 'scene.ts': room })
   await project.rendered()
   await project.fill(note('a', 'Corner', { at: [1, 0, -1], object: null }))
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
@@ -531,7 +531,7 @@ test('changing the walls never moves the camera, not even right up close, and wa
 })
 
 test('the floor plan and back keeps the zoom and the angle, and changing floors only goes up and down', async ({ page }) => {
-  const project = await openProject(page, 'Staying put', { 'scene.js': house })
+  const project = await openProject(page, 'Staying put', { 'scene.ts': house })
   await project.rendered()
   await dismissMovingHint(page)
   await project.fill(note('a', 'Ground', { at: [1, 0, -1], object: null }))

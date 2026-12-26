@@ -11,8 +11,8 @@ const presences: Record<Presence, string> = {
   away: 'Connect your AI',
 }
 
-const phaseOf = ({ error, updatedAt, preview }: SessionState) =>
-  error ? { kind: 'error', label: 'Error in the model' }
+const phaseOf = ({ error, isEditing, updatedAt, preview }: SessionState) =>
+  error && !isEditing ? { kind: 'error', label: 'Error in the model' }
   : !updatedAt ? { kind: 'loading', label: 'Loading' }
   : preview ? { kind: 'older', label: 'Viewing an older version' }
   : null

@@ -9,6 +9,7 @@ function project(files: Record<string, string> = {}) {
   mkdirSync(join(root, '.studio'))
   copyFileSync('src/folder/listen.sh', join(root, '.studio/listen'))
   copyFileSync('src/folder/say.sh', join(root, '.studio/say'))
+  copyFileSync('src/folder/check.sh', join(root, '.studio/check'))
 
   const write = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -22,6 +23,12 @@ function project(files: Record<string, string> = {}) {
     read: (path: string) => readFileSync(join(root, path), 'utf8'),
     remove: (path: string) => rmSync(join(root, path), { recursive: true }),
     say: (...words: string[]) => execFileSync('sh', ['.studio/say', ...words], { cwd: root, encoding: 'utf8' }),
+    check(limit = 10) {
+      const script = spawn('sh', ['.studio/check', String(limit)], { cwd: root })
+      let said = ''
+      script.stdout.on('data', chunk => { said += chunk })
+      return new Promise<{ said: string, code: number | null }>(resolve => script.on('close', code => resolve({ said, code })))
+    },
     listen(limit = 10) {
       const script = spawn('sh', ['.studio/listen', String(limit)], { cwd: root })
       let said = ''
@@ -47,12 +54,6 @@ test('the agent gets the oldest to-do that waits for an answer, with the convers
   expect(said).not.toMatch(/Answered already|Later/)
   expect(said).toContain("{ todo: '2' }")
   expect(has('notes/2/working')).toBe(true)
-})
-
-test('an agent that starts listening takes down the lock it left behind', async () => {
-  const { listen, has } = project({ '.studio/editing': '' })
-  await listen(1)
-  expect(has('.studio/editing')).toBe(false)
 })
 
 test('inactive and finished to-dos never reach the agent', async () => {
@@ -123,4 +124,42 @@ test('an agent that gives an update on a settled or deleted to-do is told to sto
   remove('notes/2')
   expect(say('Raising')).toMatch(/^No to-do is being worked on/)
   expect(has('notes/2')).toBe(false)
+})
+
+const status = (ok: boolean) => JSON.stringify({ renderedAt: 'now', ok, errors: ok ? [] : [{ message: 'Too wide' }], alwaysRemade: [], objects: ['Sofa'] }, null, 2)
+
+test('a check waits until the app has read the agent’s last save, and hands over what it found', async () => {
+  const { check, has, remove, write } = project({ '.studio/status.json': status(true) })
+  const checked = check()
+  await expect.poll(() => has('.studio/check.request')).toBe(true)
+  write('.studio/status.json', status(false))
+  remove('.studio/check.request')
+
+  const { said, code } = await checked
+  expect(code).toBe(1)
+  expect(said).toContain('Too wide')
+  expect(said).not.toContain('Sofa')
+})
+
+test('a check of a model without errors succeeds', async () => {
+  const { check, has, remove } = project({ '.studio/status.json': status(true) })
+  const checked = check()
+  await expect.poll(() => has('.studio/check.request')).toBe(true)
+  remove('.studio/check.request')
+  expect((await checked).code).toBe(0)
+})
+
+test('a check that gives up doesn’t end another one', async () => {
+  const { check, has } = project({ '.studio/status.json': status(true) })
+  const other = check(4)
+  expect((await check(1)).code).toBe(2)
+  expect(has('.studio/check.request')).toBe(true)
+  expect((await other).code).toBe(2)
+})
+
+test('a check gives up when no tab has the project open', async () => {
+  const { check } = project({ 'scene.ts': 'export default 1' })
+  const { said, code } = await check(1)
+  expect(code).toBe(2)
+  expect(said).toContain('Without a tab')
 })

@@ -16,7 +16,7 @@ export default new THREE.Group().add(floor, wall)
 const hint = (page: Page) => page.getByRole('complementary', { name: 'How to move around' })
 
 async function open(page: Page, name: string) {
-  const project = await openProject(page, name, { 'scene.js': room })
+  const project = await openProject(page, name, { 'scene.ts': room })
   await project.rendered()
   await expect(hint(page)).toBeVisible()
 }
@@ -59,7 +59,7 @@ test('the X turns the hint off for good', async ({ page }) => {
 })
 
 test('the hint stays out of the way of a to-do open in the model', async ({ page }) => {
-  const project = await openProject(page, 'Writing first', { 'scene.js': room })
+  const project = await openProject(page, 'Writing first', { 'scene.ts': room })
   await project.rendered()
   await project.fill(note('a', 'Paint it green', { object: 'Wall', at: [0, 1.5, -3.95] }))
   await openLibrary(page)

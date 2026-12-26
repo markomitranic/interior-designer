@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { pointerOf } from '../dom'
 import { discard, fieldsOf, propsOf, type Props } from '../kit/adjustable'
+import type { Type } from '../kit/flags'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { remember } from '../runtime/keep'
 import type { Spot } from '../studio/todos'
@@ -30,7 +31,7 @@ import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
-import { inBackdrop, isFixture, ownType, typeOf, unknownTypes, type Type } from './types'
+import { inBackdrop, isFixture, ownType, typeOf } from './types'
 import { createWalls, isCutAway, type WallMode } from './walls'
 
 export { FIELD_OF_VIEW, TALL }
@@ -445,7 +446,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     decisions = findDecisions(next)
     const arranged = pieces.load(next, layout, storeys)
     props = layout.props
-    const finishesFit = paint.load(next, object => isBuilt(object) && !inBackdrop(object))
+    paint.load(next, object => isBuilt(object) && !inBackdrop(object))
     const after = resourcesInUse()
     leftovers.push(...[...before].filter(resource => !after.has(resource)), ...cut ? [cut] : [])
     paint.apply(layout.paint)
@@ -463,7 +464,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor(), false)
 
-    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), finishesFit, unknownTypes: unknownTypes(next), bentMirrors: bentMirrors(next) }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next) }
   }
 
   function hold() {

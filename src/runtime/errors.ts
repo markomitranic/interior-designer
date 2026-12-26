@@ -1,17 +1,16 @@
-import { listFiles, readText, type Folder } from '../folder/files'
-import { isNote } from '../studio/todos'
+import { readText, type Folder } from '../folder/files'
+import { isCode } from '../paths'
 
 export type SceneError = {
   message: string
   file: string | null
   line: number | null
   column: number | null
-  stack: string | null
+  stack?: string
 }
 
 const projectUrl = /(?:https?:\/\/[^/\s]+)?\/project\/\d+\//g
-const frame = /\/project\/\d+\/([^\s:()]+):(\d+):(\d+)/
-const isModule = (path: string) => /\.m?js$/.test(path)
+const frame = /\/project\/\d+\/([^\s:()?]+)(?:\?import)?:(\d+):(\d+)/
 
 function cleanStack(stack: string) {
   return stack
@@ -19,47 +18,26 @@ function cleanStack(stack: string) {
     .filter((line, index) => index === 0 || frame.test(line))
     .join('\n')
     .replace(projectUrl, '')
+    .replaceAll('?import:', ':')
 }
 
-async function findSyntaxError(root: Folder) {
-  const { parse } = await import('acorn')
-
-  for (const { path, file } of await listFiles(root)) {
-    if (!isModule(path) || isNote(path)) continue
-
-    try {
-      parse(await file.text(), { ecmaVersion: 'latest', sourceType: 'module' })
-    } catch (error) {
-      const location = (error as { loc?: { line: number, column: number } }).loc
-      if (location) return { file: path, line: location.line, column: location.column + 1 }
-    }
-  }
-
-  return null
-}
-
-export async function describeError(thrown: unknown, root: Folder, missing: string[]): Promise<SceneError> {
+export function describeError(thrown: unknown, missing: string[]): SceneError {
   const error = thrown instanceof Error ? thrown : new Error(String(thrown))
-  const stack = error.stack ? cleanStack(error.stack) : null
+  const stack = error.stack ? cleanStack(error.stack) : undefined
   const message = error.message.replace(projectUrl, '')
 
-  const missingModule = missing.find(isModule)
-  if (missingModule === 'scene.js') {
-    return { message: 'There is no scene.js in this folder yet.', file: null, line: null, column: null, stack: null }
+  const missingModule = missing.find(isCode)
+  if (missingModule === 'scene.ts') {
+    return { message: 'There is no scene.ts in this folder yet.', file: null, line: null, column: null }
   }
 
   if (missingModule) {
-    return { message: `Can't find ${missingModule}. Check the path it is imported with.`, file: null, line: null, column: null, stack: null }
+    return { message: `Can’t find ${missingModule}. Check the path it is imported with.`, file: null, line: null, column: null }
   }
 
   const located = error.stack?.match(frame)
   if (located) {
     return { message, file: located[1], line: Number(located[2]), column: Number(located[3]), stack }
-  }
-
-  if (error instanceof SyntaxError) {
-    const found = await findSyntaxError(root)
-    return { message, file: found?.file ?? null, line: found?.line ?? null, column: found?.column ?? null, stack: null }
   }
 
   return { message, file: null, line: null, column: null, stack }

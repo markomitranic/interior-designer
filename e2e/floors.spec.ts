@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { dismissMovingHint, openLibrary, openProject, pickWalls, pickedWalls, scene, togglePlan } from './folder'
 
 const house = scene(`
-const slab = (name, level, across, top, thickness, color) => {
+const slab = (name: string, level: number, across: number, top: number, thickness: number, color: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(across, thickness, across).translate(0, top - thickness / 2, 0), new THREE.MeshBasicMaterial({ color }))
   mesh.name = name
   mesh.userData.level = level
@@ -31,7 +31,7 @@ async function pixels(page: Page, x: number, y: number, width: number, height: n
 
 test('a grid lies on the floor in Edit, and is gone in View', async ({ page }) => {
   const project = await openProject(page, 'Grid', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const floor = new THREE.Mesh(new THREE.BoxGeometry(30, 0.1, 30).translate(0, -0.05, 0), new THREE.MeshBasicMaterial({ color: '#606060' }))
 floor.name = 'Floor'
 export default new THREE.Group().add(floor)
@@ -54,7 +54,7 @@ export default new THREE.Group().add(floor)
 })
 
 test('on an upper floor, everything below it turns greyish', async ({ page }) => {
-  const project = await openProject(page, 'Greyed', { 'scene.js': house, 'layout.json': layout })
+  const project = await openProject(page, 'Greyed', { 'scene.ts': house, 'layout.json': layout })
   await project.rendered()
   await dismissMovingHint(page)
   await page.mouse.move(400, 700)
@@ -77,7 +77,7 @@ test('on an upper floor, everything below it turns greyish', async ({ page }) =>
 })
 
 test('upstairs, heights count from the floor you stand on and not from the bottom of its slab', async ({ page }) => {
-  const project = await openProject(page, 'Heights', { 'scene.js': house, 'layout.json': layout })
+  const project = await openProject(page, 'Heights', { 'scene.ts': house, 'layout.json': layout })
   await project.rendered()
   await openLibrary(page)
   await page.getByRole('button', { name: '1st' }).click()
@@ -99,15 +99,17 @@ test('upstairs, heights count from the floor you stand on and not from the botto
 })
 
 const furnished = scene(`
+import type { HeldBy } from 'interior-designer'
+
 const material = new THREE.MeshStandardMaterial()
-const slab = (name, level, across, top) => {
+const slab = (name: string, level: number, across: number, top: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(across, 0.3, across).translate(0, top - 0.15, 0), material)
   mesh.name = name
   mesh.userData.level = level
   return mesh
 }
 
-const piece = (name, heldBy, [width, height, depth]) => {
+const piece = (name: string, heldBy: HeldBy | undefined, [width, height, depth]: THREE.Vector3Tuple) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(0, height / 2, 0), material)
   mesh.name = name
   if (heldBy) mesh.userData.heldBy = heldBy
@@ -131,7 +133,7 @@ const tile = (page: Page, name: string) => page.getByTestId('library').getByRole
 const floorButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function openFurnished(page: Page, name: string, layout = upstairsAndDown, code = furnished) {
-  const project = await openProject(page, name, { 'scene.js': code, 'layout.json': layout })
+  const project = await openProject(page, name, { 'scene.ts': code, 'layout.json': layout })
   await project.rendered()
   await openLibrary(page)
   const metre = async () => {
@@ -258,10 +260,10 @@ test('a piece belongs to the floor it stands on, whatever its code or layout.jso
 test('a piece that doesn’t say what holds it up gets a guess, and the agent is told to write it down', async ({ page }) => {
   const loose = ['Bench', 'Print', 'Pendant', 'Vase']
   const project = await openProject(page, 'Guessing', {
-    'scene.js': furnished.replace("piece('Bench', 'floor', [1.4, 0.45, 1.4])", `piece('Bench', 'chair', [1.4, 0.45, 1.4]),
-  piece('Print', null, [0.7, 0.5, 0.03]),
-  piece('Pendant', null, [0.5, 1, 0.5]),
-  piece('Vase', null, [0.1, 0.3, 0.1])`),
+    'scene.ts': furnished.replace("piece('Bench', 'floor', [1.4, 0.45, 1.4])", `piece('Bench', undefined, [1.4, 0.45, 1.4]),
+  piece('Print', undefined, [0.7, 0.5, 0.03]),
+  piece('Pendant', undefined, [0.5, 1, 0.5]),
+  piece('Vase', undefined, [0.1, 0.3, 0.1])`),
     'layout.json': JSON.stringify({ objects: {
       Bed: { at: [0, 2.6, 0], turn: 0 },
       Bench: { at: [4, 0, 0], turn: 0 },
@@ -288,7 +290,7 @@ test('a piece that doesn’t say what holds it up gets a guess, and the agent is
 })
 
 test('a lamp can’t be raised into the floor above, so it never leaves the floor you see', async ({ page }) => {
-  const project = await openProject(page, 'Under the ceiling', { 'scene.js': house, 'layout.json': layout.replace('2.6', '1.5') })
+  const project = await openProject(page, 'Under the ceiling', { 'scene.ts': house, 'layout.json': layout.replace('2.6', '1.5') })
   await project.rendered()
   await openLibrary(page)
   await togglePlan(page)
@@ -306,9 +308,9 @@ test('a lamp can’t be raised into the floor above, so it never leaves the floo
 
 test('a lamp whose cable hangs to the floor stands on the cabinet, and moves off it and back', async ({ page }) => {
   const project = await openProject(page, 'Cable', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
-const box = ([width, height, depth], [x, y, z]) => new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(x, y, z), material)
+const box = ([width, height, depth]: THREE.Vector3Tuple, [x, y, z]: THREE.Vector3Tuple) => new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(x, y, z), material)
 const cabinet = box([1.2, 0.6, 1.2], [0, 0.3, 0])
 cabinet.name = 'Cabinet'
 cabinet.userData.heldBy = 'floor'

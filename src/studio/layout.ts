@@ -43,9 +43,6 @@ function readProps(value: Record<string, unknown>): Props {
     .filter((entry): entry is [string, Value] => ['boolean', 'number', 'string'].includes(typeof entry[1])))
 }
 
-const readDimmed = (lights: Record<string, unknown>): Layout['props'] =>
-  Object.fromEntries(Object.entries(lights).flatMap(([name, share]) => typeof share === 'number' ? [[name, { brightness: Math.round(share * 100) }]] : []))
-
 function parseLayout(text: string): Layout {
   const parsed = JSON.parse(text)
   if (!isRecord(parsed)) throw new Error('layout.json must be an object with “objects” and “groups”.')
@@ -53,7 +50,6 @@ function parseLayout(text: string): Layout {
   const objects = isRecord(parsed.objects) ? parsed.objects : {}
   const groups = isRecord(parsed.groups) ? parsed.groups : {}
   const props = isRecord(parsed.props) ? parsed.props : {}
-  const lights = isRecord(parsed.lights) ? parsed.lights : {}
   const paint = isRecord(parsed.paint) ? parsed.paint : {}
 
   return {
@@ -62,10 +58,7 @@ function parseLayout(text: string): Layout {
       .filter((entry): entry is [string, Placement] => entry[1] !== null)),
     groups: Object.fromEntries(Object.entries(groups)
       .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].every(member => typeof member === 'string'))),
-    props: {
-      ...readDimmed(lights),
-      ...Object.fromEntries(Object.entries(props).flatMap(([name, value]) => isRecord(value) ? [[name, readProps(value)]] : [])),
-    },
+    props: Object.fromEntries(Object.entries(props).flatMap(([name, value]) => isRecord(value) ? [[name, readProps(value)]] : [])),
     paint: Object.fromEntries(Object.entries(paint).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
   }
 }
@@ -83,7 +76,7 @@ function located(text: string, message: string) {
 
 function failed(text: string, thrown: unknown): SceneError {
   const message = thrown instanceof Error ? thrown.message : String(thrown)
-  return { message: `layout.json can’t be read: ${message}`, file: LAYOUT, ...located(text, message), stack: null }
+  return { message: `layout.json can’t be read: ${message}`, file: LAYOUT, ...located(text, message) }
 }
 
 export async function readLayout(folder: Folder) {

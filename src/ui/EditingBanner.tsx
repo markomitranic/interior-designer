@@ -6,7 +6,7 @@ export function EditingBanner({ isEditing }: { isEditing: boolean }) {
       <i />
       <div>
         <strong>Your AI is making edits to the scene</strong>
-        <span>They’ll show up together in a moment.</span>
+        <span>They’ll show up as soon as they fit together.</span>
       </div>
     </div>
   )

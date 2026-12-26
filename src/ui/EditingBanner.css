@@ -17,7 +17,7 @@
 .editing-banner.on {
   visibility: visible;
   opacity: 1;
-  transition: opacity 0.2s ease-out;
+  transition: opacity 0.2s ease-out 3s, visibility 0s 3s;
 }
 
 .editing-banner i {

@@ -4,24 +4,30 @@ import type { Log } from '../runtime/load'
 import type { SceneError } from '../runtime/errors'
 import type { Shelf } from '../kit/finishes'
 import type { Decision, Described, Viewer } from '../viewer/viewer'
+import { isCode } from '../paths'
 import { isNote } from './todos'
 
+const MOST_LISTED = 50
+
 type Status =
-  | { ok: true, logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], objects: Described[], surfaces: ReturnType<Viewer['surfaces']>, finishes: Record<Shelf, string[]>, storage: Pick<Described, 'name' | 'size'>[], unused: string[] }
-  | { ok: false, error: SceneError, logs: Log[] }
+  | { errors: SceneError[], logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], objects: Described[], surfaces: ReturnType<Viewer['surfaces']>, finishes: Record<Shelf, string[]>, storage: Pick<Described, 'name' | 'size'>[], unused: string[] }
+  | { errors: SceneError[], logs: Log[] }
 
 const toMillimetre = (_: string, value: unknown) => typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
 
 const format = (report: object) => `${JSON.stringify(report, toMillimetre, 2)}\n`
 
 export async function writeStatus(folder: Folder, status: Status) {
-  const report = { renderedAt: new Date().toISOString(), ...status }
+  const { errors, logs, ...rest } = status
+  const unlisted = errors.length - MOST_LISTED
+  const report = { renderedAt: new Date().toISOString(), ok: errors.length === 0, errors: errors.slice(0, MOST_LISTED), ...(unlisted > 0 && { unlisted }), logs, ...rest }
   await writeFile(folder, '.studio/status.json', format(report))
 }
 
 export async function unusedIn(folder: Folder, served: Set<string>) {
+  const used = new Set([...served].map(path => path.normalize()))
   const paths = (await listFiles(folder)).map(({ path }) => path)
-  return paths.filter(path => /\.(m?js|gltf|glb|png|jpe?g|webp|avif)$/i.test(path) && !isNote(path) && !served.has(path))
+  return paths.filter(path => (isCode(path) || /\.(gltf|glb|png|jpe?g|webp|avif)$/i.test(path)) && !isNote(path) && !used.has(path.normalize()))
 }
 
 export async function writeView(folder: Folder, viewer: Viewer) {

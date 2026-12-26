@@ -11,17 +11,18 @@ Read [`README.md`](README.md) for how the app works, and [`public/llms.txt`](pub
 
 ## The demo
 
-- A named product is that exact product. Use the maker's own model (IKEA's rotera endpoint in `llms.txt`, Herman Miller's planning files converted with Blender) and load it through `src/demo/models.js`. Never swap in a lookalike, and never rename an object to hide a swap. When no model exists, build it from the maker's measured drawings and photos, and say what you couldn't match.
+- A named product is that exact product. Use the maker's own model (IKEA's rotera endpoint in `llms.txt`, Herman Miller's planning files converted with Blender) and load it through `src/demo/models.ts`. Never swap in a lookalike, and never rename an object to hide a swap. When no model exists, build it from the maker's measured drawings and photos, and say what you couldn't match.
 - Work in this order: shape and proportions, then clutter and composition, then light, and textures last.
 - Research before you build. Find photos of the real product, the real style or the real kind of place, such as a Danish villa road or a 1970s Danish modernist house, and build to them. The owner's own house is a source only for what they point at.
 - The model is the house and its plot. Everything beyond the property line sits in one group with `userData.type = 'backdrop'`, so Show everything frames the plot and not the neighbourhood.
-- You own the framework. When a helper in `src/demo/shapes.js`, the kit in `src/kit/` or the viewer can't do what a product needs, change it; don't settle for a rough likeness.
+- You own the framework. When a helper in `src/demo/shapes.ts`, the kit in `src/kit/` or the viewer can't do what a product needs, change it; don't settle for a rough likeness.
 
 ## Checking your work
 
 - Look at what you built in the running app before you call it done. Open the demo room with "Try the demo room", which replaces its files from the bundle, and write `.studio/look.json` into the browser's private storage (the `Demo room` folder) to get close-ups, as the loop in `llms.txt` describes. Use `traced: true` for finished pieces.
 - Put every picture next to a real photo of the thing and list what differs. Assume it isn't good enough until nothing the owner would notice is left on that list. Praise the pictures don't earn costs trust.
 - Do the owner's main request first, and work through their notes after. Remove a note only once a picture shows it done.
+- The demo is type-checked with the app, and the app's own check has to pass it without a warning (`e2e/checking.spec.ts`).
 - `bun run typecheck` and `bun run test` must pass.
 
 ## Changing the guide

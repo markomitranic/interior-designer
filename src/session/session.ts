@@ -1,21 +1,22 @@
 import type { Object3D, Vector3Tuple } from 'three'
+import { stampOf } from '../bridge/serve'
 import { watch } from '../bridge/watch'
-import { readFile, writeFile, type Folder } from '../folder/files'
+import { CHECK_REQUEST, listFiles, LOOK_REQUEST, readFile, removeEntry, writeFile, type Folder } from '../folder/files'
 import type { Opened } from '../folder/projects'
 import type { Fields, Value } from '../kit/adjustable'
 import { excerpt, type SceneError } from '../runtime/errors'
+import { check } from '../check/checker'
+import { holders } from '../kit/flags'
 import { createLoader, loadScene, type Log } from '../runtime/load'
-import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot } from '../studio/history'
+import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot, type Sources } from '../studio/history'
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
-import { answerLooks, LOOK_REQUEST } from '../studio/look'
+import { answerLooks } from '../studio/look'
 import { activeIn, deleteTodo, isNote, markDone, NEW_FINISH, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
-import { holders } from '../viewer/held'
-import { types } from '../viewer/types'
 import type { Shelf } from '../kit/finishes'
 import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
@@ -38,6 +39,8 @@ export type Presence = 'away' | 'listening' | 'working' | 'quiet'
 export type Talk = { at: 'list' } | { at: 'piece' } | { at: 'finish', on: Shelf } | { at: 'product', product: Product } | { at: 'placing' } | { at: 'spot', spot: Spot } | { at: 'todo', id: string } | { at: 'decision', name: string }
 
 export type Compose = { text: string, attachments: Attachment[] }
+
+type Stamps = Record<string, string>
 
 export type SessionState = {
   updatedAt: number | null
@@ -158,7 +161,7 @@ function toggled(selected: string[], members: string[]) {
   return [...selected, ...members.filter(name => !selected.includes(name))]
 }
 
-type Loaded = { logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], served: () => Set<string> }
+type Loaded = { errors: SceneError[], logs: Log[], alwaysRemade: string[], levels: number[], decisions: Decision[], served: () => Set<string> }
 
 export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>, canvas: HTMLCanvasElement) {
   const store = createStore<SessionState>({
@@ -216,13 +219,15 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let filed = { layout: emptyLayout, text: '' }
   let past: Layout[] = []
   let future: Layout[] = []
-  let loaded: Loaded = { logs: [], alwaysRemade: [], levels: [], decisions: [], served: () => new Set() }
+  let loaded: Loaded = { errors: [], logs: [], alwaysRemade: [], levels: [], decisions: [], served: () => new Set() }
+  let reported: Stamps = {}
   let findings: Arranged = { unplaced: [], guessed: {}, misfits: {} }
   let folding = false
   let settlements = 0
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
   let changedAt = 0
+  let brokenAt = 0
 
   const enqueue = createQueue()
   const enqueueTodo = createQueue()
@@ -245,20 +250,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     viewer.setChoices(saved)
   })
 
-  let held: string[] = []
-
-  const stopWatching = watch(folder, ({ changed, isEditing }) => {
+  const stopWatching = watch(folder, changed => {
     changedAt = Date.now()
-    store.set({ isEditing })
     if (changed.some(isNote)) refreshTodos()
-
-    held.push(...changed)
-    if (!isEditing || !store.get().updatedAt) {
-      if (held.some(affectsModel)) enqueue(reload)
-      else if (held.includes(LAYOUT)) enqueue(relayout)
-      held = []
-    }
-    if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer))
+    enqueue(follow)
+    if (changed.includes(LOOK_REQUEST)) enqueue(() => answerLooks(folder, viewer, store.get().error !== null))
+    enqueue(answerCheck)
   })
 
   let switchedAt = 0
@@ -311,7 +308,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   const todosReady = refreshTodos()
-  const checking = setInterval(refreshPresence, PRESENCE_MS)
+  const ticking = setInterval(() => {
+    refreshPresence()
+    if (store.get().isEditing && Date.now() - brokenAt > QUIET_AFTER) store.set({ isEditing: false })
+  }, PRESENCE_MS)
 
   const groupOf = (name: string) => Object.keys(layout.groups).find(group => layout.groups[group].includes(name)) ?? null
 
@@ -508,27 +508,27 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   const looseLogs = () => looseIn({ decisions: loaded.decisions, todos: store.get().todos }).map(({ name }): Log =>
     ({ level: 'warn', text: `The decision “${name}” belongs to no open to-do. Give it the folder name of the to-do it answers, decide('${name}', { … }, { todo: '…' }), or build one option without decide.` }))
 
-  async function show(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
+  function twinLogs(names: string[]) {
+    const twins = Object.keys(layout.objects).filter(name => names.indexOf(name) !== names.lastIndexOf(name))
+    return twins.map((name): Log => ({ level: 'warn', text: `More than one thing in the model is called “${name}”, and layout.json moves only the first. Give each its own name, or build it once and add copies to layout.json with copyOf.` }))
+  }
+
+  async function show(root: Folder, preview: Snapshot | null, load: () => ReturnType<typeof loadScene>) {
     store.set({ building: true })
     try {
-      return await build(root, fallback, preview)
+      return await build(root, preview, load)
     } finally {
       requestAnimationFrame(() => requestAnimationFrame(() => store.set({ building: false })))
     }
   }
 
-  async function build(root: Folder, fallback: Folder | null, preview: Snapshot | null) {
+  async function build(root: Folder, preview: Snapshot | null, load: () => ReturnType<typeof loadScene>) {
     const settlementsBefore = settlements
     const [read] = await Promise.all([readLayout(root), choicesReady, todosReady])
-    const fail = async (error: SceneError, logs: Log[]) => {
-      store.set({ error: { ...error, excerpt: await excerpt(root, error) } })
-      return { ok: false as const, error, logs }
-    }
-
-    if (read.error) return fail(read.error, [])
-    const result = preview ? await loadScene(root, fallback) : await loadLive()
+    if (read.error) return { model: null, errors: [read.error], logs: [] }
+    const result = await load()
     if (disposed) return null
-    if (!result.ok) return fail(result.error, result.logs)
+    if (!result.model) return { ...result, model: null }
     if (!preview) adopt(read.layout, read.text)
 
     const shown = viewer.show(result.model, preview ? read.layout : layout)
@@ -541,6 +541,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     store.set(({ talk, todos, brush }) => ({
       error: null,
+      isEditing: false,
       updatedAt: Date.now(),
       preview,
       levels: shown.levels,
@@ -553,39 +554,77 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       talk: talk.at === 'decision' && !looseIn({ decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
     }))
 
-    const mistyped = shown.unknownTypes.map((text): Log => ({ level: 'warn', text: `userData.type is one of ${types.map(type => `'${type}'`).join(', ')}, but it isn’t on ${text}.` }))
     const bent = shown.bentMirrors.map((name): Log => ({ level: 'warn', text: `userData.mirror only works on flat glass, but part of “${name}” that has it is curved or thicker than 2 cm. Give the glass its own mesh and material.` }))
-    const unusable: Log[] = shown.finishesFit ? [] : [{ level: 'warn', text: 'userData.finishes isn’t what finishes makes, so the Walls & floors tab is empty. Make it with await finishes({ walls: { … }, floors: { … } }) from \'interior-designer\', in a file of its own.' }]
-    return { ...result, logs: [...result.logs, ...mistyped, ...bent, ...unusable], levels: shown.levels, decisions: shown.decisions }
+    return { ...result, logs: [...result.logs, ...bent], levels: shown.levels, decisions: shown.decisions }
   }
 
-  async function reload() {
-    const sources = await readSources(folder)
-    const result = await show(folder, null, null)
-    if (!result) return
+  const stamps = async (): Promise<Stamps> => Object.fromEntries((await listFiles(folder)).flatMap(({ path, file }) => path === LAYOUT || affectsModel(path) ? [[path, stampOf(file)]] : []))
 
-    if (!result.ok) {
-      await writeStatus(folder, { ok: false, error: result.error, logs: result.logs })
-      return
+  const isCurrent = async (seen: Stamps) => isSame(await stamps(), seen)
+
+  const unchecked = ({ message }: Error) => ({ errors: [{ message: `The check couldn’t run. ${message} Reload the page to try again.`, file: null, line: null, column: null }], logs: [], used: [] })
+
+  const withExcerpt = async (root: Folder, [error]: SceneError[]) => ({ ...error, excerpt: await excerpt(root, error) })
+
+  async function report(seen: Stamps, status: Parameters<typeof writeStatus>[1]) {
+    if (!await isCurrent(seen)) return
+    await writeStatus(folder, status)
+    reported = seen
+    await answerCheck()
+  }
+
+  const requestedAt = () => readFile(folder, CHECK_REQUEST).then(stampOf, () => null)
+
+  async function answerCheck() {
+    const asked = await requestedAt()
+    if (asked && await isCurrent(reported) && asked === await requestedAt()) await removeEntry(folder, CHECK_REQUEST).catch(() => null)
+  }
+
+  async function holdBack(seen: Stamps, errors: SceneError[], logs: Log[]) {
+    brokenAt ||= Date.now()
+    const isEditing = store.get().updatedAt !== null && errors[0].file !== LAYOUT && Date.now() - brokenAt < QUIET_AFTER
+    store.set({ error: await withExcerpt(folder, errors), isEditing })
+    await report(seen, { errors, logs })
+  }
+
+  async function reload({ mustPass = store.get().updatedAt !== null } = {}) {
+    const seen = await stamps()
+    const sources = await readSources(folder)
+    const checking = check(sources).catch(unchecked)
+    if (mustPass) {
+      const { errors, logs } = await checking
+      if (errors.length) return holdBack(seen, errors, logs)
     }
 
-    loaded = { logs: result.logs, alwaysRemade: result.alwaysRemade, levels: result.levels, decisions: result.decisions, served: result.served }
-    await record(sources, false)
+    const result = await show(folder, null, () => loadLive(sources, mustPass))
+    const checked = await checking
+    if (!result || disposed) return
+
+    const logs = [...result.logs, ...checked.logs]
+    if (!result.model) return holdBack(seen, checked.errors.length ? checked.errors : result.errors, logs)
+
+    brokenAt = 0
+    const served = () => new Set([...result.served(), ...checked.used])
+    loaded = { errors: [...checked.errors, ...result.errors], logs, alwaysRemade: result.alwaysRemade, levels: result.levels, decisions: result.decisions, served }
+    await record(seen, sources, false)
   }
 
-  async function relayout() {
-    const { error, preview } = store.get()
-    if (preview || !store.get().updatedAt) return
+  const codeIn = ({ [LAYOUT]: _, ...code }: Stamps) => code
 
+  async function follow() {
+    const seen = await stamps()
+    if (isSame(seen, reported)) return
+
+    const { error, preview } = store.get()
     const read = await readLayout(folder)
-    if (read.error || error) return reload()
+    if (read.error || error || !isSame(codeIn(seen), codeIn(reported))) return reload()
+    if (preview) return read.text === filed.text ? undefined : reload()
 
     if (adopt(read.layout, read.text)) rearrange()
-
-    await record(await readSources(folder), true)
+    await record(seen, await readSources(folder), true)
   }
 
-  async function record(sources: Awaited<ReturnType<typeof readSources>>, arranged: boolean) {
+  async function record(seen: Stamps, sources: Sources, arranged: boolean) {
     await historyReady
     const photograph = () => viewer.photograph('overview', 480, 'image/jpeg')
     const [latest] = store.get().history
@@ -595,12 +634,13 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ history })
 
     await writePhotos(folder, viewer)
-    const { served, ...reported } = loaded
-    await writeStatus(folder, {
-      ok: true,
-      ...reported,
-      logs: [...loaded.logs, ...arrangedLogs(findings), ...paintLogs(), ...looseLogs()],
-      objects: viewer.inventory(),
+
+    const { served, ...found } = loaded
+    const objects = viewer.inventory()
+    await report(seen, {
+      ...found,
+      logs: [...found.logs, ...arrangedLogs(findings), ...twinLogs(objects.map(({ name }) => name)), ...paintLogs(), ...looseLogs()],
+      objects,
       surfaces: viewer.surfaces(),
       finishes: { walls: finishesOn('walls'), floors: finishesOn('floors') },
       storage: viewer.stored(),
@@ -628,7 +668,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   async function preview(snapshot: Snapshot) {
     setPanning(false)
     store.set({ ruler: null, brush: null })
-    await show(await snapshotFolder(folder, snapshot), folder, snapshot)
+    const root = await snapshotFolder(folder, snapshot)
+    const result = await show(root, snapshot, () => loadScene(root, folder))
+    if (result && !result.model) store.set({ error: await withExcerpt(root, result.errors) })
   }
 
   function setTapes(tapes: Tape[]) {
@@ -748,7 +790,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const { accept } = await import('../studio/accept')
     const { choices } = store.get()
     const before = await readSources(folder)
-    const after = decisions.reduce((sources, { name }) => accept(sources, name, choices[name]), before)
+    let after = before
+    for (const { name } of decisions) after = await accept(after, name, choices[name])
     const user = todo && after.find(([, text]) => text.includes(pathOf(todo, '')))
     if (user) throw new Error(`${user[0]} still uses a file from this to-do. Ask your AI to copy it into the project first.`)
 
@@ -1091,10 +1134,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     fileOf: (todo: string, name: string) => readFile(folder, pathOf(todo, name)).catch(() => null),
 
     preview: (snapshot: Snapshot) => enqueue(() => preview(snapshot)),
-    backToLive: () => enqueue(reload),
+    backToLive: () => enqueue(() => reload({ mustPass: false })),
     restore: (snapshot: Snapshot) => enqueue(async () => {
       await restoreSnapshot(folder, snapshot)
-      await reload()
+      await reload({ mustPass: false })
     }),
 
     settled: () => enqueue(async () => {}),
@@ -1102,7 +1145,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     dispose() {
       disposed = true
       clearTimeout(rest)
-      clearInterval(checking)
+      clearInterval(ticking)
       stopWatching()
       stopListening()
       stopArranging()

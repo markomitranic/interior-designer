@@ -3,7 +3,6 @@ import { openFolder, readFile, readText, removeEntry, writeFile, type Folder } f
 import { stamp } from './stamp'
 
 const NOTES = 'notes'
-const BEFORE_FOLDERS = 'notes.json'
 const HEARTBEAT = '.studio/listening'
 
 export const NEW_PIECE = 'New piece for the library: '
@@ -134,23 +133,7 @@ export async function readHeartbeat(folder: Folder) {
   return readFile(folder, HEARTBEAT).then(file => file.lastModified, () => null)
 }
 
-async function moveIntoFolders(folder: Folder) {
-  const old: unknown = await readText(folder, BEFORE_FOLDERS).then(JSON.parse).catch(() => null)
-  if (!Array.isArray(old)) return
-
-  for (const [index, todo] of old.entries()) {
-    if (typeof todo?.text !== 'string') continue
-    const id = `${stamp(new Date(Date.parse(todo.createdAt) || Date.now()))}-${index + 1}`
-    if (isSpot(todo)) await writePin(folder, id, { at: todo.at, object: todo.object, offset: todo.offset })
-    await writeFile(folder, pathOf(id, '1-you.md'), `${todo.text}\n`)
-  }
-
-  await removeEntry(folder, BEFORE_FOLDERS)
-}
-
 export async function deactivateUnknown(folder: Folder, samples: string[]) {
-  await moveIntoFolders(folder)
-
   for (const todo of await readAll(folder)) {
     if (todo.state === 'done') await deleteTodo(folder, todo.id)
     else if (todo.state !== 'inactive' && !isMine(todo) && !samples.includes(words(todo.messages))) await writeFile(folder, pathOf(todo.id, 'inactive'), '')

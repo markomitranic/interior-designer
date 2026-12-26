@@ -1,9 +1,6 @@
 import * as THREE from 'three'
+import { holders, type HeldBy } from '../kit/flags'
 import { measuredBox, originOf, undersideOf } from './bounds'
-
-export const holders = ['floor', 'surface', 'wall', 'ceiling'] as const
-
-export type HeldBy = typeof holders[number]
 
 const FLAT = 0.15
 const RAISED = 0.3

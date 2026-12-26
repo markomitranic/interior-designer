@@ -1,13 +1,14 @@
 import { stamp } from './stamp'
 import { isNote } from './todos'
 import { listFiles, MANIFEST, openFolder, readFile, readText, removeEntry, writeFile, type Folder } from '../folder/files'
+import { isCode } from '../paths'
 
 export type Snapshot = { id: string, createdAt: number, hash: string, thumb: string | null }
 
 const LIMIT = 40
 const ROOT = '.studio/history'
 
-const isSource = (path: string) => /\.(m?js|json)$/.test(path) && !isNote(path) && path !== MANIFEST
+const isSource = (path: string) => (isCode(path) || path.endsWith('.json')) && !isNote(path) && path !== MANIFEST
 
 async function fingerprint(sources: Sources) {
   const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(sources)))

@@ -1,7 +1,5 @@
-import { readText, removeEntry, writeFile, type Folder } from '../folder/files'
+import { LOOK_REQUEST, readText, removeEntry, writeFile, type Folder } from '../folder/files'
 import type { Look, Viewer } from '../viewer/viewer'
-
-export const LOOK_REQUEST = '.studio/look.json'
 
 type Answer = Look & { picture?: string, error?: string }
 
@@ -13,7 +11,9 @@ function requested(text: string): Look[] | string {
   }
 }
 
-export async function answerLooks(folder: Folder, viewer: Viewer) {
+const OUTDATED = 'Your last save isn’t in the model yet, because .studio/status.json lists errors in it. Fix those first, or this shows you the version before.'
+
+export async function answerLooks(folder: Folder, viewer: Viewer, isOutdated: boolean) {
   const text = await readText(folder, LOOK_REQUEST).catch(() => null)
   if (text === null) return
 
@@ -21,6 +21,7 @@ export async function answerLooks(folder: Folder, viewer: Viewer) {
   const answers: Answer[] = []
 
   if (typeof looks === 'string') answers.push({ error: looks })
+  else if (isOutdated) answers.push(...looks.map(look => ({ ...look, error: OUTDATED })))
   else for (const [index, look] of looks.entries()) {
     const picture = `look-${index + 1}.png`
 

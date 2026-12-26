@@ -9,11 +9,11 @@ export default table
 `)
 
 test('every version that renders is kept, and an older one can be looked at and restored', async ({ page }) => {
-  const project = await openProject(page, 'History', { 'scene.js': tableOf(1.6) })
+  const project = await openProject(page, 'History', { 'scene.ts': tableOf(1.6) })
   await project.rendered()
   await expect.poll(async () => (await project.list('.studio/history')).length).toBe(1)
 
-  await project.edit('scene.js', tableOf(2.4))
+  await project.edit('scene.ts', tableOf(2.4))
   await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
 
   await page.getByRole('button', { name: 'Help' }).click()
@@ -26,17 +26,17 @@ test('every version that renders is kept, and an older one can be looked at and 
   await page.getByRole('button', { name: 'Restore this version' }).click()
 
   await expect.poll(async () => (await project.status())?.objects?.[0].size[0], { timeout: 30_000 }).toBe(1.6)
-  expect(await project.read('scene.js')).toBe(tableOf(1.6))
+  expect(await project.read('scene.ts')).toBe(tableOf(1.6))
   await expect(page.getByRole('button', { name: 'Restore this version' })).toBeHidden()
 })
 
 test('a version that renders the same model again is not kept twice', async ({ page }) => {
-  const project = await openProject(page, 'Same', { 'scene.js': tableOf(1.6) })
+  const project = await openProject(page, 'Same', { 'scene.ts': tableOf(1.6) })
   await project.rendered()
 
   await project.edit('assets/colours.txt', 'oak, linen\n')
   expect(await project.list('.studio/history')).toHaveLength(1)
 
-  await project.edit('scene.js', tableOf(2.4))
+  await project.edit('scene.ts', tableOf(2.4))
   await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
 })

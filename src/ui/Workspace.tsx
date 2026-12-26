@@ -93,7 +93,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
       {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
       <EditingBanner isEditing={state.isEditing} />
-      {state.error && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
+      {state.error && !state.isEditing && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
       {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}
       {showingHistory && <HistoryPanel session={session} state={state} onClose={() => showHistory(false)} />}

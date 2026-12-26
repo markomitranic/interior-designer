@@ -7,7 +7,9 @@ const clickAt = (page: Page, down: number) => page.mouse.click(page.viewportSize
 const find = async (project: Project, name: string) => (await project.status())?.objects?.find(object => object.name === name)
 
 const room = scene(`
-const box = (name, size, at, type) => {
+import type { Type } from 'interior-designer'
+
+const box = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, type?: Type) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.set(...at)
@@ -23,7 +25,7 @@ export default new THREE.Group().add(
 `)
 
 test('walls and floors can’t be selected, but a to-do can still be pinned on them', async ({ page }) => {
-  const project = await openProject(page, 'Structure', { 'scene.js': scene(`
+  const project = await openProject(page, 'Structure', { 'scene.ts': scene(`
 const floor = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 6), new THREE.MeshStandardMaterial())
 floor.name = 'Oak floor'
 export default new THREE.Group().add(floor)
@@ -40,7 +42,7 @@ export default new THREE.Group().add(floor)
 })
 
 test('what hangs on a wall stays whole and can be clicked when the wall is down', async ({ page }) => {
-  const project = await openProject(page, 'Curtains', { 'scene.js': room })
+  const project = await openProject(page, 'Curtains', { 'scene.ts': room })
   await project.rendered()
   await dismissMovingHint(page)
   await togglePlan(page)
@@ -51,8 +53,7 @@ test('what hangs on a wall stays whole and can be clicked when the wall is down'
 
 test('every door and window of the kit opens and closes, except the ones that are fixed', async ({ page }) => {
   const project = await openProject(page, 'Openings', {
-    'scene.js': scene(`
-import { house } from 'interior-designer'
+    'scene.ts': `import { house } from 'interior-designer'
 export default house({
   walls: [{ name: 'Wall', path: [[-4, 0], [4, 0]] }],
   doors: [{ name: 'Door', at: [0, 0], opens: 'out' }],
@@ -61,7 +62,7 @@ export default house({
     { name: 'Fixed window', at: [-2.5, 0], opens: false },
   ],
 })
-`),
+`,
     'layout.json': JSON.stringify({ objects: {}, groups: {}, props: { Window: { open: true } } }),
   })
   const status = await project.rendered()
@@ -85,17 +86,11 @@ export default house({
   expect((await project.layout()).props).toEqual({ Window: { open: true }, Door: { open: true } })
 })
 
-test('a type the app doesn’t know is reported to the agent', async ({ page }) => {
-  const project = await openProject(page, 'Mistyped', { 'scene.js': room.replace("'fixture'", "'door'") })
-  const { logs } = await project.rendered()
-  expect(logs).toEqual([{ level: 'warn', text: 'userData.type is one of \'wall\', \'roof\', \'fixture\', \'backdrop\', but it isn’t on “Curtains”: "door".' }])
-})
-
 test('tiles stay on a wall that stands, however far its cladding sticks out', async ({ page }) => {
-  const project = await openProject(page, 'Tiles', { 'scene.js': scene(`
+  const project = await openProject(page, 'Tiles', { 'scene.ts': scene(`
 import { house } from 'interior-designer'
 
-const slab = (name, color, depth, z) => {
+const slab = (name: string, color: string, depth: number, z: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 2.2, depth), new THREE.MeshBasicMaterial({ color }))
   mesh.name = name
   mesh.position.set(0, 1.2, z)

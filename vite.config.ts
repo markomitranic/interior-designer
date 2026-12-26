@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import react from '@vitejs/plugin-react'
 import * as THREE from 'three'
@@ -12,11 +12,47 @@ const shim = [
   '',
 ].join('\n')
 
+const kitNames: Record<keyof typeof import('./src/kit'), true> = { adjustable: true, decide: true, expect: true, finishes: true, gap: true, house: true, keysOf: true, measure: true, test: true }
+
 const kit = [
   'const kit = globalThis.__kit',
-  'export const { adjustable, decide, finishes, house } = kit',
+  `export const { ${Object.keys(kitNames).join(', ')} } = kit`,
   '',
 ].join('\n')
+
+const importable = {
+  '/node_modules/@types/three/package.json': { exports: { '.': './build/three.module.d.ts', './addons/*.js': './examples/jsm/*.d.ts' } },
+  '/node_modules/interior-designer/package.json': { exports: { '.': './index.ts' } },
+}
+
+const flagged = {
+  '/node_modules/@types/three/src/core/Object3D.d.ts': 'ObjectFlags',
+  '/node_modules/@types/three/src/materials/Material.d.ts': 'MaterialFlags',
+}
+
+function typesForProjects() {
+  const found: Record<string, string> = {}
+
+  const take = (from: string, to: string, wanted: RegExp) => {
+    for (const path of readdirSync(join(import.meta.dirname, from), { recursive: true, encoding: 'utf8' })) {
+      if (wanted.test(path)) found[`${to}/${path.replaceAll('\\', '/')}`] = readFileSync(join(import.meta.dirname, from, path), 'utf8')
+    }
+  }
+
+  take('node_modules/typescript-js/lib', '/lib', /^lib\.(es(5|20\d\d)|dom|decorators).*\.d\.ts$/)
+  take('node_modules/@types/three', '/node_modules/@types/three', /\.d\.ts$/)
+  take('src/kit', '/node_modules/interior-designer', /\.ts$/)
+
+  for (const [path, description] of Object.entries(importable)) found[path] = JSON.stringify(description)
+
+  for (const [path, flags] of Object.entries(flagged)) {
+    const typed = found[path].replace('userData: Record<string, any>', `userData: import('interior-designer').${flags}`)
+    if (typed === found[path]) throw new Error(`${path} no longer declares userData the way it did`)
+    found[path] = typed
+  }
+
+  return JSON.stringify(found)
+}
 
 const types: Record<string, string> = {
   '.js': 'text/javascript',
@@ -39,6 +75,11 @@ function libraryForProjects(): Plugin {
         response.end(kit)
       })
 
+      server.middlewares.use('/types.json', (_, response) => {
+        response.setHeader('content-type', 'application/json')
+        response.end(typesForProjects())
+      })
+
       server.middlewares.use('/three/addons', (request, response, next) => {
         const file = join(addons, normalize(decodeURIComponent(request.url?.split('?')[0] ?? '')))
         if (!file.startsWith(addons) || !existsSync(file) || !statSync(file).isFile()) return next()
@@ -51,6 +92,7 @@ function libraryForProjects(): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'three/three.js', source: shim })
       this.emitFile({ type: 'asset', fileName: 'interior-designer.js', source: kit })
+      this.emitFile({ type: 'asset', fileName: 'types.json', source: typesForProjects() })
     },
 
     writeBundle(options) {
@@ -60,8 +102,10 @@ function libraryForProjects(): Plugin {
 }
 
 export default defineConfig({
+  resolve: { alias: { typescript: 'typescript-js' } },
   plugins: [react(), libraryForProjects()],
   worker: { format: 'es' },
+  optimizeDeps: { include: ['typescript-js', 'ts-blank-space'] },
   server: { port: 5317 },
   build: { chunkSizeWarningLimit: 1200 },
 })

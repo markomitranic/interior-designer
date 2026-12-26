@@ -1,4 +1,5 @@
 import { parse, type AnyNode, type CallExpression, type ImportDeclaration, type Program, type Property, type SpreadElement } from 'acorn'
+import { strip } from '../check/checker'
 import type { Sources } from './history'
 
 const MODULE = 'interior-designer'
@@ -67,18 +68,19 @@ function listHolding(nodes: AnyNode[], call: CallExpression) {
   return null
 }
 
-function cut(items: (AnyNode | null)[], item: AnyNode): Edit {
+function cut(items: (AnyNode | null)[], item: AnyNode, end: number): Edit {
   const index = items.indexOf(item)
   const next = items[index + 1]
   const previous = items[index - 1]
   if (next) return { start: item.start, end: next.start, text: '' }
-  if (previous) return { start: previous.end, end: item.end, text: '' }
-  return { start: item.start, end: item.end, text: '' }
+  if (previous) return { start: previous.end, end, text: '' }
+  return { start: item.start, end, text: '' }
 }
 
-function removal(nodes: AnyNode[], call: CallExpression): Edit | null {
+function removal(source: string, code: string, nodes: AnyNode[], call: CallExpression): Edit | null {
   const items = listHolding(nodes, call)
-  return items && cut(items, call)
+  const typed = source.slice(call.end, call.end + code.slice(call.end).search(/\S/)).trimEnd()
+  return items && cut(items, call, call.end + typed.length)
 }
 
 function parsed(source: string) {
@@ -96,14 +98,17 @@ function lineEnd(source: string, node: AnyNode) {
 }
 
 function unimport(source: string, imported: ImportDeclaration): Edit {
-  const decide = imported.specifiers.find(specifier => specifier.local.name === 'decide')
-  if (imported.specifiers.length > 1 && decide) return cut(imported.specifiers, decide)
+  const line = source.slice(imported.start, imported.end)
+  const [names] = line.match(/(?<=\{)[^}]*(?=\})/) ?? ['']
+  const kept = names.split(',').map(name => name.trim()).filter(name => name && name !== 'decide')
+  if (kept.length) return { start: imported.start, end: imported.end, text: line.replace(names, () => ` ${kept.join(', ')} `) }
 
   return { start: imported.start, end: lineEnd(source, imported), text: '' }
 }
 
-function rewrite(source: string, decision: string, option: string) {
-  const program = parsed(source)
+async function rewrite(path: string, source: string, decision: string, option: string) {
+  const code = await strip(path, source)
+  const program = parsed(code)
   if (!program) return null
 
   const nodes = everyNode(program)
@@ -117,7 +122,7 @@ function rewrite(source: string, decision: string, option: string) {
   const build = optionIn(call, option)
   if (!build) return null
 
-  const edits: Edit[] = [(isNothing(build) && removal(nodes, call)) || { start: call.start, end: call.end, text: codeOf(source, build) }]
+  const edits: Edit[] = [(isNothing(build) && removal(source, code, nodes, call)) || { start: call.start, end: call.end, text: codeOf(source, build) }]
 
   const imported = nodes.find((node): node is ImportDeclaration => node.type === 'ImportDeclaration' && node.source.value === MODULE)
   if (imported && calls.length === 1) edits.push(unimport(source, imported))
@@ -127,9 +132,9 @@ function rewrite(source: string, decision: string, option: string) {
     .reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), source)
 }
 
-export function accept(sources: Sources, decision: string, option: string): Sources {
+export async function accept(sources: Sources, decision: string, option: string): Promise<Sources> {
   for (const [index, [path, source]] of sources.entries()) {
-    const next = source.includes(decision) ? rewrite(source, decision, option) : null
+    const next = source.includes(decision) ? await rewrite(path, source, decision, option) : null
     if (next !== null) return sources.with(index, [path, next])
   }
 

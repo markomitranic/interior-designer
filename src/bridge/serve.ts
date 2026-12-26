@@ -1,14 +1,12 @@
+import { strip } from '../check/checker'
 import { readFile, type Folder } from '../folder/files'
+import { decodePath, encodePath, isTyped } from '../paths'
 
 type Mount = { root: Folder, fallback: Folder | null, modules: Map<string, string>, asked: Map<string, string | null> }
 
 const mounts: Mount[] = []
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-
-export const decodePath = (path: string) => path.replace(/(%[0-9a-f]{2})+/gi, decodeURIComponent)
-
-export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
 export const stampOf = ({ lastModified, size }: File) => `${lastModified}:${size}`
 
@@ -26,7 +24,7 @@ async function respond(url: string) {
   mount?.asked.set(path, file ? stampOf(file) : null)
   if (!file) return { status: 404, body: `${path} is not in this project.` }
 
-  return { status: 200, body: await file.arrayBuffer() }
+  return { status: 200, body: isTyped(path) ? await strip(path, await file.text()) : await file.arrayBuffer() }
 }
 
 async function answer({ data, ports: [port] }: MessageEvent<{ path: string }>) {

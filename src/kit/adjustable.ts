@@ -3,7 +3,7 @@ import * as THREE from 'three'
 export type Field = { label: string } & (
   | { type: 'toggle', default: boolean }
   | { type: 'range', default: number, min: number, max: number, step?: number, unit?: string }
-  | { type: 'select', default: string, options: string[] }
+  | { type: 'select', default: string, options: readonly string[] }
   | { type: 'color', default: string }
   | { type: 'text', default: string }
 )
@@ -13,6 +13,14 @@ export type Fields = Record<string, Field>
 export type Value = Field['default']
 
 export type Props = Record<string, Value>
+
+type Taken<Chosen> =
+  Chosen extends { type: 'toggle' } ? boolean
+    : Chosen extends { type: 'range' } ? number
+      : Chosen extends { type: 'select', options: readonly (infer Option)[] } ? Option
+        : string
+
+export type PropsOf<Wanted extends Fields> = { [Key in keyof Wanted]: Taken<Wanted[Key]> }
 
 type Build = (props: Props) => THREE.Object3D
 
@@ -42,8 +50,6 @@ function fits(field: Field, value: unknown) {
 
 function check(fields: Fields) {
   for (const [key, field] of Object.entries(fields)) {
-    if (!Object.hasOwn(takes, field.type)) throw new Error(`The field “${key}” has the type “${field.type}”, but a type is one of ${Object.keys(takes).join(', ')}.`)
-    if (!field.label) throw new Error(`The field “${key}” needs a label, the words the person reads.`)
     if (!fits(field, field.default)) throw new Error(`The default of the field “${key}” must be ${takes[field.type]}.`)
   }
 }
@@ -53,12 +59,14 @@ const filled = (fields: Fields, props: Props): Props =>
 
 function make(build: Build, props: Props): Made {
   const built = build({ ...props })
-  if (!built?.isObject3D) throw new Error('The function given to adjustable must return a THREE.Object3D. It can’t be async: load files at the top of the module.')
   if (built.parent) throw new Error('The function given to adjustable must make a new object every time it runs.')
   return { props, built }
 }
 
-export function adjustable(fields: Fields, build: Build) {
+export const keysOf = <Kept extends object>(list: Kept) => Object.keys(list) as Extract<keyof Kept, string>[]
+
+export function adjustable<const Wanted extends Fields>(fields: Wanted, typed: (props: PropsOf<Wanted>) => THREE.Object3D) {
+  const build = typed as Build
   check(fields)
   const plain = make(build, filled(fields, {}))
   const { built } = plain

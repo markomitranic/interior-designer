@@ -1,5 +1,4 @@
-import { listFiles, readFile, type Folder, type ProjectFile } from '../folder/files'
-import type { Seen } from './watch'
+import { CHECK_REQUEST, listFiles, LOOK_REQUEST, readFile, type Folder, type ProjectFile } from '../folder/files'
 
 type Stamps = Map<string, string>
 
@@ -10,14 +9,9 @@ const stampsOf = (files: ProjectFile[]): Stamps => new Map(files.map(({ path, fi
 const differences = (before: Stamps, after: Stamps) =>
   [...new Set([...before.keys(), ...after.keys()])].filter(path => before.get(path) !== after.get(path))
 
-const LOOK_REQUEST = '.studio/look.json'
-const EDITING = '.studio/editing'
-const FORGOTTEN_AFTER = 180_000
-
 async function filesOf(folder: Folder) {
-  const look = await readFile(folder, LOOK_REQUEST).then(file => [{ path: LOOK_REQUEST, file }], () => [])
-  const lock = await readFile(folder, EDITING).then(file => Date.now() - file.lastModified < FORGOTTEN_AFTER ? [{ path: EDITING, file }] : [], () => [])
-  return [...await listFiles(folder), ...look, ...lock]
+  const requests = await Promise.all([LOOK_REQUEST, CHECK_REQUEST].map(path => readFile(folder, path).then(file => [{ path, file }], () => [])))
+  return [...await listFiles(folder), ...requests.flat()]
 }
 
 onmessage = async ({ data: folder }: MessageEvent<Folder>) => {
@@ -30,7 +24,7 @@ onmessage = async ({ data: folder }: MessageEvent<Folder>) => {
 
     if (!differences(previous, current).length) {
       const changed = differences(known, current)
-      if (changed.length) postMessage({ changed, isEditing: current.has(EDITING) } satisfies Seen)
+      if (changed.length) postMessage(changed)
       known = current
     }
 

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { clickCentre, note, openProject, scene } from './folder'
 
 const room = {
-  'scene.js': scene(`
+  'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
 const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8).translate(0, -0.05, 0), material)
 floor.name = 'Floor'
@@ -10,7 +10,7 @@ floor.name = 'Floor'
 const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.74, 0.8).translate(0, 0.37, 0), material)
 table.name = 'Table 120×80'
 
-const wall = (name, [x, z]) => {
+const wall = (name: string, [x, z]: [number, number]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 2.5, 0.1), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)
@@ -140,7 +140,7 @@ test('Measure and Note have their own cursors, also while a model builds, and on
   await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 31, crosshair$/)
   await expect(crosshair).toBeHidden()
 
-  await project.write('scene.js', room['scene.js'].replace(/^import .*$/m, line => `${line}\nawait new Promise(done => setTimeout(done, 1500))`))
+  await project.write('scene.ts', room['scene.ts'].replace(/^import .*$/m, line => `${line}\nawait new Promise(done => setTimeout(done, 1500))`))
   await expect(page.locator('.overlays')).toHaveClass(/building/)
   await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 31, crosshair$/)
 
@@ -183,10 +183,10 @@ test('3D and 2D switch between perspective and floor plan', async ({ page }) => 
 
 test('Zoom to fit frames the whole plot', async ({ page }) => {
   const project = await openProject(page, 'Zoom to fit', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
 const lawn = new THREE.Mesh(new THREE.BoxGeometry(30, 0.1, 30).translate(0, -0.05, 0), material)
-const wall = (name, [x, z]) => {
+const wall = (name: string, [x, z]: [number, number]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 2.5, 0.1), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)

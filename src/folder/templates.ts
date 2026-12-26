@@ -2,10 +2,11 @@ import { readLayout, without, writeLayout } from '../studio/layout'
 import type { Sources } from '../studio/history'
 import { writeTapes } from '../studio/tapes'
 import { readText, removeEntry, writeFile, type Folder } from './files'
+import check from './check.sh?raw'
 import listen from './listen.sh?raw'
 import say from './say.sh?raw'
 
-const sources = import.meta.glob<string>('../demo/**/*.{js,json,md}', { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>('../demo/**/*.{ts,json,md}', { query: '?raw', import: 'default', eager: true })
 const assets = import.meta.glob<string>('../demo/**/*.{jpg,png,webp,glb}', { query: '?url', import: 'default', eager: true })
 
 const pathOf = (source: string) => source.slice('../demo/'.length)
@@ -35,8 +36,9 @@ export async function copyStarter(folder: Folder) {
   await copyDemo(folder)
   await removeEntry(folder, 'notes')
 
-  const demo: Sources = [['scene.js', await readText(folder, 'scene.js')]]
-  const [[path, scene]] = Object.entries(picked).reduce((code, [decision, option]) => accept(code, decision, option), demo)
+  let code: Sources = [['scene.ts', await readText(folder, 'scene.ts')]]
+  for (const [decision, option] of Object.entries(picked)) code = await accept(code, decision, option)
+  const [[path, scene]] = code
   await writeFile(folder, path, scene)
   await writeLayout(folder, without((await readLayout(folder)).layout, leftOut))
 }
@@ -47,6 +49,7 @@ export async function resetGuide(folder: Folder) {
 
   await writeFile(folder, 'AGENTS.md', await response.text())
   await writeFile(folder, 'CLAUDE.md', '@AGENTS.md\n')
+  await writeFile(folder, '.studio/check', check)
   await writeFile(folder, '.studio/listen', listen)
   await writeFile(folder, '.studio/say', say)
 }

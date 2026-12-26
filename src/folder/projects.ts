@@ -1,7 +1,7 @@
 import { readChoices, writeChoices } from '../studio/choices'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { deactivateUnknown } from '../studio/todos'
-import { hasPermission, listFiles, MANIFEST, readFile, readText, writeFile, type Folder } from './files'
+import { hasPermission, listFiles, MANIFEST, readText, writeFile, type Folder } from './files'
 import { findRecent, listRecents, rememberRecent } from './recents'
 import { copyDemo, copyStarter, resetGuide, sampleWords } from './templates'
 
@@ -18,21 +18,17 @@ const agentSettings = [
 
 const clutter = ['.DS_Store', '.localized', 'Thumbs.db', 'desktop.ini']
 
-const has = (folder: Folder, path: string) => readFile(folder, path).then(() => true, () => false)
-
 async function isMarked(folder: Folder) {
   const manifest = await readText(folder, MANIFEST).then(JSON.parse).catch(() => null)
   return typeof manifest?.version === 'number'
 }
-
-const isFromBeforeManifests = async (folder: Folder) => await has(folder, 'scene.js') && await has(folder, '.studio/status.json')
 
 export async function recognise(folder: Folder): Promise<Found> {
   const names: string[] = []
   for await (const name of folder.keys()) if (!clutter.includes(name)) names.push(name)
 
   if (!names.length) return 'empty'
-  return await isMarked(folder) || await isFromBeforeManifests(folder) ? 'project' : 'other'
+  return await isMarked(folder) ? 'project' : 'other'
 }
 
 export const isKnown = async (folder: Folder) => Boolean(await findRecent(folder))

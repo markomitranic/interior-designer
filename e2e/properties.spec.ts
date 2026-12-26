@@ -4,7 +4,7 @@ import { clickCentre, middleOfPicture, openProject, scene, type Files, type Proj
 const cabinet = scene(`
 import { adjustable } from 'interior-designer'
 
-const box = (size, color) => new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
+const box = (size: THREE.Vector3Tuple, color: string) => new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color }))
 
 const floor = box([10, 0.1, 10], '#ffffff')
 floor.name = 'Floor'
@@ -33,7 +33,7 @@ export default new THREE.Group().add(floor, cabinet)
 const placed = (props?: object) => JSON.stringify({ objects: { Cabinet: { at: [0, 0, 0], turn: 0 } }, groups: {}, ...props })
 
 const open = async (page: Page, name: string, files: Files = {}) => {
-  const project = await openProject(page, name, { 'scene.js': cabinet, 'layout.json': placed(), ...files })
+  const project = await openProject(page, name, { 'scene.ts': cabinet, 'layout.json': placed(), ...files })
   await project.rendered()
   return project
 }
@@ -140,10 +140,10 @@ test('a value the agent’s code fails on leaves the object as it was and tells 
 
 test('a field that makes no sense stops the model and names the field', async ({ page }) => {
   const project = await open(page, 'Misdefined')
-  const status = await project.edit('scene.js', cabinet.replace('default: 100, min: 100', 'default: 50, min: 100'))
+  const status = await project.edit('scene.ts', cabinet.replace('default: 100, min: 100', 'default: 50, min: 100'))
 
   expect(status.ok).toBe(false)
-  expect(status.error).toMatchObject({ file: 'scene.js', message: expect.stringContaining('“width”') })
+  expect(status.errors[0]).toMatchObject({ file: 'scene.ts', message: expect.stringContaining('“width”') })
 })
 
 test('a close-up can try other values without changing the person’s', async ({ page }) => {
@@ -166,7 +166,7 @@ test('a close-up can try other values without changing the person’s', async ({
 
 test('something fixed in place has properties too, and stays where it is', async ({ page }) => {
   const project = await open(page, 'Fixed', {
-    'scene.js': cabinet.replace('export default', 'cabinet.position.set(0.2, 0, 0.1)\nexport default'),
+    'scene.ts': cabinet.replace('export default', 'cabinet.position.set(0.2, 0, 0.1)\nexport default'),
     'layout.json': '{ "objects": {}, "groups": {} }',
   })
   await clickCentre(page)
@@ -177,7 +177,7 @@ test('something fixed in place has properties too, and stays where it is', async
 })
 
 test('an object without fields has no form', async ({ page }) => {
-  const project = await openProject(page, 'Plain', { 'scene.js': scene(`
+  const project = await openProject(page, 'Plain', { 'scene.ts': scene(`
 const block = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshStandardMaterial())
 block.name = 'Block'
 block.userData.type = 'fixture'
@@ -190,15 +190,8 @@ export default new THREE.Group().add(block, new THREE.PointLight())
   await expect(properties(page)).toHaveCount(0)
 })
 
-test('how far a lamp was dimmed before properties existed becomes its brightness', async ({ page }) => {
-  const lamp = cabinet.replace("width: { type: 'range', label: 'Width', default: 100, min: 100, max: 300, step: 10, unit: 'cm' }", "brightness: { type: 'range', label: 'Brightness', default: 100, min: 0, max: 100, unit: '%' }").replace('width / 100', '1')
-  await open(page, 'Older', { 'scene.js': lamp.replace('({ width,', '({ brightness,'), 'layout.json': placed({ lights: { Cabinet: 0.35 } }) })
-  await clickCentre(page)
-
-  await expect(properties(page).getByRole('slider', { name: 'Brightness' })).toHaveValue('35')
-})
 test('a door’s own fill can have properties, and the door keeps its name and place', async ({ page }) => {
-  const project = await openProject(page, 'Door', { 'scene.js': scene(`
+  const project = await openProject(page, 'Door', { 'scene.ts': scene(`
 import { adjustable, house } from 'interior-designer'
 
 const swinging = () => adjustable({
@@ -228,10 +221,10 @@ export default house({
 test('the example in the agents’ guide works as written', async ({ page }) => {
   await page.goto('/')
   const guide = await page.evaluate(() => fetch('/llms.txt').then(response => response.text()))
-  const example = guide.split('## Making an object')[1].match(/```js\n([\s\S]*?)```/)![1]
+  const example = guide.split('## Making an object')[1].match(/```ts\n([\s\S]*?)```/)![1]
   const project = await openProject(page, 'Guide', {
-    'furniture/side-table.js': example,
-    'scene.js': scene(`import { sideTable } from './furniture/side-table.js'\nexport default new THREE.Group().add(sideTable())`),
+    'furniture/side-table.ts': example,
+    'scene.ts': scene(`import { sideTable } from './furniture/side-table.ts'\nexport default new THREE.Group().add(sideTable())`),
     'layout.json': JSON.stringify({ objects: { 'Side table Ø55': { at: [0, 0, 0], turn: 0 } }, groups: {}, props: { 'Side table Ø55': { height: 64 } } }),
   })
   const status = await project.rendered()

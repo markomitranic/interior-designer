@@ -5,7 +5,7 @@ import { dismissMovingHint, lockPointerInPage, middleOfPicture, note, openProjec
 test.beforeEach(({ page }) => lockPointerInPage(page))
 
 const room = scene(`
-const wall = (name, [width, depth], [x, z], color) => {
+const wall = (name: string, [width, depth]: [number, number], [x, z]: [number, number], color: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 3, depth), new THREE.MeshBasicMaterial({ color }))
   mesh.name = name
   mesh.position.set(x, 1.5, z)
@@ -57,7 +57,7 @@ async function leave(page: Page) {
 }
 
 async function openInView(page: Page, name: string, model = room) {
-  const project = await openProject(page, name, { 'scene.js': model })
+  const project = await openProject(page, name, { 'scene.ts': model })
   await project.rendered()
   await enter(page)
   return project
@@ -83,11 +83,11 @@ async function shows(page: Page, colour: 'red' | 'green' | 'blue') {
 const cornerNote = note('a', 'Look here', { at: [2, 0, 1], object: 'Floor' })
 
 const pinned = {
-  'scene.js': room,
+  'scene.ts': room,
 }
 
 test('View from 2D goes straight into first person in the whole house, and a click goes straight back to Edit and its dollhouse', async ({ page }) => {
-  const project = await openProject(page, 'Stepping in', { 'scene.js': room })
+  const project = await openProject(page, 'Stepping in', { 'scene.ts': room })
   await project.rendered()
 
   await mode(page, 'View').click()
@@ -109,7 +109,7 @@ test('View from 2D goes straight into first person in the whole house, and a cli
 })
 
 test('a right click goes into View, and either button goes back to Edit', async ({ page }) => {
-  const project = await openProject(page, 'Right clicking', { 'scene.js': room })
+  const project = await openProject(page, 'Right clicking', { 'scene.ts': room })
   await project.rendered()
   const walking = page.getByTestId('walking')
   await page.mouse.move(500, 400)
@@ -130,7 +130,7 @@ test('a right click goes into View, and either button goes back to Edit', async 
 })
 
 test('a right drag pans, also on the selected piece, and stays in Edit', async ({ page }) => {
-  const project = await openProject(page, 'Right dragging', { 'scene.js': room })
+  const project = await openProject(page, 'Right dragging', { 'scene.ts': room })
   await project.rendered()
   await page.mouse.click(500, 400)
   await expect(page.getByTestId('details')).toContainText('Rug')
@@ -165,7 +165,7 @@ test('View shows only the key hints and the height, and the side arrows do nothi
 })
 
 test('a double click on View does not fall straight back out', async ({ page }) => {
-  const project = await openProject(page, 'Double clicking', { 'scene.js': room })
+  const project = await openProject(page, 'Double clicking', { 'scene.ts': room })
   await project.rendered()
 
   await mode(page, 'View').dblclick()
@@ -192,7 +192,7 @@ test('View from the plan steps into the nearest part of the room after flying pa
 })
 
 test('View from above comes down to eye height on the floor you are on, and shows the walls whatever they are set to', async ({ page }) => {
-  const project = await openProject(page, 'Coming down', { 'scene.js': roofed })
+  const project = await openProject(page, 'Coming down', { 'scene.ts': roofed })
   await project.rendered()
   await dismissMovingHint(page)
   await togglePlan(page)
@@ -209,7 +209,7 @@ test('View from above comes down to eye height on the floor you are on, and show
 })
 
 test('View from far above an upper floor comes down to that floor', async ({ page }) => {
-  const project = await openProject(page, 'Upstairs', { 'scene.js': twoStoreys })
+  const project = await openProject(page, 'Upstairs', { 'scene.ts': twoStoreys })
   await project.rendered()
   await togglePlan(page)
   await page.getByRole('button', { name: '1st' }).click()
@@ -264,7 +264,7 @@ test('in View the mouse alone looks around, and Esc goes back to Edit without lo
 })
 
 test('going into View lets go of what was selected', async ({ page }) => {
-  const project = await openProject(page, 'Letting go', { 'scene.js': room })
+  const project = await openProject(page, 'Letting go', { 'scene.ts': room })
   await project.rendered()
   await page.mouse.click(500, 400)
   await expect(page.getByTestId('details')).toContainText('Rug')
@@ -276,7 +276,7 @@ test('going into View lets go of what was selected', async ({ page }) => {
 
 test('the height slider starts at 175 cm tall, and lowering it puts you under what you were looking over', async ({ page }) => {
   const project = await openProject(page, 'Height', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(12, 0.02, 12), new THREE.MeshBasicMaterial({ color: '#00ff00' }))
 shelf.name = 'Shelf at 100 cm'
 shelf.position.y = 1
@@ -319,7 +319,7 @@ export default new THREE.Group().add(floor, shelf)
 })
 
 test('nobody gets shorter than 15 cm, with the slider or with the keys', async ({ page }) => {
-  const project = await openProject(page, 'Low', { 'scene.js': room })
+  const project = await openProject(page, 'Low', { 'scene.ts': room })
   await project.rendered()
   await enter(page)
   await leave(page)
@@ -395,7 +395,7 @@ test('a render from View can be cancelled back to the camera, finished, and clos
 })
 
 const twoStoreys = scene(`
-const slab = (name, level, top) => {
+const slab = (name: string, level: number, top: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 12).translate(0, top - 0.15, 0), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.userData.level = level

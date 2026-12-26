@@ -75,9 +75,9 @@ test('long freezes don’t count as slow', () => {
 })
 
 test('clicking the meter lets you pick a level, which shows at once and is remembered', async ({ page }) => {
-  const project = await openProject(page, 'Meter', { 'scene.js': scene(`
+  const project = await openProject(page, 'Meter', { 'scene.ts': scene(`
 const paint = new THREE.MeshStandardMaterial()
-const block = (size, at) => {
+const block = (size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), paint)
   mesh.position.set(...at)
   return mesh
@@ -119,8 +119,8 @@ export default new THREE.Group().add(block([4, 0.1, 4], [0, 0, 0]), block([1, 1,
 })
 
 test('nothing casts a shadow at Minimal, and the shadows come back with the next level', async ({ page }) => {
-  const project = await openProject(page, 'Shade', { 'scene.js': scene(`
-const slab = (y, material) => {
+  const project = await openProject(page, 'Shade', { 'scene.ts': scene(`
+const slab = (y: number, material: THREE.Material) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), material)
   mesh.position.y = y
   return mesh

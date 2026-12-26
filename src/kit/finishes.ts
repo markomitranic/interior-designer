@@ -53,11 +53,7 @@ async function finish(on: Shelf, kind: string, name: string, spec: FinishSpec): 
   return { name, on, material, isPaint: kind === 'Paint' && !spec.material && !spec.texture, about: { kind, note: spec.note, facts, links: spec.links } }
 }
 
-export async function finishes(sides: Partial<Record<Shelf, Record<string, Record<string, FinishSpec>>>>) {
-  const { walls = {}, floors = {}, ...rest } = sides
-  const [stray] = Object.keys(rest)
-  if (stray) throw new Error(`finishes takes walls and floors, not “${stray}”. Put it under one of them, by kind and then by name.`)
-
+export async function finishes({ walls = {}, floors = {} }: Partial<Record<Shelf, Record<string, Record<string, FinishSpec>>>>) {
   return Promise.all(Object.entries({ walls, floors }).flatMap(([on, kinds]) => {
     const named = Object.entries(kinds).flatMap(([kind, specs]) => Object.entries(specs).map(([name, spec]) => ({ kind, name, spec })))
     const twice = named.find(({ name }, index) => named.findIndex(other => other.name === name) !== index)

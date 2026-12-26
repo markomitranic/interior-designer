@@ -38,7 +38,7 @@ table.userData.about = ${JSON.stringify(about)}
 export default new THREE.Group().add(table)
 `)
 
-const files = { 'scene.js': room(), 'layout.json': JSON.stringify({ objects: { Table: { at: [0, 0, 0], turn: 0 } } }) }
+const files = { 'scene.ts': room(), 'layout.json': JSON.stringify({ objects: { Table: { at: [0, 0, 0], turn: 0 } } }) }
 
 test.use({ timezoneId: 'Europe/Copenhagen' })
 
@@ -80,7 +80,7 @@ test('a product picked from IKEA goes to the agent, and waits in the library unt
   await project.write(`notes/${note}/2-ai.md`, 'Which side should it open to?')
   await expect(awaited).toContainText('Answered')
 
-  await project.edit('scene.js', room({ facts: { Article: '095.030.11' } }))
+  await project.edit('scene.ts', room({ facts: { Article: '095.030.11' } }))
   await expect(awaited).toHaveCount(0)
 })
 

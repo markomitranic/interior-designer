@@ -5,13 +5,13 @@ const roomWith = (glass: string) => scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
 silver.userData.mirror = true
 
-const block = (name, size, at, material) => {
+const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple, material: THREE.Material) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material)
   mesh.name = name
   mesh.position.set(...at)
   return mesh
 }
-const paint = color => new THREE.MeshBasicMaterial({ color })
+const paint = (color: string) => new THREE.MeshBasicMaterial({ color })
 
 const mirror = ${glass}
 mirror.name = 'Mirror'
@@ -38,7 +38,7 @@ async function middleFrom(page: Page, project: Project, from: number[]) {
 }
 
 test('a mirror shows what stands in front of it, on the side a real one would', async ({ page }) => {
-  const project = await openProject(page, 'Mirror', { 'scene.js': roomWith(glass) })
+  const project = await openProject(page, 'Mirror', { 'scene.ts': roomWith(glass) })
   expect((await project.rendered()).logs).toEqual([])
 
   const fromTheLeft = await middleFrom(page, project, [-1, 1.5, 2])
@@ -53,7 +53,7 @@ test('a mirror shows what stands in front of it, on the side a real one would', 
 })
 
 test('the person sees the reflection on screen, and still does once the picture settles, but not at Minimal', async ({ page }) => {
-  const project = await openProject(page, 'Hall mirror', { 'scene.js': scene(`
+  const project = await openProject(page, 'Hall mirror', { 'scene.ts': scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
 silver.userData.mirror = true
 const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.004), silver)
@@ -77,7 +77,7 @@ export default new THREE.Group().add(mirror, room)
 })
 
 test('the agent hears about a mirror that isn’t flat', async ({ page }) => {
-  const project = await openProject(page, 'Ball', { 'scene.js': roomWith('new THREE.Mesh(new THREE.SphereGeometry(0.5), silver)') })
+  const project = await openProject(page, 'Ball', { 'scene.ts': roomWith('new THREE.Mesh(new THREE.SphereGeometry(0.5), silver)') })
   const { logs } = await project.rendered()
   expect(logs).toEqual([{ level: 'warn', text: expect.stringContaining('part of “Mirror” that has it is curved') }])
 })

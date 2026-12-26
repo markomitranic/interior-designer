@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import type { HeldBy } from '../kit/flags'
 import { adjust, another, discard, isAdjustable } from '../kit/adjustable'
 import { placement, type Layout, type Placement } from '../studio/layout'
 import { aboutOf, type About } from './about'
 import { footOf, isShown, shade, sizeOf } from './bounds'
 import { isOption } from './decisions'
-import { guessHeldBy, saysHeldBy, type HeldBy } from './held'
+import { guessHeldBy, saysHeldBy } from './held'
 import { levelOf, storeyAt, type Storey } from './levels'
 import { typeOf } from './types'
 

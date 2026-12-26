@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { folder, note, openProject, scene, togglePlan, type Files } from './folder'
 
 const spots = {
-  'scene.js': scene(`
-const block = (name, size, at) => {
+  'scene.ts': scene(`
+const block = (name: string, size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.set(...at)
@@ -116,7 +116,7 @@ test('the ruler catches corners and edges near the pointer, and Ctrl lets go of 
 
 test('in 3D the ruler catches the corners of a piece with rounded edges', async ({ page }) => {
   await openSpots(page, 'Catching corners in 3D', {
-    'scene.js': `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'\n${spots['scene.js'].replace('THREE.BoxGeometry(...size)', 'RoundedBoxGeometry(...size, 4, 0.01)')}`,
+    'scene.ts': `import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'\n${spots['scene.ts'].replace('THREE.BoxGeometry(...size)', 'RoundedBoxGeometry(...size, 4, 0.01)')}`,
   })
   await page.keyboard.press('m')
   const { at } = await planOf(page)
@@ -246,7 +246,7 @@ test('clicking a tape’s label brings up an X that removes only that one, and U
 
 test('a tape shows only on the floor it was placed on', async ({ page }) => {
   await openSpots(page, 'Measuring a floor', {
-    'scene.js': spots['scene.js'].replace('  mesh.position.set(...at)\n', '  mesh.position.set(...at)\n  mesh.userData.level = name === "Table" ? 1 : 0\n'),
+    'scene.ts': spots['scene.ts'].replace('  mesh.position.set(...at)\n', '  mesh.position.set(...at)\n  mesh.userData.level = name === "Table" ? 1 : 0\n'),
   })
 
   await page.keyboard.press('m')

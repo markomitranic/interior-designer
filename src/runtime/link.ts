@@ -1,5 +1,7 @@
-import { addressOf, decodePath, encodePath, mount, numberIn, stampOf } from '../bridge/serve'
-import { listFiles, readText, type Folder } from '../folder/files'
+import { addressOf, mount, numberIn, stampOf } from '../bridge/serve'
+import { strip } from '../check/checker'
+import { listFiles, type Folder } from '../folder/files'
+import { resolve } from '../paths'
 import { detailsOf, isCollection, isRecord, isSame } from './details'
 import { isLocal, readSource, type Imported, type Source, type Unit } from './units'
 
@@ -11,11 +13,7 @@ type Made = { number: number, unit: Unit, line: number, asked: Map<string, strin
 
 type Found = { unit: Unit, name: string } | Imported
 
-const SCENE = 'scene.js'
-
 const quoted = (text: string) => JSON.stringify(text)
-
-const resolve = (from: string, to: string) => decodePath(new URL(to, `http://project/${encodePath(from)}`).pathname.slice(1))
 
 const assetsIn = (asked: Made['asked']) => [...asked].flatMap(([path, stamp]) => stamp ? [path] : [])
 
@@ -84,7 +82,7 @@ export function createLinker(root: Folder) {
     }
   }
 
-  async function readAll() {
+  async function readAll(texts: Map<string, string>, entries: string[]) {
     const sources = new Map<string, Source>()
     const visited = new Set<string>()
 
@@ -92,20 +90,21 @@ export function createLinker(root: Folder) {
       if (visited.has(path)) return
       visited.add(path)
 
-      const text = await readText(root, path)
+      const text = texts.get(path.normalize())
+      if (text === undefined) throw new Error(`${path} isn’t there`)
       const last = parsed.get(path)
-      const source = last?.text === text ? last : readSource(path, text)
+      const source = last?.text === text ? last : readSource(path, text, await strip(path, text))
       parsed.set(path, source)
       sources.set(path, source)
       await Promise.all(source.from.filter(isLocal).map(from => visit(resolve(path, from))))
     }
 
-    await visit(SCENE)
+    await Promise.all(entries.map(visit))
     return sources
   }
 
-  async function link() {
-    const [sources] = await Promise.all([readAll(), forgetStale()])
+  async function link(texts: Map<string, string>, entries: string[]) {
+    const [sources] = await Promise.all([readAll(texts, entries), forgetStale()])
     secretive = [...sources.values()].flatMap(({ secretive }) => secretive)
     const { follow, find, all } = namesOf(sources)
     const linked = new Map<Unit, Made | null>()
@@ -185,16 +184,17 @@ export function createLinker(root: Folder) {
       return [...loads, ...others, ...names, 'export{};'].join('')
     }
 
-    const { text, from } = sources.get(SCENE)!
-    const doors = from.filter(isLocal).map(from => resolve(SCENE, from)).map(path => [path, door(path)] as const)
-    const { number, asked } = mount(root, { modules: new Map([[SCENE, text], ...doors]) })
+    const behindDoors = new Set(entries.flatMap(entry => sources.get(entry)!.from.filter(isLocal).map(from => resolve(entry, from))))
+    const doors = [...behindDoors].filter(path => !entries.includes(path)).map(path => [path, door(path)] as const)
+    const whole = entries.map(entry => [entry, sources.get(entry)!.code] as const)
+    const { number, asked } = mount(root, { modules: new Map([...whole, ...doors]) })
     const used = [...linked.values()].flatMap(module => module ?? [])
 
     return {
       number,
       used,
       reused: new Set(used.filter(({ read }) => read)),
-      waits: /\b(async|await|Promise)\b|\.then\b/.test(text),
+      waits: /\b(async|await|Promise)\b|\.then\b/.test(sources.get(entries[0])!.code),
       settings: () => used.flatMap(({ unit, read }) => unit.isLive && read ? Object.values(read()).filter(value => Object(value) !== value) : []),
       served: () => new Set([...sources.keys(), ...assetsIn(asked), ...used.flatMap(({ asked }) => assetsIn(asked))]),
     }

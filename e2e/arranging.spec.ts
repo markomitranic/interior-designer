@@ -2,17 +2,20 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openLibrary, openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
+import type { HeldBy } from 'interior-designer'
+
+declare global { var builds: number | undefined }
 globalThis.builds = (globalThis.builds ?? 0) + 1
 
 const material = new THREE.MeshStandardMaterial()
-const piece = (name, [width, height, depth], heldBy = 'floor') => {
+const piece = (name: string, [width, height, depth]: THREE.Vector3Tuple, heldBy: HeldBy = 'floor') => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(0, height / 2, 0), material)
   mesh.name = name
   mesh.userData.heldBy = heldBy
   return mesh
 }
 
-const wall = (name, [width, depth], [x, z]) => {
+const wall = (name: string, [width, depth]: [number, number], [x, z]: [number, number]) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 2.5, depth), material)
   mesh.name = name
   mesh.position.set(x, 1.25, z)
@@ -55,14 +58,14 @@ async function drag(page: Page, from: { x: number, y: number }, by: { x: number,
 }
 
 async function open(page: Page, name: string) {
-  const project = await openProject(page, name, { 'scene.js': room, 'layout.json': layoutOf() })
+  const project = await openProject(page, name, { 'scene.ts': room, 'layout.json': layoutOf() })
   await project.rendered()
   return project
 }
 
 test('a piece the agent placed in layout.json stands there, and an entry that matches nothing is reported', async ({ page }) => {
   const project = await openProject(page, 'Placing', {
-    'scene.js': room,
+    'scene.ts': room,
     'layout.json': JSON.stringify({
       objects: {
         'Table 120×80': { at: [0, 0, 0], turn: 0 },
@@ -90,7 +93,7 @@ test('dragging the selected piece in the plan moves it, and layout.json says whe
   expect(objects['Table 120×80'].at[2]).toBeCloseTo(0, 2)
   expect(objects['Table 120×80'].turn).toBe(0)
   expect(objects['Stool 40×40']).toEqual({ at: [1.2, 0, 1.2], turn: 0 })
-  expect(await project.read('scene.js')).toBe(room)
+  expect(await project.read('scene.ts')).toBe(room)
 })
 
 test('a piece the agent moves while the person drags another one keeps its new place', async ({ page }) => {
@@ -149,7 +152,7 @@ test('dragging the selected piece with Alt turns it where it stands', async ({ p
 })
 
 test('turning snaps a crooked piece to 15° directions, and holding Ctrl frees it', async ({ page }) => {
-  const project = await openProject(page, 'Snapping', { 'scene.js': room, 'layout.json': layoutOf().replace('"turn": 0', '"turn": 7') })
+  const project = await openProject(page, 'Snapping', { 'scene.ts': room, 'layout.json': layoutOf().replace('"turn": 0', '"turn": 7') })
   await project.rendered()
   const middle = await centre(page)
   const label = page.locator('.reading')
@@ -248,7 +251,7 @@ test('clicking a handle picks the piece up until the next click, and Esc puts it
 
 test('in 3D a picture moves along its wall and up or down, a table only across the floor, and a vase onto what is under it', async ({ page }) => {
   const project = await openProject(page, 'Planes', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Vase Ø10', [0.1, 0.3, 0.1], 'surface'),\n  piece('Table"),
+    'scene.ts': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Vase Ø10', [0.1, 0.3, 0.1], 'surface'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
@@ -373,7 +376,7 @@ test('shift-click selects more pieces, and grouped pieces are selected and moved
 
 test('double-clicking a piece of a group in the plan selects that piece alone', async ({ page }) => {
   const project = await openProject(page, 'Into a group', {
-    'scene.js': room,
+    'scene.ts': room,
     'layout.json': layoutOf().replace('"groups": {}', '"groups": { "Corner": ["Table 120×80", "Stool 40×40"] }'),
   })
   await project.rendered()
@@ -389,10 +392,10 @@ test('double-clicking a piece of a group in the plan selects that piece alone', 
 
 test('keeping an option takes the pieces of the other options out of layout.json, and Undo puts them back', async ({ page }) => {
   const project = await openProject(page, 'Accepting a piece', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 import { decide } from 'interior-designer'
 
-const piece = (name, width) => {
+const piece = (name: string, width: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.45, 0.4), new THREE.MeshStandardMaterial())
   mesh.name = name
   return mesh
@@ -465,7 +468,7 @@ test('the page draws the whole crosshair, and the system takes over before a bui
   await expect(stage).toHaveCSS('cursor', 'none')
   await expect(lines).toBeVisible()
 
-  await project.write('scene.js', `await new Promise(done => setTimeout(done, 1500))\n${room.replace(/^(import .*\n)/, '')}`.replace(/^/, "import * as THREE from 'three'\n"))
+  await project.write('scene.ts', `await new Promise(done => setTimeout(done, 1500))\n${room.replace(/^(import .*\n)/, '')}`.replace(/^/, "import * as THREE from 'three'\n"))
   await expect(stage).toHaveCSS('cursor', /^url\(.*\) 16 16, crosshair$/)
   await expect(lines).toBeHidden()
 
@@ -532,7 +535,7 @@ test('holding Ctrl moves a piece into a wall without being held', async ({ page 
 
 test('a chair under a table is only a collision where the two really touch', async ({ page }) => {
   const project = await openProject(page, 'Under the table', {
-    'scene.js': room.replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  desk(),").replace('const room = new', `const desk = () => {
+    'scene.ts': room.replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  desk(),").replace('const room = new', `const desk = () => {
   const group = new THREE.Group()
   group.name = 'Table 120×80'
   const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.8), material)
@@ -559,9 +562,9 @@ const room = new`),
 test('what stands on a shelf is no collision, whichever of the two is selected', async ({ page }) => {
   const shelves = (at: number[]) => JSON.stringify({ objects: { 'Bookcase 100×200': { at: [0, 0, 0], turn: 0 }, 'Vase Ø12': { at, turn: 0 } }, groups: {} })
   const project = await openProject(page, 'On a shelf', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
-const box = ([width, height, depth], [x, y, z]) => {
+const box = ([width, height, depth]: THREE.Vector3Tuple, [x, y, z]: THREE.Vector3Tuple) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material)
   mesh.position.set(x, y, z)
   return mesh
@@ -594,9 +597,9 @@ export default new THREE.Group().add(bookcase, vase)
 test('a cable that hangs clear behind a cabinet is no collision, and one that runs through it is', async ({ page }) => {
   const lampAt = (z: number) => JSON.stringify({ objects: { 'Cabinet 100×40': { at: [0, 0, 0], turn: 0 }, 'Lamp Ø20': { at: [0, 0.6, z], turn: 0 } }, groups: {} })
   const project = await openProject(page, 'A cable', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const material = new THREE.MeshStandardMaterial()
-const box = ([width, height, depth], [x, y, z]) => new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(x, y, z), material)
+const box = ([width, height, depth]: THREE.Vector3Tuple, [x, y, z]: THREE.Vector3Tuple) => new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(x, y, z), material)
 
 const cabinet = box([1, 0.6, 0.4], [0, 0.3, 0])
 cabinet.name = 'Cabinet 100×40'
@@ -619,7 +622,7 @@ export default new THREE.Group().add(cabinet, lamp)
 
 test('fixtures never report a collision: only furniture does', async ({ page }) => {
   const project = await openProject(page, 'Fixtures', {
-    'scene.js': room.replace("const room = new", `const counter = piece('Kitchen counter', [1, 0.9, 0.6])
+    'scene.ts': room.replace("const room = new", `const counter = piece('Kitchen counter', [1, 0.9, 0.6])
 counter.position.set(1.6, 0, 0)
 counter.userData.type = 'fixture'
 const room = new`).replace("  piece('Table", "  counter,\n  piece('Table"),
@@ -637,7 +640,7 @@ const room = new`).replace("  piece('Table", "  counter,\n  piece('Table"),
 
 test('a thin piece pushed into a wall stays where it is put', async ({ page }) => {
   const project = await openProject(page, 'Thin piece', {
-    'scene.js': room.replaceAll(', 0.1], [0, -2.05]', ', 0.6], [0, -2.3]').replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  piece('Table 120×80', [1.2, 0.74, 0.8]),\n  piece('Board 60×4', [0.6, 0.8, 0.04]),"),
+    'scene.ts': room.replaceAll(', 0.1], [0, -2.05]', ', 0.6], [0, -2.3]').replace("  piece('Table 120×80', [1.2, 0.74, 0.8]),", "  piece('Table 120×80', [1.2, 0.74, 0.8]),\n  piece('Board 60×4', [0.6, 0.8, 0.04]),"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 1], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
@@ -660,7 +663,7 @@ test('a thin piece pushed into a wall stays where it is put', async ({ page }) =
 
 test('in the plan a picture stays flat on the wall it is dragged along, and turns onto the next one', async ({ page }) => {
   const project = await openProject(page, 'Picture in the plan', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
+    'scene.ts': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
@@ -687,7 +690,7 @@ test('in the plan a picture stays flat on the wall it is dragged along, and turn
 
 test('in the plan a picture stops at the corner instead of running into the next wall', async ({ page }) => {
   const project = await openProject(page, 'Picture in the corner', {
-    'scene.js': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
+    'scene.ts': room.replace("  piece('Table", "  piece('Print 100×70', [1, 0.7, 0.03], 'wall'),\n  piece('Table"),
     'layout.json': JSON.stringify({ objects: {
       'Table 120×80': { at: [0, 0, 0], turn: 0 },
       'Stool 40×40': { at: [1.2, 0, 1.2], turn: 0 },
@@ -707,7 +710,7 @@ test('in the plan a picture stops at the corner instead of running into the next
 
 test('a piece dropped from the library onto a wall lands clear of it', async ({ page }) => {
   const project = await openProject(page, 'Dropped on a wall', {
-    'scene.js': room,
+    'scene.ts': room,
     'layout.json': layoutOf().replace('"at": [1.2, 0, 1.2], "turn": 0', '"stowed": true'),
   })
   await project.rendered()

@@ -8,6 +8,7 @@ export type Unit = { path: string, names: string[], functions: Set<string>, isLi
 
 export type Source = {
   text: string
+  code: string
   units: Unit[]
   declared: Map<string, Unit>
   imports: Map<string, Imported>
@@ -179,7 +180,7 @@ export function constantsIn({ path, names, functions }: Unit) {
 
 const wordOf = (node: AnyNode) => node.type === 'Identifier' ? node.name : String((node as { value?: unknown }).value)
 
-export function readSource(path: string, text: string): Source {
+export function readSource(path: string, text: string, code: string): Source {
   const statements: Statement[] = []
   const imports: Source['imports'] = new Map()
   const exports: Source['exports'] = new Map()
@@ -192,7 +193,7 @@ export function readSource(path: string, text: string): Source {
     return names
   }
 
-  for (const node of parse(text, { ecmaVersion: 'latest', sourceType: 'module' }).body) {
+  for (const node of parse(code, { ecmaVersion: 'latest', sourceType: 'module' }).body) {
     if ('source' in node && node.source) from.push(String(node.source.value))
 
     switch (node.type) {
@@ -228,7 +229,7 @@ export function readSource(path: string, text: string): Source {
     }
   }
 
-  const secretive = statements.flatMap(({ node }) => [...secretiveIn(node)].map(({ start, end }) => text.slice(start, end)))
-  const units = together(statements).map(group => unitOf(path, text, group))
-  return { text, units, declared: new Map(units.flatMap(unit => unit.names.map(name => [name, unit] as const))), imports, exports, stars, from, secretive }
+  const secretive = statements.flatMap(({ node }) => [...secretiveIn(node)].map(({ start, end }) => code.slice(start, end)))
+  const units = together(statements).map(group => unitOf(path, code, group))
+  return { text, code, units, declared: new Map(units.flatMap(unit => unit.names.map(name => [name, unit] as const))), imports, exports, stars, from, secretive }
 }

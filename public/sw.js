@@ -1,6 +1,7 @@
 const types = {
   js: 'text/javascript',
   mjs: 'text/javascript',
+  ts: 'text/javascript',
   json: 'application/json',
   png: 'image/png',
   jpg: 'image/jpeg',

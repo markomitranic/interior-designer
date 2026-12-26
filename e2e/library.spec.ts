@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { openLibrary, openProject, scene, togglePlan } from './folder'
 
 const room = scene(`
+import type { About } from 'interior-designer'
+
 const material = new THREE.MeshStandardMaterial()
-const piece = (name, [width, height, depth], about) => {
+const piece = (name: string, [width, height, depth]: THREE.Vector3Tuple, about: About) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth).translate(0, height / 2, 0), material)
   mesh.name = name
   mesh.userData.about = about
@@ -34,7 +36,7 @@ const layout = JSON.stringify({
 })
 
 async function open(page: Page, name: string) {
-  const project = await openProject(page, name, { 'scene.js': room, 'layout.json': layout })
+  const project = await openProject(page, name, { 'scene.ts': room, 'layout.json': layout })
   await project.rendered()
   await openLibrary(page)
 
@@ -159,8 +161,8 @@ test('an agent can look at a piece that is not in the model', async ({ page }) =
 
 test('a piece dropped on the floor above belongs to that floor', async ({ page }) => {
   const project = await openProject(page, 'Upstairs', {
-    'scene.js': scene(`
-const slab = (name, level, top) => {
+    'scene.ts': scene(`
+const slab = (name: string, level: number, top: number) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 6), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.position.y = top - 0.1
@@ -190,7 +192,7 @@ export default new THREE.Group().add(slab('Ground floor', 0, 0), slab('First flo
 
 test('a copy faces the way layout.json says, also when its original is turned around', async ({ page }) => {
   const project = await openProject(page, 'Turned around', {
-    'scene.js': scene(`
+    'scene.ts': scene(`
 const chair = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.5).translate(0, 0.4, 0.5), new THREE.MeshStandardMaterial())
 chair.name = 'Chair'
 
@@ -215,8 +217,8 @@ export default new THREE.Group().add(chair)
 test('the library keeps every piece in its category, greys what is in the model, and stays put when you drag one out', async ({ page }) => {
   const names = Array.from({ length: 30 }, (_, index) => `Chair ${index + 1}`)
   const project = await openProject(page, 'Browsing', {
-    'scene.js': scene(`
-const piece = (name, kind) => {
+    'scene.ts': scene(`
+const piece = (name: string, kind: string) => {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(0, 0.2, 0), new THREE.MeshStandardMaterial())
   mesh.name = name
   mesh.userData.about = { kind }

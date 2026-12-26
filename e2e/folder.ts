@@ -11,7 +11,7 @@ export type Layout = {
 export type Status = {
   ok: boolean
   renderedAt: string
-  error?: { message: string, file: string | null, line: number | null, column: number | null }
+  errors: { message: string, file: string | null, line: number | null, column: number | null }[]
   logs: { level: string, text: string }[]
   alwaysRemade?: string[]
   decisions?: { name: string, options: string[], todo?: string }[]
@@ -156,11 +156,12 @@ export async function addFirstProject(page: Page) {
 export async function openProject(page: Page, name: string, files: Files = {}) {
   await page.goto('/')
   const project = folder(page, name)
-  if (files['scene.js']) await project.fill({ ...manifest, ...files })
+  const isProject = 'scene.ts' in files
+  if (isProject) await project.fill({ ...manifest, ...files })
   await project.offerToPicker()
   await addFirstProject(page)
 
-  if (files['scene.js']) await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
+  if (isProject) await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   await expect(page.getByTestId('status')).toBeVisible()
   return project
 }
