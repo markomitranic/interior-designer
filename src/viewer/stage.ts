@@ -1,18 +1,63 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { backgroundFrom, lightFrom, photographSky, plainSky, softSun, studioBackground } from './skylight'
+import { createHeavens } from './heavens'
+import { COPENHAGEN, hoursFor, whenAt, type Daylight, type Place, type Season, type When } from './sun'
 import { photographVeil } from './veil'
 
-export type Daylight = 'auto' | 'day' | 'evening'
+export type { Daylight }
 
 const themes = {
   light: { paper: '#e3ebd9', shadow: 0.14 },
   dark: { paper: '#0d1f1a', shadow: 0.4 },
 }
 
-const lights = {
-  day: { sun: '#fff0dc', strength: 3.5, from: new THREE.Vector3(-0.9, 1.25, 0.35), sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sun: 3.5, sky: 0.85, lamps: 0.5, glow: 0.15, brightness: 1.35 } },
-  evening: { sun: '#ffb886', strength: 1, from: new THREE.Vector3(0.95, 0.45, 0.35), sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sun: 0.12, sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } },
+const day = { sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sky: 0.85, lamps: 0.5, glow: 0.15, brightness: 1.35 } }
+const night = { sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } }
+
+const SUN = { high: '#fff0dc', low: '#ff9a52', strength: 3.5, traced: 3.5 }
+const MOON = { color: '#b9c6e4', strength: 0.3, traced: 0.1 }
+
+const { smoothstep, lerp, degToRad } = THREE.MathUtils
+
+function towards(north: number, { altitude, bearing }: { altitude: number, bearing: number }) {
+  const up = degToRad(altitude)
+  const around = degToRad(north + bearing)
+  return new THREE.Vector3(Math.cos(up) * Math.sin(around), Math.sin(up), -Math.cos(up) * Math.cos(around))
+}
+
+const mixed = (from: string, to: string, share: number) => '#' + new THREE.Color(from).lerp(new THREE.Color(to), share).getHexString()
+
+function lookAt(when: When, place: Place) {
+  const sunUp = smoothstep(when.sun.altitude, -1, 5)
+  const moonUp = smoothstep(when.moon.altitude, 0, 6) * when.moon.lit * smoothstep(-when.sun.altitude, 1, 4)
+  const daylight = smoothstep(when.sun.altitude, -6, 6)
+  const byDay = <Key extends 'fill' | 'environment'>(key: Key) => lerp(night[key], day[key], daylight)
+  const sunFrom = towards(place.north, when.sun)
+  const moonFrom = towards(place.north, when.moon)
+  const light = when.sun.altitude > -1.5
+    ? { sun: mixed(SUN.low, SUN.high, smoothstep(when.sun.altitude, 0, 25)), strength: SUN.strength * sunUp, from: sunFrom, tracedSun: SUN.traced * sunUp }
+    : { sun: MOON.color, strength: MOON.strength * moonUp, from: moonFrom, tracedSun: MOON.traced * moonUp }
+
+  return {
+    ...light,
+    sunFrom,
+    moonFrom,
+    night: 1 - smoothstep(when.sun.altitude, -10, -3),
+    moonGlow: 0.15 + 0.85 * (1 - daylight),
+    sky: mixed(night.sky, day.sky, daylight),
+    ground: mixed(night.ground, day.ground, daylight),
+    fill: byDay('fill'),
+    environment: byDay('environment'),
+    backdrop: mixed(night.backdrop, day.backdrop, daylight),
+    traced: {
+      sun: light.tracedSun,
+      sky: lerp(night.traced.sky, day.traced.sky, daylight),
+      lamps: lerp(night.traced.lamps, day.traced.lamps, daylight),
+      glow: lerp(night.traced.glow, day.traced.glow, daylight),
+      brightness: lerp(night.traced.brightness, day.traced.brightness, daylight),
+    },
+  }
 }
 
 const EXPOSURE = 1.15
@@ -29,8 +74,8 @@ function unlitIn(objects: THREE.Object3D[]) {
   const materials = new Set<THREE.MeshBasicMaterial>()
 
   for (const object of objects) object.traverse(node => {
-    for (const material of [(node as THREE.Mesh).material].flat()) {
-      if ((material as THREE.MeshBasicMaterial)?.isMeshBasicMaterial) materials.add(material as THREE.MeshBasicMaterial)
+    for (const material of [(node as THREE.Mesh).material].flat() as THREE.MeshBasicMaterial[]) {
+      if (material?.isMeshBasicMaterial && (material.transparent || material.side === THREE.BackSide)) materials.add(material)
     }
   })
 
@@ -114,6 +159,11 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   ground.receiveShadow = true
 
   let daylight: Daylight = 'auto'
+  let season: Season = 'summer'
+  let place: Place = COPENHAGEN
+  let look = lookAt(when(), place)
+  const heavens = createHeavens()
+  const timeListeners = new Set<(now: When) => void>()
   let backdrops: THREE.Object3D[] = []
   let unlit: THREE.MeshBasicMaterial[] = []
   let dressed = false
@@ -123,14 +173,18 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
 
   scene.add(sun, sun.target, sky, ground)
 
-  function light() {
-    if (daylight !== 'auto') return lights[daylight]
-    return darkScheme?.matches ? lights.evening : lights.day
+  function hours() {
+    const preset = daylight === 'auto' ? (darkScheme?.matches ? 'evening' : 'day') : daylight
+    return hoursFor(preset, place, season)
+  }
+
+  function when() {
+    return whenAt(place, season, hours())
   }
 
   function placeSun() {
     sun.target.position.copy(centre)
-    sun.position.copy(centre).addScaledVector(light().from.clone().normalize(), reach * 3)
+    sun.position.copy(centre).addScaledVector(look.from, reach * 3)
   }
 
   function paint() {
@@ -146,18 +200,17 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     backdrops = next
     unlit = unlitIn(backdrops)
     scene.fog = backdrops.length ? null : fog
+    if (backdrops.length) scene.add(heavens.group)
+    else heavens.group.removeFromParent()
     onChange()
   }
 
   function dress() {
     if (dressed) return () => {}
     dressed = true
-    const look = light()
     const byDay = unlit.map(({ color }) => color.clone())
-    for (const { color, userData } of unlit) {
-      if (userData.evening && look === lights.evening) color.set(userData.evening)
-      else color.multiply(new THREE.Color(look.backdrop))
-    }
+    const tint = new THREE.Color(look.backdrop)
+    for (const { color } of unlit) color.multiply(tint)
     const before = unlit
     return () => {
       before.forEach(({ color }, index) => color.copy(byDay[index]))
@@ -167,7 +220,23 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
 
   function setDaylight(next: Daylight) {
     daylight = next
-    const look = light()
+    relight()
+  }
+
+  function setSeason(next: Season) {
+    season = next
+    relight()
+  }
+
+  function setPlace(next: Place) {
+    place = next
+    relight()
+  }
+
+  function relight() {
+    const now = when()
+    look = lookAt(now, place)
+    heavens.set({ sun: look.sunFrom, moonFrom: look.moonFrom, night: look.night, moonGlow: look.moonGlow, hours: now.hours })
 
     sun.color.set(look.sun)
     sun.intensity = look.strength
@@ -177,6 +246,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     scene.environmentIntensity = look.environment
     placeSun()
     onChange()
+    for (const listener of timeListeners) listener(now)
   }
 
   function fit(box: THREE.Box3) {
@@ -200,11 +270,13 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   }
 
   function forTracing(camera: THREE.Camera, width: number, height: number) {
-    const look = light()
-    const { skies, veils, shades } = sortUnlit(backdrops)
+    const sorted = sortUnlit(backdrops)
+    const skies = heavens.group.parent ? [...sorted.skies, heavens.sky] : sorted.skies
+    const { veils, shades } = sorted
     const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog }
     scene.fog = null
 
+    heavens.showSunDisc(false)
     const photographed = skies.length ? photographSky(renderer, scene, skies, camera.getWorldPosition(new THREE.Vector3())) : null
     const { environment, scale, falling } = lightFrom(
       photographed?.light ?? plainSky(new THREE.Color(look.sky), new THREE.Color(look.ground)),
@@ -218,7 +290,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
     const disc = softSun(look.sun, look.traced.sun, look.from, centre)
     scene.add(disc)
-    const hidden = [sun, sky, ...skies, ...veils, ...shades]
+    const hidden = [sun, sky, heavens.group, ...skies, ...veils, ...shades]
     for (const object of hidden) object.visible = false
     scene.environment = environment
     scene.environmentIntensity = 1
@@ -230,6 +302,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
       restore() {
         undressAfter()
         brighten()
+        heavens.showSunDisc(true)
         scene.remove(disc)
         for (const object of hidden) object.visible = true
         scene.environment = before.environment
@@ -255,7 +328,15 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     clearHaze,
     setBackdrop,
     setDaylight,
+    setSeason,
+    setPlace,
     daylight: () => daylight,
+    season: () => season,
+    when,
+    onTime(listener: (now: When) => void) {
+      timeListeners.add(listener)
+      return () => { timeListeners.delete(listener) }
+    },
     forTracing,
     dispose: () => darkScheme?.removeEventListener('change', paint),
   }

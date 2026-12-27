@@ -1,0 +1,29 @@
+.compass {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: fade 0.3s var(--ease);
+}
+
+.compass svg {
+  width: 36px;
+  height: 36px;
+  overflow: visible;
+}
+
+.compass path {
+  fill: var(--ink);
+}
+
+.compass text {
+  fill: var(--ink);
+  font-size: 9px;
+  font-weight: 650;
+  text-anchor: middle;
+}

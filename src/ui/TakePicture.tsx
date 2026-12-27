@@ -27,7 +27,7 @@ export function TakePicture({ session, state, name }: { session: Session, state:
   )
 }
 
-function useView(session: Session, { daylight }: SessionState) {
+function useView(session: Session, { when }: SessionState) {
   const [view, setView] = useState('')
 
   useEffect(() => {
@@ -42,7 +42,7 @@ function useView(session: Session, { daylight }: SessionState) {
       gone = true
       URL.revokeObjectURL(url)
     }
-  }, [session, daylight])
+  }, [session, when])
 
   return view
 }

@@ -10,7 +10,7 @@ const anywhere = [
   ['R', 'Back to where you started, or take a picture in View'],
   ['V', 'Floor plan, and back to where you stood'],
   ['Space', 'Hold to pan'],
-  ['L', 'Auto, day or evening light'],
+  ['L', 'Auto, day or evening light, in the season you picked'],
   ['C', 'Walls down, dollhouse, walls up or full, in 3D'],
   ['PgUp PgDn', 'Change floor'],
   ['N', 'Add a to-do'],

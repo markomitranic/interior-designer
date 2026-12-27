@@ -1,3 +1,4 @@
+import type * as THREE from 'three'
 import type { Finish } from './finishes'
 import type { Surface } from './parts'
 
@@ -16,6 +17,14 @@ export type About = {
   links?: Record<string, string>
 }
 
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+
+export type Place = { latitude: number, longitude: number, north: number, timeZone: string }
+
+export type SkyPosition = { altitude: number, bearing: number }
+
+export type When = { season: Season, hours: number, date: Date, sun: SkyPosition, moon: SkyPosition & { lit: number }, dark: boolean }
+
 export type ObjectFlags = {
   type?: Type
   heldBy?: HeldBy
@@ -31,10 +40,11 @@ export type ObjectFlags = {
   decision?: string
   option?: string
   todo?: string
+  place?: Place
+  time?: (when: When, object: THREE.Object3D) => void
 }
 
 export type MaterialFlags = {
   mirror?: boolean
-  evening?: string
   play?: (seconds: number) => void
 }

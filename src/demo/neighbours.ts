@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { When } from 'interior-designer'
 import { random, type Next } from './shapes.ts'
 import { lamplit, roofTiles } from './textures.ts'
 import { tinted } from './woods.ts'
@@ -98,8 +99,10 @@ export function neighbours(ground: number) {
 
   const map = lamplit()
   const windows = LAMPLIGHT.map((evening, tone) => {
-    const panes = new THREE.Mesh(mergeGeometries(houses.flatMap(({ lit }) => lit[tone])), new THREE.MeshBasicMaterial({ map, color: PANE, userData: { evening } }))
+    const glass = new THREE.MeshBasicMaterial({ map, color: PANE })
+    const panes = new THREE.Mesh(mergeGeometries(houses.flatMap(({ lit }) => lit[tone])), glass)
     panes.name = `Neighbours – lamplit windows ${tone + 1}`
+    panes.userData.time = ({ dark }: When) => glass.color.set(dark ? evening : PANE)
     return panes
   })
 

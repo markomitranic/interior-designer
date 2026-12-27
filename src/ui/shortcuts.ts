@@ -6,7 +6,7 @@ import type { Daylight, WallMode } from '../viewer/viewer'
 
 const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
 const needsCursor = ['?', 'f', 'v', 'b']
-const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
+const nextDaylight = (daylight: Daylight): Daylight => daylight === 'auto' ? 'day' : daylight === 'day' ? 'evening' : 'auto'
 
 export function useShortcuts(session: Session) {
   useEffect(() => {
@@ -94,7 +94,7 @@ export function useShortcuts(session: Session) {
           else session.stow()
           break
         case 'l':
-          session.setDaylight(nextDaylight[state.daylight])
+          session.setDaylight(nextDaylight(state.daylight))
           break
         case 'n':
           if (state.mode === 'view') return

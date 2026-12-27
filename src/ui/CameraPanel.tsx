@@ -1,7 +1,7 @@
 import { Maximize, RotateCcw } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
 import { PanelTitle } from './About'
-import { Light } from './Light'
+import { Light, Seasons, TimeOfDay } from './Light'
 import { RenderToPhoto } from './MakePhoto'
 import { QualitySlider } from './QualitySlider'
 import { SavePicture } from './SavePicture'
@@ -32,6 +32,8 @@ export function CameraPanel({ session, state, name }: { session: Session, state:
       <div className="camera-light">
         <span>Light</span>
         <Light session={session} state={state} shortcut="L" />
+        <Seasons session={session} state={state} />
+        <TimeOfDay session={session} state={state} />
       </div>
 
       <footer>

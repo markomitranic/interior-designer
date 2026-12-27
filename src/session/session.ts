@@ -21,6 +21,7 @@ import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '.
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import type { Shelf } from '../kit/finishes'
+import { COPENHAGEN, whenAt, type Place, type Season, type When } from '../viewer/sun'
 import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type Look, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
@@ -56,6 +57,9 @@ export type SessionState = {
   choices: Choices
   walls: WallMode
   daylight: Daylight
+  season: Season
+  when: When
+  place: Place | null
   flat: boolean
   wantFlat: boolean
   panning: boolean
@@ -181,6 +185,9 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     choices: {},
     walls: 'cutaway',
     daylight: 'auto',
+    season: 'summer',
+    when: whenAt(COPENHAGEN, 'summer', 11),
+    place: null,
     flat: true,
     wantFlat: true,
     panning: false,
@@ -218,6 +225,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   })
 
   const viewer = createViewer(canvas)
+  viewer.onTime(when => store.set({ when }))
   viewer.chooseQuality(store.get().quality)
   const loadLive = createLoader(folder, viewer.hold)
   let layout = emptyLayout
@@ -566,6 +574,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
+      place: shown.place,
       decisions,
       finishes: shown.finishes,
       brush: brush && (brush.finish === null || shown.finishes.some(({ name, on }) => name === brush.finish && on === brush.on)) ? brush : null,
@@ -1080,6 +1089,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
       store.set({ daylight })
+    },
+    setSeason(season: Season) {
+      viewer.setSeason(season)
+      store.set({ season })
     },
     tryOption(decision: string, option: string | null) {
       viewer.setChoices(option ? { ...saved, [decision]: option } : saved)

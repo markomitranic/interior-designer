@@ -251,7 +251,7 @@ export default wardrobe
   expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
   expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
   expect(pictures[2].error).toContain('There are no traced pictures anymore')
-  expect(pictures[3].error).toBe('light is day or evening.')
+  expect(pictures[3].error).toBe('light is day, evening or a time like "14:30".')
   expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
 })
 
@@ -312,7 +312,7 @@ backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: 'day' | 'evening' }) {
+async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: string, season?: string }) {
   await project.write('.studio/look.json', JSON.stringify([look]))
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
 
@@ -407,11 +407,13 @@ test('an agent’s picture is lit by day unless it asks for the evening, whateve
   expect(evening.red).toBeLessThan(170)
 })
 
-test('a neighbour’s lamplit window is dark by day and glows in the evening', async ({ page }) => {
+test('a neighbour’s lamplit window follows the time: dark by day, glowing after sunset', async ({ page }) => {
   const street = scene(`
 const plot = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial())
-const pane = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 0.2), new THREE.MeshBasicMaterial({ color: '#202428', userData: { evening: '#ffc070' } }))
+const glass = new THREE.MeshBasicMaterial({ color: '#202428' })
+const pane = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 0.2), glass)
 pane.position.set(0, 4, -20)
+pane.userData.time = ({ dark }) => glass.color.set(dark ? '#ffc070' : '#202428')
 
 const backdrop = new THREE.Group().add(pane)
 backdrop.userData.type = 'backdrop'
@@ -422,10 +424,57 @@ export default new THREE.Group().add(plot, backdrop)
   const across = { from: [0, 4, 0], at: [0, 4, -20] }
   const evening = await middleOf(page, project, { ...across, light: 'evening' })
   const day = await middleOf(page, project, { ...across, light: 'day' })
+  const winterAfternoon = await middleOf(page, project, { ...across, light: '16:30', season: 'winter' })
 
   expect(evening.red).toBeGreaterThan(200)
   expect(evening.red).toBeGreaterThan(evening.blue + 60)
   expect(day.red).toBeLessThan(70)
+  expect(winterAfternoon.red).toBeGreaterThan(200)
+})
+
+test('Day and Evening follow the sun of the season, and the slider sets any time', async ({ page }) => {
+  const project = await openProject(page, 'Seasons', { 'scene.ts': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+  const time = page.locator('.time-of-day .slider-value')
+
+  await page.getByRole('button', { name: 'Winter' }).click()
+  await page.getByRole('button', { name: 'Evening' }).click()
+  await expect(time).toHaveText('16:45')
+  await expect(page.getByText(/Sunrise 08:3\d/)).toBeVisible()
+  await page.getByRole('button', { name: 'Summer' }).click()
+  await expect(time).toHaveText('23:00')
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(time).toHaveText('11:00')
+
+  await page.getByRole('slider', { name: 'Time' }).fill('14.5')
+  await expect(time).toHaveText('14:30')
+  await expect(page.getByRole('group', { name: 'Light' }).locator('[aria-pressed="true"]')).toHaveCount(0)
+})
+
+test('a project hears the season and the time, at its own place', async ({ page }) => {
+  const project = await openProject(page, 'Snow', {
+    'scene.ts': scene(`
+const lawn = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 6), new THREE.MeshStandardMaterial({ color: '#00ff00' }))
+const snow = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 6), new THREE.MeshStandardMaterial({ color: '#ffffff' }))
+snow.position.y = 0.2
+snow.userData.time = ({ season }, object) => { object.visible = season === 'winter' }
+const home = new THREE.Group().add(lawn, snow)
+home.userData.place = { latitude: 69.65, longitude: 18.96, north: 0, timeZone: 'Europe/Oslo' }
+export default home
+`),
+  })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+  await page.getByRole('button', { name: 'Summer' }).click()
+  await expect(page.getByText('The sun doesn’t set or rise that day')).toBeVisible()
+
+  const above = { from: [0.5, 4, 0.5], at: [0, 0, 0] }
+  const summer = await middleOf(page, project, { ...above, season: 'summer' })
+  const winter = await middleOf(page, project, { ...above, season: 'winter' })
+
+  expect(summer.green).toBeGreaterThan(summer.blue + 60)
+  expect(winter.blue).toBeGreaterThan(winter.green - 30)
 })
 
 test('a tree outside the plot steps aside when you look down past it, and stays at eye level', async ({ page }) => {
@@ -651,4 +700,30 @@ test('the floor plan takes you back to where you stood, or to where you moved it
   await inPerspective(page, false)
   await togglePlan(page)
   expect(await movedFrom(before)).toBeGreaterThan(30)
+})
+
+test('the season example in the agents’ guide works as written', async ({ page }) => {
+  await page.goto('/')
+  const guide = await page.evaluate(() => fetch('/llms.txt').then(response => response.text()))
+  const [place, example] = [...guide.split('## Place, season and time')[1].matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) => code)
+  const project = await openProject(page, 'Guide seasons', {
+    'scene.ts': `${example}\nconst home = new THREE.Group().add(snow, crown, glow)\n${place}\nexport default home\n`,
+  })
+  const { ok, errors, logs } = await project.rendered()
+
+  expect({ ok, errors, logs }).toEqual({ ok: true, errors: [], logs: [] })
+})
+
+test('picking a light while the day plays stops it there', async ({ page }) => {
+  const project = await openProject(page, 'Playing', { 'scene.ts': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.getByRole('button', { name: 'Evening' }).click()
+
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
 })

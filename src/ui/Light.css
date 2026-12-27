@@ -1,8 +1,43 @@
+.light {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
 .light button {
   display: inline-flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
   padding: 0 6px;
+}
+
+.seasons button {
+  gap: 4px;
+  padding: 0 3px;
+  font-size: 12.5px;
+}
+
+.time-of-day {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+  margin-top: 4px;
+}
+
+.time-of-day > button {
+  margin-top: 19px;
+}
+
+.sun-times {
+  grid-column: 2;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-times span {
+  margin: 0 6px;
 }

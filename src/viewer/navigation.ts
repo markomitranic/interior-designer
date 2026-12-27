@@ -630,6 +630,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   return {
     camera: () => flat ? plan : lens,
     isFlat: () => flat,
+    heading: () => heading,
     wantFlat,
     setPanning,
     pulledBack: () => flat ? 0 : pulledBack,

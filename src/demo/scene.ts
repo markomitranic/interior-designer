@@ -16,6 +16,7 @@ import { ceramicBowl, fiddleLeafFig, lohalsRug, prints, stonewareVase } from './
 const home = new THREE.Group()
 home.name = 'Living and dining room'
 home.userData.finishes = shelves
+home.userData.place = { latitude: 55.73, longitude: 12.53, north: 0, timeZone: 'Europe/Copenhagen' }
 
 home.add(
   ...room(),

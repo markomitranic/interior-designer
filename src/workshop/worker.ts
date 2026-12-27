@@ -2,12 +2,13 @@ import * as THREE from 'three'
 import { adjust, isAdjustable } from '../kit/adjustable'
 import { build } from '../runtime/build'
 import { aim } from '../viewer/aim'
-import { shade } from '../viewer/bounds'
+import { followTime, shade } from '../viewer/bounds'
 import { createFilm } from '../viewer/film'
 import { createMirrors } from '../viewer/mirrors'
 import { FULL } from '../viewer/pace'
 import { print } from '../viewer/print'
 import { createStage } from '../viewer/stage'
+import { daylightOf } from '../viewer/sun'
 import { standInForPage } from './browser'
 import type { Answer, Question } from './workshop'
 
@@ -15,12 +16,12 @@ const WIDTH = 1280
 const HEIGHT = 800
 
 const renderer = new THREE.WebGLRenderer({ canvas: new OffscreenCanvas(1, 1) })
-const { scene, sun, fit, setDaylight } = createStage(renderer, () => {})
+const { scene, sun, fit, setDaylight, setSeason, when } = createStage(renderer, () => {})
 const printed = new THREE.WebGLRenderTarget(WIDTH, HEIGHT)
 const film = createFilm({ renderer, scene, sun, mirrors: createMirrors(renderer, scene), quality: FULL, print: printed })
 
 async function shoot({ address, look }: Question) {
-  const { workshop, object, props, light = 'day' } = look
+  const { workshop, object, props, light, season = 'summer' } = look
   const model = await build(address, workshop)
   const subject = object ? model.getObjectByName(object) : model
   if (!subject) throw new Error(`There is no object named “${object}” in ${workshop}.`)
@@ -32,7 +33,9 @@ async function shoot({ address, look }: Question) {
   scene.add(model)
   try {
     fit(new THREE.Box3().setFromObject(model))
-    setDaylight(light)
+    setSeason(season)
+    setDaylight(daylightOf(light) ?? 'day')
+    followTime(model, when())
     film.render(aim(look, subject, new THREE.Box3().setFromObject(subject), WIDTH / HEIGHT), null)
     return await print(renderer, printed, { type: 'image/png' })
   } finally {

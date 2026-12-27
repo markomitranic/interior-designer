@@ -8,7 +8,7 @@ import type { Spot } from '../studio/todos'
 import { aim, type Aim } from './aim'
 import { createArrange } from './arrange'
 import { createAside } from './aside'
-import { isShown, onThePlot, ownBox, shade, sizeOf } from './bounds'
+import { followTime, isShown, onThePlot, ownBox, shade, sizeOf } from './bounds'
 import { findContacts, type Contact } from './contacts'
 import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Decision } from './decisions'
 import { createFilm } from './film'
@@ -30,6 +30,7 @@ import { lineOf, measureTo, visiblePart, type Anchor, type End, type Keys, type 
 import { snapTo } from './snap'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
+import { daylightOf, placeOf, type Season } from './sun'
 import { findStrays, isOutside } from './strays'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
@@ -45,7 +46,8 @@ export type Photo = 'view' | 'overview' | 'top'
 export type Look = Aim & {
   alone?: boolean
   props?: Props
-  light?: Exclude<Daylight, 'auto'>
+  light?: 'day' | 'evening' | `${number}:${number}`
+  season?: Season
 }
 
 export type Described = {
@@ -242,6 +244,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   function rebuilt<Result>(change: () => Result) {
     walls?.raise()
     const result = change()
+    retime()
     walls?.survey()
     reveal()
     invalidate()
@@ -252,6 +255,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     props = next
     return rebuilt(() => pieces.adjust(props))
   }
+
+  function retime(now = stage.when()) {
+    for (const root of model ? [model, ...pieces.stowed()] : []) followTime(root, now)
+    invalidate()
+  }
+
+  stage.onTime(retime)
 
   const frameListeners = new Set<() => void>()
 
@@ -447,6 +457,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     level = !first && storeys.some(storey => storey.level === level) ? level : 0
     decisions = findDecisions(next)
     const arranged = pieces.load(next, layout, storeys)
+    stage.setPlace(placeOf(next.userData.place))
     props = layout.props
     paint.load(next, object => isBuilt(object) && !inBackdrop(object))
     const after = resourcesInUse()
@@ -466,7 +477,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(house(), floor())
 
-    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next) }
+    return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next), place: next.userData.place ?? null }
   }
 
   function hold() {
@@ -723,16 +734,19 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   async function look(request: Look) {
     const daylight = stage.daylight()
+    const season = stage.season()
     const mode = wallMode
     const named = request.object ? model?.getObjectByName(request.object) : null
     wallMode = mode === 'roof' || (named && isRoof(named)) ? 'roof' : 'cutaway'
     showWhole(wallMode === 'roof')
 
     try {
-      stage.setDaylight(request.light ?? 'day')
+      stage.setSeason(request.season ?? 'summer')
+      stage.setDaylight(daylightOf(request.light) ?? 'day')
       if (request.props) tryOn(request.object, request.props)
       return shoot(request)
     } finally {
+      stage.setSeason(season)
       stage.setDaylight(daylight)
       if (request.props) setProps(props)
       wallMode = mode
@@ -910,6 +924,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
       return () => { arrangedListeners.delete(listener) }
     },
     setDaylight: stage.setDaylight,
+    setSeason: stage.setSeason,
+    when: stage.when,
+    onTime: stage.onTime,
     qualityLevel: () => pace.quality().level,
     chooseQuality: pace.choose,
     setProps,
@@ -953,6 +970,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       return object !== undefined && isShown(object)
     },
     onCameraChange: navigation.onChange,
+    planHeading: navigation.heading,
     onFrame(listener: () => void) {
       frameListeners.add(listener)
       return () => { frameListeners.delete(listener) }

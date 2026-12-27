@@ -4,6 +4,7 @@ import { activeTool, createSession, isWritingInModel, type Session } from '../se
 import { useStore } from '../session/store'
 import { AppBanner } from './AppBanner'
 import { Brush } from './Brush'
+import { Compass } from './Compass'
 import { Clashes, Crosshair, Guides } from './Arranging'
 import { Details } from './Details'
 import { Drawing } from './Drawing'
@@ -83,6 +84,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.ruler && <Ruler session={session} ruler={state.ruler} />}
       {state.brush && <Brush session={session} state={state} brush={state.brush} />}
       <ViewBar session={session} state={state} />
+      {state.flat && state.place && <Compass session={session} north={state.place.north} />}
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}

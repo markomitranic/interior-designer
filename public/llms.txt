@@ -137,7 +137,7 @@ A new project starts as a copy of the demo: a living and dining room with a gard
 
 ## Far scenery
 
-Scenery past the property line convinces through tricks, not polygons. The demo uses all of these, so start from its files: `atmosphere.ts` (sky and haze), `trees.ts` (the tree models), `woods.ts` (planting, hedges and the wooded horizon), `neighbours.ts`, `street.ts`, and `surroundings.ts`, which puts them together.
+Scenery past the property line convinces through tricks, not polygons. The demo uses all of these, so start from its files: `atmosphere.ts` (the haze), `trees.ts` (the tree models), `woods.ts` (planting, hedges and the wooded horizon), `neighbours.ts`, `street.ts`, and `surroundings.ts`, which puts them together.
 
 - Haze ties it together. Nested see-through cylinders in one pale colour, drawn on their inside, wash out whatever is behind them, so things fade with distance and the ground meets the sky without a line. Use meshes, not `scene.fog`: the path tracer ignores fog, and saved pictures would lose it.
 - Never leave a bare horizon. Rings of painted treeline, two or three deep, close the view for a few hundred triangles.
@@ -145,8 +145,9 @@ Scenery past the property line convinces through tricks, not polygons. The demo 
 - Use grown tree models, never balls on sticks. `trees([{ kind, variant, detail, at, tall, turn, tone }])` in `trees.ts` plants `birch`, `linden`, `oak`, `spruce` and `apple`, in the garden and beyond it. `detail: 'far'` is a light version without twigs, for anything more than about 45 m away; there is no far apple, and the spruce only comes as far. For another species, grow one with EZ-Tree (npm `@dgreenheck/ez-tree`, MIT), export it as `.glb` and load it the same way. Make each of its leaves a small spray on a transparent texture, with its own bark.
 - Light a crown as one round thing. Give every leaf card the normal that points out of the crown, not the card's own, and darken cards low down and deep inside. Put a dark textured core in bushes and hedges, so fewer cards look full. Don't use `THREE.DoubleSide` on them: it flips the normals. Draw each card twice, once from each side.
 - Backdrops get no sun shadows in the live view, so lay a soft dark spot under every tree, hedge and house. Without one, they float.
-- Use unlit materials (`THREE.MeshBasicMaterial`) for the sky, the haze and lamplit windows only. The viewer dims a backdrop's unlit materials in the evening. Traced pictures read them by how they are built: an opaque `THREE.BackSide` mesh is the sky and lights the scene, a transparent coloured one is haze, and a transparent black one is a painted contact shadow, which is left out because the real shadows are there.
-- Let some neighbours be home. Give an unlit window material its dark daytime `color` and `userData.evening = '#ffc67d'`, and the viewer switches it to that colour in the evening, in saved pictures too. Light about half of the windows, in two or three warm tones.
+- The sky is the app's: a real atmosphere with clouds, the sun and the moon where they stand at the project's place, season and time, and stars at night. Don't build one. See Place, season and time.
+- Use unlit materials (`THREE.MeshBasicMaterial`) for the haze and lamplit windows only. The viewer dims a backdrop's transparent unlit materials as the light goes, so the haze darkens with the sky. Traced pictures read them by how they are built: a transparent coloured one is haze, and a transparent black one is a painted contact shadow, which is left out because the real shadows are there.
+- Let some neighbours be home. Give the panes of a window an unlit material with its dark daytime `color`, and switch it to a warm one once the sun is down: `panes.userData.time = ({ dark }) => glass.color.set(dark ? '#ffc67d' : '#3a4246')`. Light about half of the windows, in two or three warm tones.
 - Set `userData.aside = true` on a tree in the backdrop that can block the view, such as a street tree by the fence. It hides while the person looks down at the plot past it, and stays when they look from eye level. Give each such tree its own group.
 
 ## The library
@@ -295,6 +296,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
   { "object": "Bookcase wall 246×240" },
   { "object": "Bookcase wall 246×240", "from": "left", "alone": true },
   { "object": "Bookcase wall 246×240", "light": "evening" },
+  { "object": "Bookcase wall 246×240", "light": "15:30", "season": "winter" },
   { "from": [1.2, 1.1, 0.4], "at": [1.6, 0.9, -2.1] }
 ]
 ```
@@ -302,11 +304,11 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 - `object` is a name from `status.json`, stowed pieces included; those are shown on their own. The camera frames it from its `front`, which is the object's own +z, or from `back`, `left`, `right` or `above`.
 - `props` shows the object with other settings than the person's, for this picture only. See Properties.
 - `alone: true` hides everything else, so you see the piece on its own. Without it you see the piece in the room, with the walls in front of it cut away.
-- `light` is `'day'`, also when you leave it out, or `'evening'`. It changes your picture only, whatever light the person has on, so judge shapes, materials and colours by day. Use `'evening'` to see what the lamps do, and then without `alone`, which hides the lamps with everything else and leaves the piece in the dark.
+- `light` is `'day'` (11:00), also when you leave it out, `'evening'` (an hour after sunset) or a time on the project's clock like `'15:30'`, and `season` is `'summer'`, also when you leave it out, `'spring'`, `'autumn'` or `'winter'`. They change your picture only, whatever light the person has on, so judge shapes, materials and colours by day. Use `'evening'` to see what the lamps do, and then without `alone`, which hides the lamps with everything else and leaves the piece in the dark. Use a season and a time to see where the sun falls, or what your `userData.time` does.
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
-The pictures show the floor the person is looking at and the floors below it, at the quality they have set (`Minimal` has no shadows and no mirrors, so don't fix those), with the option they picked for each open decision. `view.png`, `overview.png` and `top.png` are in the light they see, day or evening; close-ups are in the light you ask for. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, at the quality they have set (`Minimal` has no shadows and no mirrors, so don't fix those), with the option they picked for each open decision. `view.png`, `overview.png` and `top.png` are in the light they see, at their season and time; close-ups are in the light you ask for. Look at them after every change, and fix what looks wrong before you report back.
 
 A close-up shows the model on the screen. While your last save is held back, the app takes none and `looked.json` says so: fix the errors first.
 
@@ -527,7 +529,7 @@ The app gives your code two modules: `three`, with its add-ons, and `interior-de
 | `keysOf(list)` | the names in a list as their own type, for the `options` of a `select` | Making an object |
 | `test(name, check)`, `expect(value)`, `measure(object, name, props)`, `gap(one, other)` | a check of your own that runs after every save | Tests |
 
-It has the types that go with them too, such as `Field`, `FinishSpec`, `HouseSpec`, `Path` and `Measured`: `import type { Path } from 'interior-designer'`.
+It has the types that go with them too, such as `Field`, `FinishSpec`, `HouseSpec`, `Path`, `Measured`, `Place` and `When`: `import type { Path } from 'interior-designer'`.
 
 ## The contract
 
@@ -537,8 +539,9 @@ It has the types that go with them too, such as `Field`, `FinishSpec`, `HouseSpe
 - Load assets relative to the module: `new URL('./assets/oak.jpg', import.meta.url)`. Textures, `.glb` models and anything else in the folder are served this way. Wait for them with `await loader.loadAsync(...)` at the top of a module, as the demo's `materials.ts` does, so the model only shows, and the pictures are only taken, once every texture has arrived.
 - Nothing loads from the internet: the app blocks it. To use a package, texture or model from the web, download it into the folder and load it from there, but not from `notes/` or `node_modules/`. Only code can be imported: read a JSON file with `fetch(new URL('./assets/plan.json', import.meta.url))`.
 - Don't create a renderer, camera, controls or the main lights. The viewer owns those. Every mesh casts and receives shadows unless you set `userData.shadow = false` on it.
-- The surroundings are yours: the ground, the garden, the street, the neighbours, distant trees and the sky. Build what shows through the windows, or the view outside is a blank page. The model is the house and its plot; everything beyond the property line is backdrop, there only for the view. The person can't place anything past the edge of the plot, which is the rectangle around everything you build outside the backdrop, so build the ground all the way to the property line. Put it all, from the street and the neighbours to the far trees and the sky, under one group with `userData.type = 'backdrop'`. The viewer leaves backdrops out when it frames the model, so Show everything shows the house and its plot, not the whole neighbourhood. A project opens closer in, on the parts whose type is `'wall'`, so only give that to the walls of the house, not a garden wall or a fence. Backdrops cast no shadows, and clicks pass through them. While a model has a backdrop, the viewer's own paper fog switches off, and the grid only lies on the plot. A sky is a big sphere around everything, about 500 m across, with a `THREE.BackSide` material, `fog: false` and `depthWrite: false`, painted with a gradient or a downloaded sky photo. Far scenery can be low in detail, but not cartoonish: see Far scenery.
-- Put a small light, such as a `THREE.PointLight`, inside every lamp, and leave `castShadow` off on it. The person can switch between day and evening, and in the evening those lamps are what light the rooms.
+- The surroundings are yours: the ground, the garden, the street, the neighbours, distant trees and the sky. Build what shows through the windows, or the view outside is a blank page. The model is the house and its plot; everything beyond the property line is backdrop, there only for the view. The person can't place anything past the edge of the plot, which is the rectangle around everything you build outside the backdrop, so build the ground all the way to the property line. Put it all, from the street and the neighbours to the far trees and the sky, under one group with `userData.type = 'backdrop'`. The viewer leaves backdrops out when it frames the model, so Show everything shows the house and its plot, not the whole neighbourhood. A project opens closer in, on the parts whose type is `'wall'`, so only give that to the walls of the house, not a garden wall or a fence. Backdrops cast no shadows, and clicks pass through them. While a model has a backdrop, the viewer's own paper fog switches off, and the grid only lies on the plot. The sky is the app's: don't build one. Far scenery can be low in detail, but not cartoonish: see Far scenery.
+- Put a small light, such as a `THREE.PointLight`, inside every lamp, and leave `castShadow` off on it. The person can set the season and the time of day, and after dark those lamps are what light the rooms.
+- Say where the house is, with `userData.place` on the default export, so the sun stands where it really does. See Place, season and time.
 
 ## The types
 
@@ -597,7 +600,7 @@ Everything in the model is one of these. The type decides what the person can do
 | Wall | walls, cladding, wall tiles, sockets, downpipes | `userData.type = 'wall'` | can't select it | is cut |
 | Roof | the roof, and the ceiling of the top floor | `userData.type = 'roof'` | can't select it | is hidden |
 | Structure | floors, stairs, skirting, lawns, paving, fences | nothing | can't select it | stays |
-| Backdrop | everything past the property line, and the sky | `userData.type = 'backdrop'` | can't touch it at all | stays |
+| Backdrop | everything past the property line | `userData.type = 'backdrop'` | can't touch it at all | stays |
 
 - Set the type on the object that carries the name. What is inside it follows. A fixture inside a fixture, such as an oven in a kitchen run, is selected on its own.
 - `house` and `adjustable` set it for you: walls are `'wall'`, doors and windows `'fixture'`, and an adjustable object that isn't in `layout.json` is a `'fixture'`.
@@ -824,6 +827,57 @@ The person's paint is in `layout.json`, and you paint the same way:
 - The storeys' heights come from your model, so there is nothing to set. These are never warned about: what spans storeys, like stairs; what ends at or below the upper floor, like a ceiling or a landing's nosing; what has no floor of the higher storey under it, like a pendant in a double-height room; walls, doors and windows made with `house`, roofs and what stands on them, backdrops, stowed pieces and options that aren't showing. An object without any level isn't checked either, and shows on every floor, so give everything a level when the house has more than one.
 - Roofs, ceilings and stairs are plain three.js. Keep their surfaces apart from each other, as in Lived in, not sloppy.
 
+## Place, season and time
+
+The app owns the light outside: the sun, the moon, the sky and its clouds. The person picks a season and a time of day in the Camera tab, and the sun stands where it really does at the house, on that day and at that time. Day is 11:00 and Evening an hour after sunset, so it is dark in every season. The seasons are the days architects use for sun studies: spring 20 March, summer 21 June, autumn 22 September and winter 21 December.
+
+Say where the house is, on the default export of `scene.ts`:
+
+```ts
+home.userData.place = { latitude: 56.157, longitude: 10.211, north: -12, timeZone: 'Europe/Copenhagen' }
+```
+
+- `latitude` and `longitude` in degrees, from a map. Look up the address; a few hundred metres off changes nothing.
+- `north` is where north is on the plan, in degrees from −z, turning clockwise seen from above. 0 is north straight up the plan (−z), 90 is north towards +x. Read it off a map with the house's outline, against a wall of the house.
+- `timeZone` is the place's own IANA name, like `'Europe/Copenhagen'`, so 11:00 is 11:00 on its clocks, summer time included. A name the browser doesn't know puts the sun in Copenhagen and logs an error.
+
+Without it the app puts the house in Copenhagen, square to the compass, and shows no north arrow on the floor plan.
+
+Everything else that follows the year or the day is yours: snow, bare trees in winter, flowers in summer, lamps that come on at dusk, the neighbours' lit windows. Give the object a function in `userData.time`. The viewer calls it with the season and time the person picked, every time they change, many times a second while they drag the time or play the day, and once after every build:
+
+```ts
+import * as THREE from 'three'
+
+const snow = new THREE.Mesh(new THREE.BoxGeometry(12, 0.06, 9), new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.9 }))
+snow.name = 'Snow on the lawn'
+snow.userData.time = ({ season }, object) => { object.visible = season === 'winter' }
+
+const leaves = new THREE.MeshStandardMaterial({ color: '#6f8f45' })
+const autumn = new THREE.MeshStandardMaterial({ color: '#b5782f' })
+const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 2), leaves)
+crown.userData.time = ({ season }, object) => {
+  object.visible = season !== 'winter'
+  crown.material = season === 'autumn' ? autumn : leaves
+}
+
+const glow = new THREE.PointLight('#ffb46b', 0, 4)
+glow.userData.time = ({ sun }) => { glow.intensity = sun.altitude < -2 ? 1.5 : 0 }
+```
+
+It gets a `When` and the object it sits on:
+
+| Field | Is |
+| --- | --- |
+| `season` | `'spring'`, `'summer'`, `'autumn'` or `'winter'` |
+| `hours` | the time on the place's clock, from 0 to 24: 14.5 is 14:30 |
+| `date` | the moment as a `Date` |
+| `sun`, `moon` | where they stand: `altitude` in degrees above the horizon, below 0 when down, and `bearing` in degrees from north, 90 is east. The moon also has `lit`, how full it is, from 0 to 1 |
+| `dark` | `true` from sunset to sunrise |
+
+- Change what is there: show and hide, swap a material, set a colour or a light's intensity. Keep it fast, since it runs while the person drags. When a season needs other meshes, build them the first time that season comes and keep them, then only swap them in; the viewer gives them shadows.
+- `clone()` drops the function, as it does `play`. Set it again on a copy.
+- On a piece with properties, set it in the function you give `adjustable`: it is called again after every rebuild.
+
 ## Conventions the viewer understands
 
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
@@ -858,5 +912,6 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
 
   In a maker's own model, swap the material of the part that is the glass: `model.traverse(part => { if (part instanceof THREE.Mesh && part.material.name.includes('Mirror')) part.material = mirrorGlass })`. The three largest mirrors in view are live at a time, and doors in one flat row count as one. A mirror without a reflection is plain grey: one seen in another mirror, one in the flat floor plan, and any beyond those three. On a slow computer the reflection gets coarser, and then goes away, while the person moves. A person can also turn reflections and shadows off.
 - `userData.type` is `'wall'`, `'roof'`, `'fixture'` or `'backdrop'`. See Object types.
+- `userData.place` on the default export of `scene.ts` says where the house is, and `userData.time` on any object lets it follow the season and the time of day. See Place, season and time.
 - `'roof'` goes on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Full, which shows the whole house with every floor and the roof. View always shows the whole house, so build the undersides people look up at too.
 - `'wall'` goes on what is cut with the walls. The person can cut the walls down like in The Sims: all of them, or only the ones facing the camera, or leave them up. Doors, windows, curtains and pictures stay standing where they are; only in the flat floor plan are doors and windows cut with the walls, so they read as openings. `house` marks its walls for you. If you build something wall-like yourself as a closed mesh, also set `userData.solid = true` on that same mesh, and the cut shows a solid top instead of a hollow shell. Solid walls also stop the pieces the person drags, and show red when a piece goes through them. Leave `solid` off thin things like cladding and sockets.

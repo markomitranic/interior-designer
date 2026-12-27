@@ -3,9 +3,9 @@ import type { Folder } from '../folder/files'
 import type { Props } from '../kit/adjustable'
 import { describeError } from '../runtime/errors'
 import type { Aim } from '../viewer/aim'
-import type { Daylight } from '../viewer/stage'
+import type { Look } from '../viewer/viewer'
 
-export type WorkshopLook = Aim & { workshop: string, props?: Props, light?: Exclude<Daylight, 'auto'> }
+export type WorkshopLook = Aim & { workshop: string, props?: Props, light?: Look['light'], season?: Look['season'] }
 
 export type Question = { address: string, look: WorkshopLook }
 

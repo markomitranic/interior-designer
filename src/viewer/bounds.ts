@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { inBackdrop, ownType } from './types'
+import type { When } from '../kit/flags'
 
 export function shade(object: THREE.Object3D) {
   object.traverse(node => {
@@ -8,6 +9,17 @@ export function shade(object: THREE.Object3D) {
     node.castShadow = shadow
     node.receiveShadow = shadow
   })
+}
+
+export function followTime(root: THREE.Object3D, now: When) {
+  root.traverse(node => {
+    try {
+      node.userData.time?.(now, node)
+    } catch (error) {
+      console.error(`userData.time of “${node.name}” failed:`, error)
+    }
+  })
+  shade(root)
 }
 
 export function isShown(object: THREE.Object3D) {

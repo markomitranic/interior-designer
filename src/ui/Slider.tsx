@@ -39,7 +39,7 @@ export function Slider({ label, value, shown, min, max, step, marks, nameAll, on
         onPointerUp={event => event.currentTarget.blur()}
       />
       {marks && <datalist id={list}>{marks.map(({ at, name }) => <option key={at} value={at} label={name} />)}</datalist>}
-      {marks && <output className="slider-reached" aria-hidden={nameAll}>{marks.filter(mark => nameAll || mark === reached).map(({ at, name }) => <span key={at} className={at === value ? 'reached' : undefined} style={{ '--share': share(at) } as CSSProperties}>{name}</span>)}</output>}
+      {marks && <output className="slider-reached" aria-hidden>{marks.filter(mark => nameAll || mark === reached).map(({ at, name }) => <span key={at} className={at === value ? 'reached' : undefined} style={{ '--share': share(at) } as CSSProperties}>{name}</span>)}</output>}
     </label>
   )
 }

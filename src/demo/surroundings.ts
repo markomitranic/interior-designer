@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { haze, HORIZON, sky } from './atmosphere.ts'
+import { haze, HORIZON } from './atmosphere.ts'
 import { NEIGHBOURS, neighbours } from './neighbours.ts'
 import { random, type Next } from './shapes.ts'
 import { STREET } from './street.ts'
@@ -184,7 +184,6 @@ export function surroundings(ground: number) {
   group.name = 'Surroundings'
   group.userData.type = 'backdrop'
   group.add(
-    sky(),
     fields(ground),
     contactShade(plants.shades, ground),
     ...ridges(ground),

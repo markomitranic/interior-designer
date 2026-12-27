@@ -6,7 +6,7 @@ export { expect, gap, measure, test } from './test'
 
 export type { Field, Fields, PropsOf } from './adjustable'
 export type { FinishSpec, Finish, Shelf } from './finishes'
-export type { About, HeldBy, MaterialFlags, ObjectFlags, Type } from './flags'
+export type { About, HeldBy, MaterialFlags, ObjectFlags, Place, Season, SkyPosition, Type, When } from './flags'
 export type { HouseSpec, FloorSpec } from './house'
 export type { Opening, OpeningSpec } from './openings'
 export type { Bend, Path, Point } from './plan'
