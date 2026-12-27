@@ -49,7 +49,7 @@ function lookAt(when: When, place: Place) {
     sunFrom,
     moonFrom,
     night: 1 - smoothstep(when.sun.altitude, -10, -3),
-    moonGlow: 0.15 + 0.85 * (1 - daylight),
+    moonGlow: 0.3 + 0.7 * (1 - daylight),
     sky: mixed(night.sky, cloudy ? overcast.sky : day.sky, daylight),
     ground: mixed(night.ground, cloudy ? overcast.ground : day.ground, daylight),
     fill: byDay('fill'),

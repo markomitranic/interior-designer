@@ -160,16 +160,20 @@ const bake = new THREE.ShaderMaterial({
       vec3 Fex = extinction(direction.y, turbidity);
       float cosTheta = dot(direction, sun);
       vec3 betaRTheta = betaR * 0.05968310365946075 * (1.0 + pow(cosTheta * 0.5 + 0.5, 2.0));
-      vec3 betaMTheta = betaM * hg(cosTheta, 0.8);
+      vec3 betaMTheta = betaM * hg(cosTheta, 0.93);
       vec3 scattered = sunE * ((betaRTheta + betaMTheta) / (betaR + betaM));
       vec3 Lin = pow(scattered * (1.0 - Fex), vec3(1.5));
       Lin *= mix(vec3(1.0), pow(scattered * Fex, vec3(0.5)), clamp(pow(1.0 - sun.y, 5.0), 0.0, 1.0));
       return (Lin + vec3(0.1) * Fex) * 0.04 + vec3(0.0, 0.0003, 0.00075);
     }
 
+    float night() {
+      return 1.0 - smoothstep(-0.25, -0.02, sun.y);
+    }
+
     vec3 deck() {
       float day = 0.74 + 0.2 * smoothstep(0.0, 0.8, sun.y);
-      return vec3(0.95, 0.98, 1.03) * day * smoothstep(-0.15, 0.1, sun.y);
+      return vec3(0.95, 0.98, 1.03) * day * smoothstep(-0.15, 0.1, sun.y) + vec3(0.006, 0.007, 0.01) * night();
     }
 
     float shell(vec3 origin, vec3 direction, float radius) {
@@ -207,9 +211,10 @@ const bake = new THREE.ShaderMaterial({
       vec3 direction = normalize(vWorldPosition);
       float gain = mix(1.0, pow(390.0 / clamp(sunIntensity(sun.y), 60.0, 390.0), 0.7), smoothstep(0.0, 0.05, sun.y));
       vec3 overcast = deck();
-      vec3 sky = mix(atmosphere(vec3(direction.x, max(direction.y, 0.0), direction.z)) * gain, overcast * 0.95, grey);
+      vec3 dark = vec3(0.0035, 0.0055, 0.012) * night();
+      vec3 sky = mix(atmosphere(vec3(direction.x, max(direction.y, 0.0), direction.z)) * gain + dark, overcast * 0.95, grey);
       vec3 sunColor = sunlight(sun, turbidity) * gain;
-      vec3 zenith = atmosphere(vec3(0.0, 1.0, 0.0)) * gain;
+      vec3 zenith = atmosphere(vec3(0.0, 1.0, 0.0)) * gain + dark;
       vec3 lit = normalize(mix(sun, vec3(0.0, 1.0, 0.0), grey));
 
       vec3 light = vec3(0.0);
