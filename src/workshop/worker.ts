@@ -16,12 +16,12 @@ const WIDTH = 1280
 const HEIGHT = 800
 
 const renderer = new THREE.WebGLRenderer({ canvas: new OffscreenCanvas(1, 1) })
-const { scene, sun, fit, setDaylight, setSeason, when } = createStage(renderer, () => {})
+const { scene, sun, fit, setDaylight, setSeason, setWeather, when } = createStage(renderer, () => {})
 const printed = new THREE.WebGLRenderTarget(WIDTH, HEIGHT)
 const film = createFilm({ renderer, scene, sun, mirrors: createMirrors(renderer, scene), quality: FULL, print: printed })
 
 async function shoot({ address, look }: Question) {
-  const { workshop, object, props, light, season = 'summer' } = look
+  const { workshop, object, props, light, season = 'summer', weather = 'sunny' } = look
   const model = await build(address, workshop)
   const subject = object ? model.getObjectByName(object) : model
   if (!subject) throw new Error(`There is no object named “${object}” in ${workshop}.`)
@@ -34,6 +34,7 @@ async function shoot({ address, look }: Question) {
   try {
     fit(new THREE.Box3().setFromObject(model))
     setSeason(season)
+    setWeather(weather)
     setDaylight(daylightOf(light) ?? 'day')
     followTime(model, when())
     film.render(aim(look, subject, new THREE.Box3().setFromObject(subject), WIDTH / HEIGHT), null)

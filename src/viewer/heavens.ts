@@ -1,11 +1,51 @@
 import * as THREE from 'three'
-import { Sky } from 'three/examples/jsm/objects/Sky.js'
+import type { Weather } from '../kit/flags'
+import { air, createClouds, weathers } from './clouds'
 
 const DOME = 1000
 const MOON_DISTANCE = 900
 const MOON_RADIUS = Math.tan(THREE.MathUtils.degToRad(0.26)) * MOON_DISTANCE
 const STARS = 1800
-const SECONDS_PER_HOUR = 3600
+const QUICK = 256
+const SHARP = 1024
+const SETTLED = 250
+const DRIFT_PER_HOUR = 3
+
+function domeMaterial(sky: THREE.Texture) {
+  return new THREE.ShaderMaterial({
+    uniforms: { sky: { value: sky }, sun: { value: new THREE.Vector3() }, turbidity: { value: 2 }, disc: { value: 1 } },
+    vertexShader: `
+      varying vec3 vWorldPosition;
+      void main() {
+        vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
+      }
+    `,
+    fragmentShader: `
+      uniform samplerCube sky;
+      uniform vec3 sun;
+      uniform float turbidity;
+      uniform float disc;
+      varying vec3 vWorldPosition;
+
+      ${air}
+
+      void main() {
+        vec3 direction = normalize(vWorldPosition - cameraPosition);
+        vec4 baked = textureCube(sky, direction);
+        float sundisc = clamp((dot(direction, sun) - 0.9999566769464484) * 50000.0, 0.0, 1.0) * disc * baked.a;
+        vec3 glare = 760.0 * sundisc * min(sunIntensity(sun.y) * extinction(direction.y, turbidity), vec3(80.0));
+        gl_FragColor = vec4(baked.rgb + glare * 0.04, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+  })
+}
 
 function moonMaterial() {
   return new THREE.ShaderMaterial({
@@ -48,12 +88,12 @@ function starField() {
   return new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#dfe6ff', size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }))
 }
 
-export function createHeavens() {
-  const sky = new Sky()
+export function createHeavens(onChange: () => void) {
+  const clouds = createClouds()
+  const sky = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), domeMaterial(clouds.texture))
   sky.name = 'Sky'
   sky.scale.setScalar(DOME)
   sky.renderOrder = -6
-  sky.material.fog = false
 
   const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 16), moonMaterial())
   moon.name = 'Moon'
@@ -70,23 +110,49 @@ export function createHeavens() {
     part.frustumCulled = false
   }
 
+  const baking = { sun: new THREE.Vector3(0, 1, 0), weather: 'sunny' as Weather, drift: 0 }
+  let baked = 0
+  let bakedAt = -Infinity
+  let wanted = SHARP
+  let settling: ReturnType<typeof setTimeout> | undefined
+  sky.onBeforeRender = renderer => {
+    if (baked === wanted) return
+    clouds.bake(renderer, wanted, baking)
+    baked = wanted
+    bakedAt = performance.now()
+  }
+
   return {
     group,
     sky,
-    set({ sun, moonFrom, night, moonGlow, hours }: { sun: THREE.Vector3, moonFrom: THREE.Vector3, night: number, moonGlow: number, hours: number }) {
+    set({ sun, moonFrom, night, moonGlow, hours, weather }: { sun: THREE.Vector3, moonFrom: THREE.Vector3, night: number, moonGlow: number, hours: number, weather: Weather }) {
+      Object.assign(baking, { weather, drift: hours * DRIFT_PER_HOUR })
+      baking.sun.copy(sun)
+      const playing = baked !== 0 && performance.now() - bakedAt < SETTLED
+      baked = 0
+      wanted = playing ? QUICK : SHARP
+      clearTimeout(settling)
+      if (playing) settling = setTimeout(() => {
+        wanted = SHARP
+        onChange()
+      }, SETTLED)
       const { uniforms } = sky.material
-      uniforms.sunPosition.value.copy(sun)
-      uniforms.time.value = hours * SECONDS_PER_HOUR
+      uniforms.sun.value.copy(sun).normalize()
+      uniforms.turbidity.value = weathers[weather].turbidity
+      const clear = weather === 'sunny'
       moon.position.copy(moonFrom).normalize().multiplyScalar(MOON_DISTANCE)
-      moon.visible = moonFrom.y > -0.02
+      moon.visible = clear && moonFrom.y > -0.02
       const shader = moon.material as THREE.ShaderMaterial
       shader.uniforms.sun.value.copy(sun).normalize()
       shader.uniforms.glow.value = moonGlow
       stars.material.opacity = night
-      stars.visible = night > 0.01
+      stars.visible = clear && night > 0.01
+    },
+    sharpen() {
+      wanted = SHARP
     },
     showSunDisc(shown: boolean) {
-      sky.material.uniforms.showSunDisc.value = shown ? 1 : 0
+      sky.material.uniforms.disc.value = shown ? 1 : 0
     },
   }
 }

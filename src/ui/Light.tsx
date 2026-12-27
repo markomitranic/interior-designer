@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Flower2, Leaf, Moon, Pause, Play, Snowflake, Sun, SunMoon } from 'lucide-react'
+import { Cloud, Flower2, Leaf, Moon, Pause, Play, Snowflake, Sun, SunMoon } from 'lucide-react'
 import type { Session, SessionState } from '../session/session'
-import { clock, COPENHAGEN, sunTimes, type Daylight, type Season } from '../viewer/sun'
+import { clock, COPENHAGEN, sunTimes, type Daylight, type Season, type Weather } from '../viewer/sun'
 import { Slider, type Mark } from './Slider'
 import './Light.css'
 
@@ -18,6 +18,11 @@ const seasons: { season: Season, label: string, tip: string, Icon: typeof Sun }[
   { season: 'summer', label: 'Summer', tip: 'Summer, 21 June', Icon: Sun },
   { season: 'autumn', label: 'Autumn', tip: 'Autumn, 22 September', Icon: Leaf },
   { season: 'winter', label: 'Winter', tip: 'Winter, 21 December', Icon: Snowflake },
+]
+
+const weathers: { weather: Weather, label: string, tip: string, Icon: typeof Sun }[] = [
+  { weather: 'sunny', label: 'Sunny', tip: 'Fair weather, with a few clouds', Icon: Sun },
+  { weather: 'cloudy', label: 'Cloudy', tip: 'Overcast, with soft light and no shadows', Icon: Cloud },
 ]
 
 export function Light({ session, state, shortcut = '' }: { session: Session, state: SessionState, shortcut?: string }) {
@@ -40,6 +45,19 @@ export function Seasons({ session, state }: { session: Session, state: SessionSt
         <button key={season} aria-pressed={state.season === season} onClick={() => session.setSeason(season)} title={tip} aria-label={label}>
           <Icon size={15} />
           <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Weathers({ session, state }: { session: Session, state: SessionState }) {
+  return (
+    <div className="segmented light" role="group" aria-label="Weather">
+      {weathers.map(({ weather, label, tip, Icon }) => (
+        <button key={weather} aria-pressed={state.weather === weather} onClick={() => session.setWeather(weather)} title={tip}>
+          <Icon size={15} />
+          {label}
         </button>
       ))}
     </div>

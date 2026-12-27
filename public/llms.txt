@@ -145,7 +145,7 @@ Scenery past the property line convinces through tricks, not polygons. The demo 
 - Use grown tree models, never balls on sticks. `trees([{ kind, variant, detail, at, tall, turn, tone }])` in `trees.ts` plants `birch`, `linden`, `oak`, `spruce` and `apple`, in the garden and beyond it. `detail: 'far'` is a light version without twigs, for anything more than about 45 m away; there is no far apple, and the spruce only comes as far. For another species, grow one with EZ-Tree (npm `@dgreenheck/ez-tree`, MIT), export it as `.glb` and load it the same way. Make each of its leaves a small spray on a transparent texture, with its own bark.
 - Light a crown as one round thing. Give every leaf card the normal that points out of the crown, not the card's own, and darken cards low down and deep inside. Put a dark textured core in bushes and hedges, so fewer cards look full. Don't use `THREE.DoubleSide` on them: it flips the normals. Draw each card twice, once from each side.
 - Backdrops get no sun shadows in the live view, so lay a soft dark spot under every tree, hedge and house. Without one, they float.
-- The sky is the app's: a real atmosphere with clouds, the sun and the moon where they stand at the project's place, season and time, and stars at night. Don't build one. See Place, season and time.
+- The sky is the app's: a real atmosphere with clouds, the sun and the moon where they stand at the project's place, season and time, sunny or cloudy, and stars on clear nights. Don't build one. See Place, season and time.
 - Use unlit materials (`THREE.MeshBasicMaterial`) for the haze and lamplit windows only. The viewer dims a backdrop's transparent unlit materials as the light goes, so the haze darkens with the sky. Traced pictures read them by how they are built: a transparent coloured one is haze, and a transparent black one is a painted contact shadow, which is left out because the real shadows are there.
 - Let some neighbours be home. Give the panes of a window an unlit material with its dark daytime `color`, and switch it to a warm one once the sun is down: `panes.userData.time = ({ dark }) => glass.color.set(dark ? '#ffc67d' : '#3a4246')`. Light about half of the windows, in two or three warm tones.
 - Set `userData.aside = true` on a tree in the backdrop that can block the view, such as a street tree by the fence. It hides while the person looks down at the plot past it, and stays when they look from eye level. Give each such tree its own group.
@@ -297,6 +297,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
   { "object": "Bookcase wall 246×240", "from": "left", "alone": true },
   { "object": "Bookcase wall 246×240", "light": "evening" },
   { "object": "Bookcase wall 246×240", "light": "15:30", "season": "winter" },
+  { "object": "Bookcase wall 246×240", "season": "winter", "weather": "cloudy" },
   { "from": [1.2, 1.1, 0.4], "at": [1.6, 0.9, -2.1] }
 ]
 ```
@@ -304,7 +305,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 - `object` is a name from `status.json`, stowed pieces included; those are shown on their own. The camera frames it from its `front`, which is the object's own +z, or from `back`, `left`, `right` or `above`.
 - `props` shows the object with other settings than the person's, for this picture only. See Properties.
 - `alone: true` hides everything else, so you see the piece on its own. Without it you see the piece in the room, with the walls in front of it cut away.
-- `light` is `'day'` (11:00), also when you leave it out, `'evening'` (an hour after sunset) or a time on the project's clock like `'15:30'`, and `season` is `'summer'`, also when you leave it out, `'spring'`, `'autumn'` or `'winter'`. They change your picture only, whatever light the person has on, so judge shapes, materials and colours by day. Use `'evening'` to see what the lamps do, and then without `alone`, which hides the lamps with everything else and leaves the piece in the dark. Use a season and a time to see where the sun falls, or what your `userData.time` does.
+- `light` is `'day'` (11:00), also when you leave it out, `'evening'` (an hour after sunset) or a time on the project's clock like `'15:30'`, and `season` is `'summer'`, also when you leave it out, `'spring'`, `'autumn'` or `'winter'`, and `weather` is `'sunny'`, also when you leave it out, or `'cloudy'`. They change your picture only, whatever light the person has on, so judge shapes, materials and colours by day. Use `'evening'` to see what the lamps do, and then without `alone`, which hides the lamps with everything else and leaves the piece in the dark. Use a season and a time to see where the sun falls, or what your `userData.time` does.
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
@@ -829,7 +830,7 @@ The person's paint is in `layout.json`, and you paint the same way:
 
 ## Place, season and time
 
-The app owns the light outside: the sun, the moon, the sky and its clouds. The person picks a season and a time of day in the Camera tab, and the sun stands where it really does at the house, on that day and at that time. Day is 11:00 and Evening an hour after sunset, so it is dark in every season. The seasons are the days architects use for sun studies: spring 20 March, summer 21 June, autumn 22 September and winter 21 December.
+The app owns the light outside: the sun, the moon, the sky and its clouds. The person picks a season, the weather and a time of day in the Camera tab, and the sun stands where it really does at the house, on that day and at that time. Day is 11:00 and Evening an hour after sunset, so it is dark in every season. The seasons are the days architects use for sun studies: spring 20 March, summer 21 June, autumn 22 September and winter 21 December. Sunny has a few fair-weather clouds and sharp shadows; cloudy is a grey overcast sky with soft, even light, no shadows to speak of, and no moon or stars.
 
 Say where the house is, on the default export of `scene.ts`:
 
@@ -843,7 +844,7 @@ home.userData.place = { latitude: 56.157, longitude: 10.211, north: -12, timeZon
 
 Without it the app puts the house in Copenhagen, square to the compass, and shows no north arrow on the floor plan.
 
-Everything else that follows the year or the day is yours: snow, bare trees in winter, flowers in summer, lamps that come on at dusk, the neighbours' lit windows. Give the object a function in `userData.time`. The viewer calls it with the season and time the person picked, every time they change, many times a second while they drag the time or play the day, and once after every build:
+Everything else that follows the year or the day is yours: snow, bare trees in winter, flowers in summer, lamps that come on at dusk, the neighbours' lit windows. Give the object a function in `userData.time`. The viewer calls it with the season, weather and time the person picked, every time they change, many times a second while they drag the time or play the day, and once after every build:
 
 ```ts
 import * as THREE from 'three'
@@ -869,6 +870,7 @@ It gets a `When` and the object it sits on:
 | Field | Is |
 | --- | --- |
 | `season` | `'spring'`, `'summer'`, `'autumn'` or `'winter'` |
+| `weather` | `'sunny'` or `'cloudy'` |
 | `hours` | the time on the place's clock, from 0 to 24: 14.5 is 14:30 |
 | `date` | the moment as a `Date` |
 | `sun`, `moon` | where they stand: `altitude` in degrees above the horizon, below 0 when down, and `bearing` in degrees from north, 90 is east. The moon also has `lit`, how full it is, from 0 to 1 |

@@ -1,5 +1,5 @@
 import { LOOK_REQUEST, readText, removeEntry, writeFile, type Folder } from '../folder/files'
-import { daylightOf, SEASONS } from '../viewer/sun'
+import { daylightOf, SEASONS, WEATHERS } from '../viewer/sun'
 import type { Look } from '../viewer/viewer'
 import { createWorkshop, type WorkshopLook } from '../workshop/workshop'
 
@@ -19,6 +19,7 @@ function refuse(look: Request) {
   if ('traced' in look) throw new Error('There are no traced pictures anymore. Leave out traced, and set light to day or evening.')
   if (daylightOf(look.light) === null) throw new Error('light is day, evening or a time like "14:30".')
   if (look.season !== undefined && !SEASONS.includes(look.season)) throw new Error('season is spring, summer, autumn or winter.')
+  if (look.weather !== undefined && !WEATHERS.includes(look.weather)) throw new Error('weather is sunny or cloudy.')
 }
 
 export async function answerLooks(folder: Folder, lookAtHouse: (look: Look) => Promise<Blob>) {

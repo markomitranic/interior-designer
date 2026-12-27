@@ -19,11 +19,13 @@ export type About = {
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 
+export type Weather = 'sunny' | 'cloudy'
+
 export type Place = { latitude: number, longitude: number, north: number, timeZone: string }
 
 export type SkyPosition = { altitude: number, bearing: number }
 
-export type When = { season: Season, hours: number, date: Date, sun: SkyPosition, moon: SkyPosition & { lit: number }, dark: boolean }
+export type When = { season: Season, weather: Weather, hours: number, date: Date, sun: SkyPosition, moon: SkyPosition & { lit: number }, dark: boolean }
 
 export type ObjectFlags = {
   type?: Type

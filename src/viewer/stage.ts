@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { backgroundFrom, lightFrom, photographSky, plainSky, softSun, studioBackground } from './skylight'
 import { createHeavens } from './heavens'
-import { COPENHAGEN, hoursFor, whenAt, type Daylight, type Place, type Season, type When } from './sun'
+import { COPENHAGEN, hoursFor, whenAt, type Daylight, type Place, type Season, type Weather, type When } from './sun'
 import { photographVeil } from './veil'
 
 export type { Daylight }
@@ -14,6 +14,8 @@ const themes = {
 
 const day = { sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sky: 0.85, lamps: 0.5, glow: 0.15, brightness: 1.35 } }
 const night = { sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } }
+
+const overcast = { sun: '#f4f3f0', strength: 0.35, sky: '#f2f4f6', ground: '#bdb6aa', fill: 1.1, environment: 0.45, traced: 0.3 }
 
 const SUN = { high: '#fff0dc', low: '#ff9a52', strength: 3.5, traced: 3.5 }
 const MOON = { color: '#b9c6e4', strength: 0.3, traced: 0.1 }
@@ -32,12 +34,15 @@ function lookAt(when: When, place: Place) {
   const sunUp = smoothstep(when.sun.altitude, -1, 5)
   const moonUp = smoothstep(when.moon.altitude, 0, 6) * when.moon.lit * smoothstep(-when.sun.altitude, 1, 4)
   const daylight = smoothstep(when.sun.altitude, -6, 6)
-  const byDay = <Key extends 'fill' | 'environment'>(key: Key) => lerp(night[key], day[key], daylight)
   const sunFrom = towards(place.north, when.sun)
   const moonFrom = towards(place.north, when.moon)
+  const cloudy = when.weather === 'cloudy'
   const light = when.sun.altitude > -1.5
-    ? { sun: mixed(SUN.low, SUN.high, smoothstep(when.sun.altitude, 0, 25)), strength: SUN.strength * sunUp, from: sunFrom, tracedSun: SUN.traced * sunUp }
-    : { sun: MOON.color, strength: MOON.strength * moonUp, from: moonFrom, tracedSun: MOON.traced * moonUp }
+    ? cloudy
+      ? { sun: overcast.sun, strength: overcast.strength * sunUp, from: sunFrom, tracedSun: overcast.traced * sunUp }
+      : { sun: mixed(SUN.low, SUN.high, smoothstep(when.sun.altitude, 0, 25)), strength: SUN.strength * sunUp, from: sunFrom, tracedSun: SUN.traced * sunUp }
+    : { sun: MOON.color, strength: cloudy ? 0 : MOON.strength * moonUp, from: moonFrom, tracedSun: cloudy ? 0 : MOON.traced * moonUp }
+  const byDay = <Key extends 'fill' | 'environment'>(key: Key) => lerp(night[key], cloudy ? overcast[key] : day[key], daylight)
 
   return {
     ...light,
@@ -45,8 +50,8 @@ function lookAt(when: When, place: Place) {
     moonFrom,
     night: 1 - smoothstep(when.sun.altitude, -10, -3),
     moonGlow: 0.15 + 0.85 * (1 - daylight),
-    sky: mixed(night.sky, day.sky, daylight),
-    ground: mixed(night.ground, day.ground, daylight),
+    sky: mixed(night.sky, cloudy ? overcast.sky : day.sky, daylight),
+    ground: mixed(night.ground, cloudy ? overcast.ground : day.ground, daylight),
     fill: byDay('fill'),
     environment: byDay('environment'),
     backdrop: mixed(night.backdrop, day.backdrop, daylight),
@@ -160,9 +165,10 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
 
   let daylight: Daylight = 'auto'
   let season: Season = 'summer'
+  let weather: Weather = 'sunny'
   let place: Place = COPENHAGEN
   let look = lookAt(when(), place)
-  const heavens = createHeavens()
+  const heavens = createHeavens(onChange)
   const timeListeners = new Set<(now: When) => void>()
   let backdrops: THREE.Object3D[] = []
   let unlit: THREE.MeshBasicMaterial[] = []
@@ -179,7 +185,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   }
 
   function when() {
-    return whenAt(place, season, hours())
+    return whenAt(place, season, hours(), weather)
   }
 
   function placeSun() {
@@ -228,6 +234,11 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     relight()
   }
 
+  function setWeather(next: Weather) {
+    weather = next
+    relight()
+  }
+
   function setPlace(next: Place) {
     place = next
     relight()
@@ -236,7 +247,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   function relight() {
     const now = when()
     look = lookAt(now, place)
-    heavens.set({ sun: look.sunFrom, moonFrom: look.moonFrom, night: look.night, moonGlow: look.moonGlow, hours: now.hours })
+    heavens.set({ sun: look.sunFrom, moonFrom: look.moonFrom, night: look.night, moonGlow: look.moonGlow, hours: now.hours, weather })
 
     sun.color.set(look.sun)
     sun.intensity = look.strength
@@ -277,6 +288,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     scene.fog = null
 
     heavens.showSunDisc(false)
+    heavens.sharpen()
     const photographed = skies.length ? photographSky(renderer, scene, skies, camera.getWorldPosition(new THREE.Vector3())) : null
     const { environment, scale, falling } = lightFrom(
       photographed?.light ?? plainSky(new THREE.Color(look.sky), new THREE.Color(look.ground)),
@@ -329,9 +341,11 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     setBackdrop,
     setDaylight,
     setSeason,
+    setWeather,
     setPlace,
     daylight: () => daylight,
     season: () => season,
+    weather: () => weather,
     when,
     onTime(listener: (now: When) => void) {
       timeListeners.add(listener)

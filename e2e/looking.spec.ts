@@ -312,7 +312,7 @@ backdrop.userData.type = 'backdrop'
 export default new THREE.Group().add(plot, backdrop)
 `)
 
-async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: string, season?: string }) {
+async function middleOf(page: Page, project: Project, look: { from: number[], at: number[], light?: string, season?: string, weather?: string }) {
   await project.write('.studio/look.json', JSON.stringify([look]))
   await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
 
@@ -475,6 +475,36 @@ export default home
 
   expect(summer.green).toBeGreaterThan(summer.blue + 60)
   expect(winter.blue).toBeGreaterThan(winter.green - 30)
+})
+
+test('cloudy weather greys the sky, and a project hears it', async ({ page }) => {
+  const project = await openProject(page, 'Weather', {
+    'scene.ts': scene(`
+const plot = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial())
+const flag = new THREE.MeshBasicMaterial()
+const sign = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.2), flag)
+sign.position.set(0, 2, -4)
+sign.userData.time = ({ weather }) => flag.color.set(weather === 'cloudy' ? '#ff0000' : '#0000ff')
+
+const hill = new THREE.Mesh(new THREE.BoxGeometry(20, 1, 4), new THREE.MeshStandardMaterial())
+hill.position.set(0, 0.5, 60)
+const backdrop = new THREE.Group().add(hill)
+backdrop.userData.type = 'backdrop'
+export default new THREE.Group().add(plot, sign, backdrop)
+`),
+  })
+  await project.rendered()
+  const sky = { from: [0, 1.7, 0], at: [0, 60, -30] }
+  const sign = { from: [0, 2, 0], at: [0, 2, -4] }
+
+  const sunnySky = await middleOf(page, project, { ...sky, weather: 'sunny' })
+  const cloudySky = await middleOf(page, project, { ...sky, weather: 'cloudy' })
+  const cloudySign = await middleOf(page, project, { ...sign, weather: 'cloudy' })
+
+  expect(sunnySky.blue).toBeGreaterThan(sunnySky.red + 60)
+  expect(Math.abs(cloudySky.blue - cloudySky.red)).toBeLessThan(25)
+  expect(cloudySky.green).toBeGreaterThan(150)
+  expect(cloudySign.red).toBeGreaterThan(cloudySign.blue + 100)
 })
 
 test('a tree outside the plot steps aside when you look down past it, and stays at eye level', async ({ page }) => {

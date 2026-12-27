@@ -21,7 +21,7 @@ import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '.
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import type { Shelf } from '../kit/finishes'
-import { COPENHAGEN, whenAt, type Place, type Season, type When } from '../viewer/sun'
+import { COPENHAGEN, whenAt, type Place, type Season, type Weather, type When } from '../viewer/sun'
 import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type Look, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
 import { createStore } from './store'
@@ -58,6 +58,7 @@ export type SessionState = {
   walls: WallMode
   daylight: Daylight
   season: Season
+  weather: Weather
   when: When
   place: Place | null
   flat: boolean
@@ -186,6 +187,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     walls: 'cutaway',
     daylight: 'auto',
     season: 'summer',
+    weather: 'sunny',
     when: whenAt(COPENHAGEN, 'summer', 11),
     place: null,
     flat: true,
@@ -1093,6 +1095,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setSeason(season: Season) {
       viewer.setSeason(season)
       store.set({ season })
+    },
+    setWeather(weather: Weather) {
+      viewer.setWeather(weather)
+      store.set({ weather })
     },
     tryOption(decision: string, option: string | null) {
       viewer.setChoices(option ? { ...saved, [decision]: option } : saved)

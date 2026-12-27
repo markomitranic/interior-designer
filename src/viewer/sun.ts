@@ -1,10 +1,12 @@
 import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'suncalc'
 
-import type { Place, Season, SkyPosition, When } from '../kit/flags'
+import type { Place, Season, SkyPosition, Weather, When } from '../kit/flags'
 
-export type { Place, Season, When }
+export type { Place, Season, Weather, When }
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfies Season[]
+
+export const WEATHERS = ['sunny', 'cloudy'] as const satisfies Weather[]
 
 export type Daylight = 'auto' | 'day' | 'evening' | number
 
@@ -56,11 +58,11 @@ export function hoursFor(daylight: Exclude<Daylight, 'auto'>, place: Place, seas
   return sunset === null ? EVENING_WITHOUT_SUNSET : Math.round((sunset + EVENING_AFTER_SUNSET) * 4) / 4
 }
 
-export function whenAt(place: Place, season: Season, hours: number): When {
+export function whenAt(place: Place, season: Season, hours: number, weather: Weather = 'sunny'): When {
   const date = dateAt(place, season, hours)
   const sun = toSky(getPosition(date, place.latitude, place.longitude))
   const moon = toSky(getMoonPosition(date, place.latitude, place.longitude))
-  return { season, hours, date, sun, moon: { ...moon, lit: getMoonIllumination(date).fraction }, dark: sun.altitude < 0 }
+  return { season, weather, hours, date, sun, moon: { ...moon, lit: getMoonIllumination(date).fraction }, dark: sun.altitude < 0 }
 }
 
 export const clock = (hours: number) => {

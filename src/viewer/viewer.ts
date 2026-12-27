@@ -30,7 +30,7 @@ import { lineOf, measureTo, visiblePart, type Anchor, type End, type Keys, type 
 import { snapTo } from './snap'
 import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
-import { daylightOf, placeOf, type Season } from './sun'
+import { daylightOf, placeOf, type Season, type Weather } from './sun'
 import { findStrays, isOutside } from './strays'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
@@ -48,6 +48,7 @@ export type Look = Aim & {
   props?: Props
   light?: 'day' | 'evening' | `${number}:${number}`
   season?: Season
+  weather?: Weather
 }
 
 export type Described = {
@@ -735,6 +736,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   async function look(request: Look) {
     const daylight = stage.daylight()
     const season = stage.season()
+    const weather = stage.weather()
     const mode = wallMode
     const named = request.object ? model?.getObjectByName(request.object) : null
     wallMode = mode === 'roof' || (named && isRoof(named)) ? 'roof' : 'cutaway'
@@ -742,11 +744,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     try {
       stage.setSeason(request.season ?? 'summer')
+      stage.setWeather(request.weather ?? 'sunny')
       stage.setDaylight(daylightOf(request.light) ?? 'day')
       if (request.props) tryOn(request.object, request.props)
       return shoot(request)
     } finally {
       stage.setSeason(season)
+      stage.setWeather(weather)
       stage.setDaylight(daylight)
       if (request.props) setProps(props)
       wallMode = mode
@@ -925,6 +929,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     },
     setDaylight: stage.setDaylight,
     setSeason: stage.setSeason,
+    setWeather: stage.setWeather,
     when: stage.when,
     onTime: stage.onTime,
     qualityLevel: () => pace.quality().level,

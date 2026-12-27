@@ -5,7 +5,7 @@ import { describeError } from '../runtime/errors'
 import type { Aim } from '../viewer/aim'
 import type { Look } from '../viewer/viewer'
 
-export type WorkshopLook = Aim & { workshop: string, props?: Props, light?: Look['light'], season?: Look['season'] }
+export type WorkshopLook = Aim & { workshop: string, props?: Props, light?: Look['light'], season?: Look['season'], weather?: Look['weather'] }
 
 export type Question = { address: string, look: WorkshopLook }
 
