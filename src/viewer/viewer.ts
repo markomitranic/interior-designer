@@ -34,7 +34,6 @@ import { daylightOf, placeOf, type Season, type Weather } from './sun'
 import { findStrays, isOutside } from './strays'
 import { develop, type Negative } from './develop'
 import type { Trace } from './trace'
-import { createCulling } from './culling'
 import { inBackdrop, isFixture, ownType, typeOf } from './types'
 import { createWalls, isCutAway, type WallMode } from './walls'
 
@@ -174,7 +173,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
   const films = new Map<Quality, ReturnType<typeof createFilm>>()
-  const culling = createCulling(renderer)
   const darkrooms = new Map<Quality, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
@@ -308,7 +306,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function filmFor(quality: Quality) {
-    const film = films.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality, cull: { hide: culling.hide, test: camera => culling.test(camera, kept()) } })
+    const film = films.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality })
     films.set(quality, film)
     return film
   }
@@ -367,7 +365,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     const carried = carrying.carried()
     if (stale || relit) recast()
-    if (stale && !carried) culling.survey(pieces.allStanding().filter(isShown))
     if (stale) {
       films.forEach(film => film.restart())
       contacts = navigation.isWalking() ? [] : findContacts(pieces, carried ? [carried] : arrange.movable())
@@ -396,8 +393,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     })
     sweep()
   }
-
-  const kept = () => [carrying.carried(), ...highlighted].filter(piece => piece !== null)
 
   const storeyOn = (level: number) => storeys.find(storey => storey.level === level)!
 
@@ -881,7 +876,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     sweep()
     for (const resource of resourcesInUse()) resource.dispose()
     films.forEach(film => film.dispose())
-    culling.dispose()
     darkrooms.forEach(darkroom => darkroom.dispose())
     mirrors.dispose()
     printed.dispose()
