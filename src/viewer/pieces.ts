@@ -272,6 +272,7 @@ export function createPieces() {
     isSolidWall,
     stowed,
     isStanding: (object: THREE.Object3D) => standing.has(object),
+    allStanding: () => [...standing.keys()],
     standing: (name: string) => copies.get(name) ?? (layout[name]?.stowed ? null : originals.get(name)?.object ?? null),
     nameOf: (object: THREE.Object3D) => standing.get(object) ?? null,
     originalOf: (name: string) => layout[name]?.copyOf ?? (name in layout ? name : null),

@@ -15,6 +15,7 @@ type Group = { plane: THREE.Plane, mirrors: Mirror[], view: THREE.Matrix4, frame
 const THICKEST = 0.02
 const OFF_THE_GLASS = 0.001
 const MOST_PIXELS = 2_000_000
+const SMALLEST_PIXELS = 64 * 64
 const STEP = 256
 const MARGIN = 2
 const SCOUT_SCALE = 0.5
@@ -344,7 +345,7 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     }
 
     const groups = sortByPlane(live ? mirrors.filter(mirror => inSight(mirror, camera)) : mirrors, camera)
-      .filter(({ frame }) => !frame.isEmpty())
+      .filter(group => !group.frame.isEmpty() && areaOf(group) * screen.x * screen.y / 4 >= SMALLEST_PIXELS)
       .sort((one, other) => areaOf(other) - areaOf(one))
       .slice(0, reflections.most)
     const pictured = groups.map((group, order) => ({ group, ...photograph(group, camera, order, screen, reflections.scale) }))
