@@ -155,6 +155,7 @@ export function createHeavens(onChange: () => void) {
   const baking = { sun: new THREE.Vector3(0, 1, 0), weather: 'sunny' as Weather, drift: 0 }
   let baked = 0
   let bakedAt = -Infinity
+  let sharp = SHARP
   let wanted = SHARP
   let settling: ReturnType<typeof setTimeout> | undefined
   sky.onBeforeRender = renderer => {
@@ -172,10 +173,10 @@ export function createHeavens(onChange: () => void) {
       baking.sun.copy(sun)
       const playing = baked !== 0 && performance.now() - bakedAt < SETTLED
       baked = 0
-      wanted = playing ? QUICK : SHARP
+      wanted = playing ? QUICK : sharp
       clearTimeout(settling)
       if (playing) settling = setTimeout(() => {
-        wanted = SHARP
+        wanted = sharp
         onChange()
       }, SETTLED)
       const { uniforms } = sky.material
@@ -193,6 +194,11 @@ export function createHeavens(onChange: () => void) {
     },
     sharpen() {
       wanted = SHARP
+    },
+    setSharpness(size: number) {
+      if (size === sharp) return
+      sharp = size
+      wanted = size
     },
     showSunDisc(shown: boolean) {
       sky.material.uniforms.disc.value = shown ? 1 : 0

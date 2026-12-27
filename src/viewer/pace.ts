@@ -2,13 +2,13 @@ import type { Reflections } from './mirrors'
 
 export type Level = 1 | 2 | 3
 
-export type Quality = { level: Level, pixelRatio: number, shadows: boolean, shade: 'full' | 'half' | 'none', mirrors: Reflections | null }
+export type Quality = { level: Level, pixelRatio: number, shadows: boolean, shade: 'full' | 'half' | 'none', mirrors: Reflections | null, sky: number }
 
-export const FULL: Quality = { level: 3, pixelRatio: 2, shadows: true, shade: 'full', mirrors: { most: 3, scale: 1 } }
+export const FULL: Quality = { level: 3, pixelRatio: 2, shadows: true, shade: 'full', mirrors: { most: 3, scale: 1 }, sky: 1024 }
 
-const LIGHTER: Quality = { level: 2, pixelRatio: 1.5, shadows: true, shade: 'half', mirrors: { most: 3, scale: 0.5 } }
+const LIGHTER: Quality = { level: 2, pixelRatio: 1.5, shadows: true, shade: 'half', mirrors: { most: 3, scale: 0.5 }, sky: 512 }
 
-const LIGHTEST: Quality = { level: 1, pixelRatio: 1, shadows: false, shade: 'none', mirrors: null }
+const LIGHTEST: Quality = { level: 1, pixelRatio: 1, shadows: false, shade: 'none', mirrors: null, sky: 256 }
 
 const qualities: Record<Level, Quality> = { 1: LIGHTEST, 2: LIGHTER, 3: FULL }
 

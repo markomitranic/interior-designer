@@ -352,6 +352,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
       return () => { timeListeners.delete(listener) }
     },
     forTracing,
+    setSkySharpness: heavens.setSharpness,
     dispose: () => darkScheme?.removeEventListener('change', paint),
   }
 }

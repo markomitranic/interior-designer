@@ -384,6 +384,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     if (quality === pace.atRest()) shown.settling--
     clearView(camera)
+    stage.setSkySharpness(pace.quality().sky)
     spares.balance()
     filmFor(quality).render(camera, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
