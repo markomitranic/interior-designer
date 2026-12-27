@@ -131,7 +131,7 @@ export function Toolbar({ session, state }: { session: Session, state: SessionSt
         </ToolbarButton>
       </div>
       <span className="toolbar-divider" aria-hidden="true" />
-      <div className="toolbar-group" role="group" aria-label="History">
+      <div className="toolbar-group" role="group" aria-label="Undo and redo">
         <ToolbarButton
           id="tip-undo"
           label="Undo"

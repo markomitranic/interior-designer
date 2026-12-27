@@ -19,14 +19,6 @@
   left: 136px;
 }
 
-.details ~ .history {
-  left: 312px;
-}
-
-.height ~ .details ~ .history {
-  left: 434px;
-}
-
 .details .portrait {
   aspect-ratio: auto;
   height: 140px;

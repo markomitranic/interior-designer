@@ -2,7 +2,7 @@ import { strip } from '../check/checker'
 import { readFile, type Folder } from '../folder/files'
 import { decodePath, encodePath, isCode } from '../paths'
 
-type Mount = { root: Folder, fallback: Folder | null, modules: Map<string, string>, isRemote: boolean, asked: Map<string, string | null> }
+type Mount = { root: Folder, modules: Map<string, string>, isRemote: boolean, asked: Map<string, string | null> }
 
 const mounts: Mount[] = []
 
@@ -23,9 +23,7 @@ async function respond(url: string) {
   const module = mount?.modules.get(path)
   if (module !== undefined) return { status: 200, body: module }
 
-  const file = mount && await readFile(mount.root, path)
-    .catch(() => mount.fallback ? readFile(mount.fallback, path) : null)
-    .catch(() => null)
+  const file = mount && await readFile(mount.root, path).catch(() => null)
 
   mount?.asked.set(path, file ? stampOf(file) : null)
   if (!file) return { status: 404, body: `${path} is not in this project.` }
@@ -56,9 +54,9 @@ export async function startServing() {
   }
 }
 
-export function mount(root: Folder, { fallback = null, modules = new Map(), isRemote = false }: Partial<Omit<Mount, 'root' | 'asked'>> = {}) {
+export function mount(root: Folder, { modules = new Map(), isRemote = false }: Partial<Omit<Mount, 'root' | 'asked'>> = {}) {
   const asked: Mount['asked'] = new Map()
-  const number = mounts.push({ root, fallback, modules, isRemote, asked }) - 1
+  const number = mounts.push({ root, modules, isRemote, asked }) - 1
   return { number, asked }
 }
 

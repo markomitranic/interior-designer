@@ -12,7 +12,6 @@ import { EditingBanner } from './EditingBanner'
 import { ErrorSheet } from './ErrorSheet'
 import { FrameRate } from './FrameRate'
 import { Height } from './Height'
-import { HistoryPanel, PreviewBanner } from './History'
 import { ModeSwitch } from './ModeSwitch'
 import { MovingHint } from './MovingHint'
 import { Pins, TodoHere } from './Pins'
@@ -59,14 +58,13 @@ type OverlayProps = Props & { session: Session }
 
 function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
   const state = useStore(session.store)
-  const [showingHistory, showHistory] = useState(false)
 
-  const planning = state.mode === 'edit' && !state.preview
+  const planning = state.mode === 'edit'
   const tool = planning ? activeTool(state) : 'none'
   const viewing = state.mode === 'view'
   const placing = state.talk.at === 'placing'
 
-  useShortcuts(session, showingHistory, showHistory)
+  useShortcuts(session)
   useAnswers(session, state)
   const dropping = useDrops(session)
   const saving = useSaveDemo(session, project, onOpen)
@@ -79,26 +77,24 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} demo={project.demo} />
       <ProjectBar session={session} state={state} name={project.name} demo={project.demo} onLeave={onLeave} />
-      {state.preview && <PreviewBanner session={session} snapshot={state.preview} isEditing={state.isEditing} />}
-      {!state.preview && <Toolbar session={session} state={state} />}
-      {!state.preview && <ModeSwitch session={session} state={state} />}
+      <Toolbar session={session} state={state} />
+      <ModeSwitch session={session} state={state} />
       {planning && <Tapes session={session} state={state} />}
       {state.ruler && <Ruler session={session} ruler={state.ruler} />}
       {state.brush && <Brush session={session} state={state} brush={state.brush} />}
-      {!state.preview && <ViewBar session={session} state={state} />}
+      <ViewBar session={session} state={state} />
       {(viewing || state.inside) && <Height session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} flat={state.wantFlat} />}
-      {!state.preview && <Details session={session} state={state} />}
-      {!state.preview && <Sidebar session={session} state={state} name={project.name} demo={project.demo} showingHistory={showingHistory} toggleHistory={() => showHistory(!showingHistory)} />}
-      {project.demo && !state.preview && <DemoNotice changed={state.changed} saving={saving} />}
+      <Details session={session} state={state} />
+      <Sidebar session={session} state={state} name={project.name} demo={project.demo} />
+      {project.demo && <DemoNotice changed={state.changed} saving={saving} />}
       {!project.demo && planning && !placing && <AppBanner session={session} />}
       <EditingBanner isEditing={state.isEditing} />
       {state.error && !state.isEditing && <ErrorSheet error={state.error} hasModel={Boolean(state.updatedAt)} />}
       {placing && <div className="placing-hint glass">Click where the to-do goes <kbd>Esc</kbd></div>}
       {dropping && !project.demo && <div className="drop-hint">Drop it to send it to your AI</div>}
-      {showingHistory && <HistoryPanel session={session} state={state} onClose={() => showHistory(false)} />}
       {!state.updatedAt && !state.error && <div className="model-loading">Loading the model…</div>}
       {planning && <Crosshair session={session} />}
     </div>

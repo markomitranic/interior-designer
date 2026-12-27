@@ -293,10 +293,9 @@ test('a to-do can’t be finished while the model uses one of its files', async 
   await expect(working(page)).toHaveCount(1)
 })
 
-test('dropped files travel with the message, and never touch the model or its history', async ({ page }) => {
+test('dropped files travel with the message, and never touch the model', async ({ page }) => {
   const project = await openProject(page, 'Dropping', shelf)
   const { renderedAt } = await project.rendered()
-  await expect.poll(() => project.list('.studio/history')).toHaveLength(1)
 
   await drop(page, 'my stool (1).js', 'this is not a model')
   await page.getByPlaceholder('What should your AI do?').fill('Like this one')
@@ -310,7 +309,7 @@ test('dropped files travel with the message, and never touch the model or its hi
 
   await page.waitForTimeout(1500)
   expect((await project.status())!.renderedAt).toBe(renderedAt)
-  expect(await project.list('.studio/history')).toHaveLength(1)
+  expect(await project.list('.studio/replaced')).toEqual([])
 })
 
 test('a drawing is sent as a picture that names what you circled', async ({ page }) => {

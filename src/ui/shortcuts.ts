@@ -5,10 +5,10 @@ import { removeTape } from './Tapes'
 import type { Daylight, WallMode } from '../viewer/viewer'
 
 const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
-const needsCursor = ['h', '?', 'f', 'v', 'b']
+const needsCursor = ['?', 'f', 'v', 'b']
 const nextDaylight: Record<Daylight, Daylight> = { auto: 'day', day: 'evening', evening: 'auto' }
 
-export function useShortcuts(session: Session, showingHistory: boolean, showHistory: (showing: boolean) => void) {
+export function useShortcuts(session: Session) {
   useEffect(() => {
     let spacePan = false
 
@@ -50,7 +50,7 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       if (event.code === 'Space') {
         if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
         if (spacePan) return event.preventDefault()
-        if (event.repeat || state.mode !== 'edit' || state.preview || state.panning) return
+        if (event.repeat || state.mode !== 'edit' || state.panning) return
         spacePan = true
         session.setPanning(true)
         event.preventDefault()
@@ -70,7 +70,6 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           else if (state.ruler) session.dropRuler()
           else if (state.brush) session.pickBrush(state.brush)
           else if (state.panning) session.setTool('select')
-          else if (showingHistory) showHistory(false)
           else session.clearSelection()
           break
         case 'f':
@@ -103,9 +102,6 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
           break
         case 'm':
           session.toggleRuler()
-          break
-        case 'h':
-          showHistory(!showingHistory)
           break
         case '?':
           session.pickTab('help')
@@ -142,5 +138,5 @@ export function useShortcuts(session: Session, showingHistory: boolean, showHist
       window.removeEventListener('keyup', release)
       window.removeEventListener('blur', releasePan)
     }
-  }, [session, showingHistory, showHistory])
+  }, [session])
 }

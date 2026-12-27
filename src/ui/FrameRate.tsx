@@ -8,7 +8,7 @@ const EVERY_MS = 500
 
 export function FrameRate({ session }: { session: Session }) {
   const [shown, show] = useState<{ rate: number, level: Level } | null>(null)
-  const { quality, preview } = useStore(session.store)
+  const { quality } = useStore(session.store)
 
   useEffect(() => {
     let frames = 0
@@ -30,5 +30,5 @@ export function FrameRate({ session }: { session: Session }) {
 
   if (!shown) return null
 
-  return <button className="frame-rate" title="Quality, under Camera" disabled={Boolean(preview)} onClick={() => session.showPanel('camera')}>{shown.rate} FPS | lv{quality ?? shown.level}</button>
+  return <button className="frame-rate" title="Quality, under Camera" onClick={() => session.showPanel('camera')}>{shown.rate} FPS | lv{quality ?? shown.level}</button>
 }

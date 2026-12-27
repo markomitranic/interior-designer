@@ -99,7 +99,6 @@ function cornersOf({ min, max }: THREE.Box3): THREE.Vector3Tuple[] {
 export function createArrange({ canvas, camera, pieces, landing, plot, hit, invalidate, onArranged }: Options) {
   let selected: THREE.Object3D[] = []
   let gesture: Gesture | null = null
-  let editable = true
   let version = 0
   let cached: { version: number, guides: Guides | null } = { version: -1, guides: null }
 
@@ -116,7 +115,7 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
   }
 
   function grip(clientX: number, clientY: number) {
-    if (!editable || !selected.length) return null
+    if (!selected.length) return null
 
     const found = landing.rayAt(clientX, clientY).intersectObjects(selected.filter(isShown), true).find(({ object }) => isShown(object))
     if (!found || isFlat()) return found?.point ?? null
@@ -184,7 +183,7 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
   }
 
   function takeHandle(mode: Action, event: PointerEvent) {
-    if (!editable || !selected.length || event.pointerType === 'touch' || event.button !== 0) return
+    if (!selected.length || event.pointerType === 'touch' || event.button !== 0) return
     begin(mode, event, boxAround(selected).getCenter(new THREE.Vector3()), true)
     changed()
   }
@@ -436,7 +435,7 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
     select,
     claims,
     takeHandle,
-    movable: () => editable ? selected : [],
+    movable: () => selected,
     isHolding: () => gesture?.held === true,
     grabs: (clientX: number, clientY: number) => grip(clientX, clientY) !== null,
     guides,
@@ -445,10 +444,6 @@ export function createArrange({ canvas, camera, pieces, landing, plot, hit, inva
     refresh() {
       selected = selected.filter(pieces.isStanding)
       changed()
-    },
-    setEditable(next: boolean) {
-      editable = next
-      if (!next) putBack()
     },
     dispose() {
       window.removeEventListener('pointermove', move)

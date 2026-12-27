@@ -1,5 +1,5 @@
 import { readLayout, without, writeLayout } from '../studio/layout'
-import type { Sources } from '../studio/history'
+import type { Sources } from '../studio/sources'
 import { writeTapes } from '../studio/tapes'
 import { readText, removeEntry, writeFile, type Folder } from './files'
 import check from './check.sh?raw'

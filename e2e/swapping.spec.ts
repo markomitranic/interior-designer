@@ -560,30 +560,6 @@ export default room
   expect(differing(before, await picture(page))).toBe(0)
 })
 
-test('paint on a piece with settings follows layout.json after a visit to an older version', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' })
-  const painted = layout({ Lamp: 'Green' })
-  const project = await openProject(page, 'Older version', { ...files, 'layout.json': painted })
-  await project.rendered()
-  await project.edit('furniture/chair.ts', files['furniture/chair.ts'].replace('width: 0.5', 'width: 0.6'))
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
-
-  await page.getByRole('button', { name: 'Help' }).click()
-  await page.getByRole('button', { name: 'History' }).click()
-  await page.getByTestId('history').getByRole('listitem').nth(1).click()
-  await page.getByRole('button', { name: 'Back to now' }).click()
-  await expect(page.getByRole('button', { name: 'Back to now' })).toBeHidden()
-  await page.getByRole('button', { name: 'Close history' }).click()
-
-  const green = await picture(page)
-  const bare = await project.edit('layout.json', layout({}))
-  const swapped = await picture(page)
-  expect(differing(green, swapped)).toBeGreaterThan(0)
-
-  await openAgain(page, project, bare)
-  expect(differing(swapped, await picture(page))).toBe(0)
-})
-
 test.skip('an edit during a render leaves the lamps as bright as they were', async ({ page }) => {
   test.slow()
   await page.emulateMedia({ colorScheme: 'light' })

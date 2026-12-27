@@ -19,11 +19,6 @@
   text-decoration: none;
 }
 
-.help-panel nav small {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .help-panel h2 {
   margin: 0 0 8px;
   font: 700 19px/1.2 var(--sign);
@@ -69,8 +64,4 @@
   margin: 0 0 6px;
   color: var(--ink);
   font: 700 16.5px/1.2 var(--sign);
-}
-
-.help-panel nav .button[aria-pressed='true'] {
-  background: var(--well);
 }

@@ -1,7 +1,7 @@
 import ts from 'typescript-js'
 import tsBlankSpace from 'ts-blank-space'
 import { entriesIn, isCode, isTyped, resolve } from '../paths'
-import type { Sources } from '../studio/history'
+import type { Sources } from '../studio/sources'
 import type { Answer, Checked, Problem, Question } from './checker'
 import { advice, loopholes, type Remark } from './rules'
 

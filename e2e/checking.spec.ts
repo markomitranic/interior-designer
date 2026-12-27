@@ -110,20 +110,6 @@ test('a save is held back when the check itself can’t run', async ({ page }) =
   expect(errors[0].message).toContain('The check couldn’t run.')
 })
 
-test('a restored version stays, also when it fails a test written later', async ({ page }) => {
-  const files = await openProject(page, 'Restored', project)
-  await files.rendered()
-  await files.edit('scene.ts', room("table('Desk', 2)"))
-  await files.edit('room.test.ts', `import { expect, measure, test } from 'interior-designer'\n\ntest('the desk is 2 m', model => expect(measure(model, 'Desk').size[0]).toBe(2))\n`)
-  await page.keyboard.press('h')
-  await page.getByTestId('history').getByRole('listitem').last().getByRole('button').click()
-  await page.getByRole('button', { name: 'Restore this version' }).click()
-  await expect.poll(async () => (await files.status())?.objects?.find(({ name }) => name === 'Desk')?.size[0]).toBe(1.6)
-  await page.waitForTimeout(4000)
-  await expect(banner(page)).toBeHidden()
-  expect((await files.status())?.errors).toHaveLength(1)
-})
-
 test('switching the check off is a mistake too', async ({ page }) => {
   const files = await openProject(page, 'Loopholes', project)
   await files.rendered()
@@ -194,26 +180,6 @@ test('a project that opens with a mistake in it still shows what it can', async 
   expect(ok).toBe(false)
   expect(errors).toHaveLength(1)
   expect(objects?.map(({ name }) => name)).toContain('Desk')
-})
-
-test('History waits while the agent’s files don’t fit together', async ({ page }) => {
-  const files = await openProject(page, 'History waits', project)
-  await files.rendered()
-  await files.edit('scene.ts', room("table('Desk', 2)"))
-  await expect.poll(async () => (await files.list('.studio/history')).length).toBe(2)
-  await page.keyboard.press('h')
-  const older = page.getByTestId('history').getByRole('listitem').nth(1).getByRole('button')
-  await older.click()
-  await expect(page.getByRole('button', { name: 'Restore this version' })).toBeEnabled()
-
-  await files.edit('scene.ts', room('table(2)'))
-  await expect(page.getByRole('button', { name: 'Restore this version' })).toBeDisabled()
-  await expect(older).toBeDisabled()
-  await expect(page.getByTestId('history')).toContainText('Can’t do this while your AI is making edits to the scene.')
-  await expect(banner(page)).toBeVisible()
-
-  await files.write('scene.ts', room("table('Desk', 3)"))
-  await expect(older).toBeEnabled()
 })
 
 test('a close-up of a save that was held back says why there is none', async ({ page }) => {

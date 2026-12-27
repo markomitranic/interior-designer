@@ -92,7 +92,7 @@ export function TodoHere({ session, state }: { session: Session, state: SessionS
     element.current?.style.setProperty('visibility', hidden ? 'hidden' : '')
   }), [session, point])
 
-  if (!point || isWritingInModel(state) || state.preview || (state.mode === 'edit' && state.movable)) return null
+  if (!point || isWritingInModel(state) || (state.mode === 'edit' && state.movable)) return null
 
   return (
     <div ref={element} className="handles">

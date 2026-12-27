@@ -1,6 +1,6 @@
 import { isTyped } from '../paths'
 import type { Log } from '../runtime/link'
-import type { Sources } from '../studio/history'
+import type { Sources } from '../studio/sources'
 
 export type Problem = { file: string, line: number, column: number, message: string }
 

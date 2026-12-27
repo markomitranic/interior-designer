@@ -11,10 +11,9 @@ const presences: Record<Presence, string> = {
   away: 'Connect your AI',
 }
 
-const phaseOf = ({ error, isEditing, updatedAt, preview }: SessionState) =>
+const phaseOf = ({ error, isEditing, updatedAt }: SessionState) =>
   error && !isEditing ? { kind: 'error', label: 'Error in the model' }
   : !updatedAt ? { kind: 'loading', label: 'Loading' }
-  : preview ? { kind: 'older', label: 'Viewing an older version' }
   : null
 
 export function ProjectBar({ session, state, name, demo, onLeave }: Props) {

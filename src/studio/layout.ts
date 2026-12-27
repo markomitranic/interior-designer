@@ -121,7 +121,9 @@ export function stowed({ objects, groups, props, paint }: Layout, names: string[
   }
 }
 
-export const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other)
+const inOrder = (_: string, value: unknown) => isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([one], [other]) => one < other ? -1 : 1)) : value
+
+export const isSame = (one: unknown, other: unknown) => JSON.stringify(one, inOrder) === JSON.stringify(other, inOrder)
 
 export function withChanges<Part>(theirs: Part, before: Part, after: Part): Part {
   if (isSame(before, after)) return theirs

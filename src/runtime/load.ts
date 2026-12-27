@@ -5,7 +5,7 @@ import { addressOf, missingFrom, mount, numberIn } from '../bridge/serve'
 import { listFiles, type Folder } from '../folder/files'
 import { entriesIn } from '../paths'
 import { isNote } from '../studio/todos'
-import type { Sources } from '../studio/history'
+import type { Sources } from '../studio/sources'
 import { build } from './build'
 import { describeError, type SceneError } from './errors'
 import { createKeeper } from './keep'
@@ -102,8 +102,8 @@ const errorsOf = (failures: Failure[], missing: string[]) => failures.map(({ tes
 
 const withoutSource = (heard: Heard[]) => heard.map(({ level, text }): Log => ({ level, text }))
 
-export async function loadScene(root: Folder, fallback: Folder | null, mustPass = false): Promise<Loaded> {
-  const { number, asked } = mount(root, { fallback })
+async function loadScene(root: Folder, mustPass: boolean): Promise<Loaded> {
+  const { number, asked } = mount(root)
   const entries = entriesIn((await listFiles(root)).map(({ path }) => path).filter(path => !isNote(path)))
   const heard: Heard[] = []
 
@@ -116,7 +116,7 @@ export function createLoader(root: Folder, hold: () => () => void) {
   const keeper = createKeeper(hold, linker.isShared)
   globalThis.__swap = { loaded: linker.loaded, keep: keeper.keep }
 
-  const loadWhole = async ({ message }: Error, mustPass: boolean) => ({ ...await loadScene(root, null, mustPass), alwaysRemade: [`everything, because ${message}`] })
+  const loadWhole = async ({ message }: Error, mustPass: boolean) => ({ ...await loadScene(root, mustPass), alwaysRemade: [`everything, because ${message}`] })
 
   return async function load(sources: Sources, mustPass: boolean): Promise<Loaded> {
     const texts = new Map(sources.map(([path, text]) => [path.normalize(), text]))

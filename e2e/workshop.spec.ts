@@ -42,7 +42,7 @@ async function colourOf(page: Page, project: Project, picture: string) {
 test('a new piece is photographed in a workshop, and the house hears nothing of it', async ({ page }) => {
   const project = await openProject(page, 'Workshop', { 'scene.ts': room })
   await project.rendered()
-  const [version] = await project.list('.studio/history')
+  const overview = await project.read('.studio/overview.png')
 
   await project.write('furniture/stool.ts', stool)
   const status = await project.edit('furniture/stool.workshop.ts', workshop)
@@ -65,10 +65,10 @@ test('a new piece is photographed in a workshop, and the house hears nothing of 
   await project.edit('furniture/stool.ts', stool.replace('#ff0000', '#ffffff'))
   await look(project, [{ workshop: file }])
   expect(await colourOf(page, project, 'look-1.png')).toBe('neither')
-  expect(await project.list('.studio/history')).toEqual([version])
+  expect(await project.read('.studio/overview.png')).toBe(overview)
 
   await project.edit('scene.ts', `${room}import { stool } from './furniture/stool.ts'\nbox.add(stool())\n`)
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
+  await expect.poll(() => project.read('.studio/overview.png')).not.toBe(overview)
 })
 
 test('a workshop takes pictures while the house has a mistake in it', async ({ page }) => {

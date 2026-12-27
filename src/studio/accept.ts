@@ -1,6 +1,6 @@
 import { parse, type AnyNode, type CallExpression, type ImportDeclaration, type Program, type Property, type SpreadElement } from 'acorn'
 import { strip } from '../check/checker'
-import type { Sources } from './history'
+import type { Sources } from './sources'
 
 const MODULE = 'interior-designer'
 

@@ -1,15 +1,16 @@
 import type { Object3D, Vector3Tuple } from 'three'
 import { stampOf } from '../bridge/serve'
 import { watch } from '../bridge/watch'
-import { CHECK_REQUEST, listFiles, LOOK_REQUEST, MANIFEST, readFile, removeEntry, writeFile, type Folder } from '../folder/files'
+import { CHECK_REQUEST, listFiles, LOOK_REQUEST, MANIFEST, readFile, removeEntry, writeFile } from '../folder/files'
 import type { Opened } from '../folder/projects'
 import { entriesIn } from '../paths'
 import type { Fields, Value } from '../kit/adjustable'
 import { excerpt, type SceneError } from '../runtime/errors'
 import { check } from '../check/checker'
 import { holders } from '../kit/flags'
-import { createLoader, loadScene, type Log } from '../runtime/load'
-import { listSnapshots, readSources, restoreSnapshot, snapshotFolder, takeSnapshot, type Snapshot, type Sources } from '../studio/history'
+import { createLoader, type Loaded as Built, type Log } from '../runtime/load'
+import { hasReplaced, keepReplaced, replacedBy } from '../studio/replaced'
+import { readSources, type Sources } from '../studio/sources'
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks } from '../studio/look'
@@ -88,8 +89,7 @@ export type SessionState = {
   ruler: Ruler | null
   tapes: Tape[]
   tape: string | null
-  history: Snapshot[]
-  preview: Snapshot | null
+  isNew: boolean
 }
 
 const SIDEBAR_OPEN = 'sidebar-open'
@@ -120,7 +120,7 @@ export const looseIn = ({ decisions, todos }: Pick<SessionState, 'decisions' | '
 
 export const settlingName = (todo: string | null, decisions: Decision[]) => todo ?? decisions[0].name
 
-export const inTodoPanel = ({ panel, sidebarOpen, preview }: SessionState) => panel === 'todo' && sidebarOpen && !preview
+export const inTodoPanel = ({ panel, sidebarOpen }: SessionState) => panel === 'todo' && sidebarOpen
 
 export const isWritingInModel = (state: SessionState) => state.talk.at === 'spot' || (state.talk.at === 'todo' && !inTodoPanel(state))
 
@@ -214,8 +214,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     ruler: null,
     tapes: [],
     tape: null,
-    history: [],
-    preview: null,
+    isNew: true,
   })
 
   const viewer = createViewer(canvas)
@@ -230,7 +229,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   let shown: Stamps = {}
   let reported: Stamps = {}
   let findings: Arranged = { unplaced: [], guessed: {}, misfits: {} }
-  let folding = false
+  let live: Sources = []
+  let arranging = false
   let settlements = 0
   let disposed = false
   let rest: ReturnType<typeof setTimeout> | undefined
@@ -256,7 +256,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     },
   )))
 
-  const historyReady = listSnapshots(folder).then(history => store.set({ history }))
+  hasReplaced(folder).then(has => has && store.set({ isNew: false }))
 
   readTapes(folder).then(tapes => store.set({ tapes }))
 
@@ -292,8 +292,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     clearTimeout(rest)
     rest = setTimeout(() => {
-      const { error, updatedAt, preview, mode } = store.get()
-      if (error || !updatedAt || preview || mode === 'view') return
+      const { error, updatedAt, mode } = store.get()
+      if (error || !updatedAt || mode === 'view') return
       enqueue(() => writeView(folder, viewer))
     }, REST_MS)
   })
@@ -364,12 +364,17 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function adopt(next: Layout, text: string) {
     if (text === filed.text) return false
 
-    layout = withChanges(next, filed.layout, layout)
+    const before = filed.layout
+    const rebase = (steps: Layout[]) => steps
+      .map(step => withChanges(step, before, next))
+      .filter((step, at, all) => !isSame(step, all[at + 1] ?? layout))
+
+    layout = withChanges(next, before, layout)
     filed = { layout: next, text }
     if (!isSame(layout, next)) enqueue(saveLayout)
-    past = []
-    future = []
-    store.set({ canUndo: false, canRedo: false })
+    past = rebase(past)
+    future = rebase(future)
+    store.set({ canUndo: past.length > 0, canRedo: future.length > 0 })
     return true
   }
 
@@ -397,8 +402,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function commit(next: Layout) {
-    if (store.get().preview) return
-
     past = [...past, layout]
     future = []
     setLayout(next)
@@ -406,7 +409,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function undo() {
     const previous = past.at(-1)
-    if (!previous || store.get().preview) return
+    if (!previous) return
 
     past = past.slice(0, -1)
     future = [...future, layout]
@@ -415,7 +418,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function redo() {
     const next = future.at(-1)
-    if (!next || store.get().preview) return
+    if (!next) return
 
     future = future.slice(0, -1)
     past = [...past, layout]
@@ -446,7 +449,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function duplicate() {
     const names = store.get().selected.filter(isPiece)
-    if (!names.length || store.get().preview) return
+    if (!names.length) return
 
     const { x, z } = viewer.beside()
     const objects = { ...layout.objects }
@@ -486,7 +489,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function carry(item: string) {
-    if (store.get().preview) return
     setPanning(false)
     store.set({ brush: null })
 
@@ -532,43 +534,41 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     return twins.map((name): Log => ({ level: 'warn', text: `More than one thing in the model is called “${name}”, and layout.json moves only the first. Give each its own name, or build it once and add copies to layout.json with copyOf.` }))
   }
 
-  async function show(root: Folder, preview: Snapshot | null, load: () => ReturnType<typeof loadScene>) {
+  async function show(load: () => Promise<Built>) {
     store.set({ building: true })
     try {
-      return await build(root, preview, load)
+      return await build(load)
     } finally {
       requestAnimationFrame(() => requestAnimationFrame(() => store.set({ building: false })))
     }
   }
 
-  async function build(root: Folder, preview: Snapshot | null, load: () => ReturnType<typeof loadScene>) {
+  async function build(load: () => Promise<Built>) {
     const settlementsBefore = settlements
-    const [read] = await Promise.all([readLayout(root), choicesReady, todosReady])
+    const [read] = await Promise.all([readLayout(folder), choicesReady, todosReady])
     if (read.error) return { model: null, errors: [read.error], logs: [] }
     const result = await load()
     if (disposed) return null
     if (!result.model) return { ...result, model: null }
-    if (!preview) adopt(read.layout, read.text)
+    adopt(read.layout, read.text)
 
-    const shown = viewer.show(result.model, preview ? read.layout : layout)
-    viewer.setEditable(!preview)
+    const shown = viewer.show(result.model, layout)
     findings = shown.arranged
     reselect()
 
-    const isOutdated = !preview && settlements !== settlementsBefore
+    const isOutdated = settlements !== settlementsBefore
     const decisions = isOutdated ? store.get().decisions : shown.decisions
 
     store.set(({ talk, todos, brush }) => ({
       error: null,
       isEditing: false,
       updatedAt: Date.now(),
-      preview,
       levels: shown.levels,
       levelNames: shown.levelNames,
       level: shown.level,
       decisions,
       finishes: shown.finishes,
-      brush: brush && !preview && (brush.finish === null || shown.finishes.some(({ name, on }) => name === brush.finish && on === brush.on)) ? brush : null,
+      brush: brush && (brush.finish === null || shown.finishes.some(({ name, on }) => name === brush.finish && on === brush.on)) ? brush : null,
       choices: chosenIn(decisions, saved),
       talk: talk.at === 'decision' && !looseIn({ decisions, todos }).some(({ name }) => name === talk.name) ? LIST : talk,
     }))
@@ -583,7 +583,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const unchecked = ({ message }: Error) => ({ errors: [{ message: `The check couldn’t run. ${message} Reload the page to try again.`, file: null, line: null, column: null }], logs: [], used: [] })
 
-  const withExcerpt = async (root: Folder, [error]: SceneError[]) => ({ ...error, excerpt: await excerpt(root, error) })
+  const withExcerpt = async ([error]: SceneError[]) => ({ ...error, excerpt: await excerpt(folder, error) })
 
   async function report(seen: Stamps, status: Parameters<typeof writeStatus>[1]) {
     if (!await isCurrent(seen)) return
@@ -602,11 +602,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   async function holdBack(seen: Stamps, errors: SceneError[], logs: Log[]) {
     brokenAt ||= Date.now()
     const isEditing = store.get().updatedAt !== null && errors[0].file !== LAYOUT && Date.now() - brokenAt < QUIET_AFTER
-    store.set({ error: await withExcerpt(folder, errors), isEditing })
+    store.set({ error: await withExcerpt(errors), isEditing })
     await report(seen, { errors, logs })
   }
 
-  async function reload({ mustPass = store.get().updatedAt !== null } = {}) {
+  async function reload() {
+    const mustPass = store.get().updatedAt !== null
     const seen = await stamps()
     const sources = await readSources(folder)
     const checking = check(sources).catch(unchecked)
@@ -616,7 +617,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     }
 
     codeSavedAt = Math.max(0, ...Object.entries(codeIn(seen)).map(([path, stamp]) => path === MANIFEST ? 0 : parseInt(stamp)))
-    const result = await show(folder, null, () => loadLive(sources, mustPass))
+    const result = await show(() => loadLive(sources, mustPass))
     const found = await checking
     if (!result || disposed) return
     if (!result.model) return holdBack(seen, found.errors.length ? found.errors : result.errors, [...result.logs, ...found.logs])
@@ -625,7 +626,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     shown = seen
     checked = found
     loaded = result
-    await record(seen, sources, false)
+    await writePhotos(folder, viewer)
+    await describe(seen, sources)
   }
 
   const codeIn = ({ [LAYOUT]: _, ...code }: Stamps) => code
@@ -642,35 +644,33 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const seen = await stamps()
     if (isSame(seen, reported)) return
 
-    const { error, preview } = store.get()
     const read = await readLayout(folder)
     const isSameCode = isSame(codeIn(seen), codeIn(reported))
-    if (read.error || error || touchesHouse(seen)) return reload()
-    if (preview) return isSameCode && read.text === filed.text ? undefined : reload()
+    if (read.error || store.get().error || touchesHouse(seen)) return reload()
 
     const sources = await readSources(folder)
     if (!isSameCode) checked = await check(sources).catch(unchecked)
     if (checked.errors.length) return reload()
-    if (seen[LAYOUT] === reported[LAYOUT]) return describe(seen)
+    if (seen[LAYOUT] === reported[LAYOUT]) return describe(seen, sources)
 
     if (adopt(read.layout, read.text)) rearrange()
-    await record(seen, sources, true)
-  }
-
-  async function record(seen: Stamps, sources: Sources, arranged: boolean) {
-    await historyReady
-    const photograph = () => viewer.photograph('overview', 480, 'image/jpeg')
-    const [latest] = store.get().history
-    const history = await takeSnapshot(folder, sources, photograph, store.get().history, arranged && folding)
-    const added = history.length > 0 && !store.get().history.includes(history[0])
-    folding = arranged && (added || (folding && history[0] === latest))
-    store.set({ history })
-
     await writePhotos(folder, viewer)
-    await describe(seen)
+    await describe(seen, sources)
   }
 
-  async function describe(seen: Stamps) {
+  async function keepOlder(sources: Sources) {
+    const replaced = replacedBy(sources, live)
+    live = sources
+    if (!replaced.length) return
+
+    const isArranged = replaced.every(([path]) => path === LAYOUT)
+    if (!isArranged || !arranging) await keepReplaced(folder, replaced)
+    arranging = isArranged
+    store.set({ isNew: false })
+  }
+
+  async function describe(seen: Stamps, sources: Sources) {
+    await keepOlder(sources)
     const { alwaysRemade, levels, decisions } = loaded
     const objects = viewer.inventory()
     await report(seen, {
@@ -699,17 +699,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     enqueue(async () => {
       await writeChoices(folder, store.get().choices)
-      const { error, preview } = store.get()
-      if (!error && !preview) await writePhotos(folder, viewer)
+      if (!store.get().error) await writePhotos(folder, viewer)
     })
-  }
-
-  async function preview(snapshot: Snapshot) {
-    setPanning(false)
-    store.set({ ruler: null, brush: null })
-    const root = await snapshotFolder(folder, snapshot)
-    const result = await show(root, snapshot, () => loadScene(root, folder))
-    if (result && !result.model) store.set({ error: await withExcerpt(root, result.errors) })
   }
 
   function setTapes(tapes: Tape[]) {
@@ -733,9 +724,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function pickBrush({ finish, on }: Brush) {
-    const { brush, preview } = store.get()
+    const { brush } = store.get()
     if (brush?.finish === finish && brush.on === on) return store.set({ brush: null })
-    if (preview) return
     if (viewer.isWalking()) viewer.stopWalking()
     setPanning(false)
     select([])
@@ -863,7 +853,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     return async () => {
       const now = new Map(await readSources(folder))
       const isUntouched = edits.every(({ path, text }) => now.get(path) === text) && (!gone.length || layout === arranged)
-      if (!isUntouched) throw new Error('The model has changed since. Go back to an earlier version in History.')
+      if (!isUntouched) throw new Error('The model has changed since. Ask your AI to put it back.')
 
       if (gone.length) setLayout(standing)
       for (const { path, was } of edits) await writeFile(folder, path, was)
@@ -969,7 +959,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function toggleRuler() {
     if (store.get().ruler) return store.set({ ruler: null })
-    if (store.get().preview) return
     if (viewer.isWalking()) viewer.stopWalking()
     setPanning(false)
     select([])
@@ -978,7 +967,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function setTool(tool: Tool) {
-    if (store.get().preview) return
     if (viewer.isWalking()) viewer.stopWalking()
 
     if (tool === 'measure') {
@@ -1002,8 +990,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   function setMode(mode: Mode) {
     if (mode === 'edit') return viewer.stopWalking()
 
-    const { updatedAt, preview } = store.get()
-    if (!updatedAt || preview || justSwitched()) return
+    if (!store.get().updatedAt || justSwitched()) return
 
     viewer.putBack()
     setPanning(false)
@@ -1045,8 +1032,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function adjust(key: string, value: Value) {
-    const { selection, preview } = store.get()
-    if (!selection || preview) return true
+    const { selection } = store.get()
+    if (!selection) return true
 
     const { name, props } = selection
     const misfits = viewer.setProps({ ...layout.props, [name]: { ...props, [key]: value } })[name]
@@ -1055,8 +1042,8 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
   }
 
   function keepProps() {
-    const { selection, preview } = store.get()
-    if (!selection?.fields || preview) return
+    const { selection } = store.get()
+    if (!selection?.fields) return
 
     const { name, fields, props = {} } = selection
     const { [name]: before = {}, ...others } = layout.props
@@ -1186,13 +1173,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       await refreshTodos()
     }),
     fileOf: (todo: string, name: string) => readFile(folder, pathOf(todo, name)).catch(() => null),
-
-    preview: (snapshot: Snapshot) => enqueue(() => preview(snapshot)),
-    backToLive: () => enqueue(() => reload({ mustPass: false })),
-    restore: (snapshot: Snapshot) => enqueue(async () => {
-      await restoreSnapshot(folder, snapshot)
-      await reload({ mustPass: false })
-    }),
 
     settled: () => enqueue(async () => {}),
 

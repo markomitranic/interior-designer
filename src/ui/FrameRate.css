@@ -18,10 +18,6 @@
   content: '';
 }
 
-.frame-rate:disabled {
-  cursor: default;
-}
-
-.frame-rate:hover:enabled {
+.frame-rate:hover {
   background: rgb(13, 31, 26);
 }

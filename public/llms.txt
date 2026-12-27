@@ -342,9 +342,25 @@ Then ask for pictures in the same `look.json`, with `workshop` for the file:
 - A mistake comes back as the picture's `error` in `looked.json`, with its file and line. A workshop that doesn't finish within 20 seconds is stopped.
 - When the piece is right, add it to `scene.ts` and place it, and look at it once more in the room. Leave the workshop file where it is, for the next time you work on the piece.
 
-## History
+## Putting something back
 
-Every version that changes the house is saved in `.studio/history/`, so the person can look back and restore one. `.studio/thumbnails/` holds the pictures in their Library, which the app takes itself. A run of changes to `layout.json` alone, like the person arranging a room, is saved as one version. Don't edit either folder.
+When a save that passes the check replaces or removes code or a `.json` file, the app keeps the old copy of that file in `.studio/replaced/`, in a folder named after the moment: `.studio/replaced/2026-12-26_20-24-23-355/furniture/sofa.ts`. The person doesn't see these copies, so "put the old sofa back" is a job for you.
+
+- The newest copy of a file is how it was before its last change. This lists every copy of one, oldest first:
+
+```bash
+find .studio/replaced -path '*/furniture/sofa.ts' | sort
+```
+
+- Compare the copy with the file as it is now, and take over only what the person means. Something else in it may have changed since.
+- To go back to a moment, take the first copy of each file from that moment on. A file without one hasn't changed since. A file that is newer than that moment has no copy from before it, so take it out of `scene.ts` yourself.
+- Putting something back is a save like any other, so the version you replace is kept too.
+- A run of changes to `layout.json` alone, like the person arranging a room, keeps one copy, from before the first.
+- Pictures and models aren't kept, and neither is what you change while no tab has the project open.
+
+The person has their own undo for what they moved, painted or set. It leaves your changes to `layout.json` alone.
+
+`.studio/thumbnails/` holds the pictures in the person's Library, which the app takes itself. Don't edit either folder. The app removes the oldest copies after 100 saves.
 
 # In-project assistant mode
 
@@ -458,7 +474,7 @@ home.add(decide('Living room seating', {
 - For "nothing here", return an empty group: `'No wall': () => new THREE.Group()`.
 - The person flips between the options before they keep one. Their current picks are in `.studio/decisions.json`, like `{ "Living room seating": "Sofa right" }`. A decision that isn't in there shows its first option.
 - When the person keeps an option, the app marks the to-do as done, replaces the whole `decide(…)` call with that option's code, and removes the import if nothing else uses it. So keep each option's code inside its function, and don't refer to options from anywhere else. If the person tells you what they picked instead, do the same yourself in the code, and answer.
-- Clean up after a decision. The functions, files, textures and models that only the other options used are still in the folder. `unused` in `status.json` lists the files; delete the ones you made for those options, with their code, the next time you work on the project. A snapshot of them stays in the history, apart from pictures and models.
+- Clean up after a decision. The functions, files, textures and models that only the other options used are still in the folder. `unused` in `status.json` lists the files; delete the ones you made for those options, with their code, the next time you work on the project. The old code stays in `.studio/replaced/`, but pictures and models are gone for good.
 
 ## Examples
 

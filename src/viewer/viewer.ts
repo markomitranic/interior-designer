@@ -905,7 +905,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     grabs: arrange.grabs,
     takeHandle: arrange.takeHandle,
     isHolding: arrange.isHolding,
-    setEditable: arrange.setEditable,
     onArranged(listener: (placements: Record<string, Placement>) => void) {
       arrangedListeners.add(listener)
       return () => { arrangedListeners.delete(listener) }

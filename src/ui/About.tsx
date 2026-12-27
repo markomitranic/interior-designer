@@ -24,7 +24,7 @@ const topics = {
     points: [
       ['Write it here', 'Ask in plain words, and add photos or links. Your AI runs in its own app, so keep that open. It answers here.'],
       ['Or leave a note on the spot', 'Press N, click anything in the model and write what should change there.'],
-      ['It can change anything', 'Your AI has full freedom in this project: walls, furniture, colours and light. If you don’t like the result, go back to an earlier version: Help, then History.'],
+      ['It can change anything', 'Your AI has full freedom in this project: walls, furniture, colours and light. If you don’t like the result, ask it to put the old one back.'],
     ],
   },
   library: {

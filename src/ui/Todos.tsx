@@ -284,7 +284,7 @@ function WakeUp() {
 }
 
 function Beginning({ session, state }: { session: Session, state: SessionState }) {
-  const isUntouched = state.history.length < 2 && !composedIn(state).text
+  const isUntouched = state.isNew && !composedIn(state).text
 
   return (
     <section className="beginning">

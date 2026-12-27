@@ -5,11 +5,11 @@ import { Slider } from './Slider'
 import { toast } from './toast'
 import './Fields.css'
 
-type Props = { session: Session, fields: FieldList, props: Values, disabled: boolean }
+type Props = { session: Session, fields: FieldList, props: Values }
 
 const withUnit = (value: Value, unit = '') => `${value}${/^\p{L}/u.test(unit) ? ' ' : ''}${unit}`
 
-export function Fields({ session, fields, props, disabled }: Props) {
+export function Fields({ session, fields, props }: Props) {
   const form = useRef<HTMLFieldSetElement>(null)
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function Fields({ session, fields, props, disabled }: Props) {
   }
 
   return (
-    <fieldset ref={form} className="fields" disabled={disabled} aria-label="Properties">
+    <fieldset ref={form} className="fields" aria-label="Properties">
       {Object.entries(fields).map(([key, field]) => (
         <Control key={key} field={field} value={props[key]} onInput={value => change(key, value)} onPick={value => pick(key, value)} />
       ))}

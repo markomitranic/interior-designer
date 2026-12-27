@@ -115,7 +115,7 @@ test('a kept decision leaves the list as soon as it is saved, also while a slow 
   await row('Mirror').getByRole('button', { name: 'Choose' }).click()
   await page.getByRole('button', { name: 'Keep Full height' }).click()
   await expect(row('Mirror')).toHaveCount(0, { timeout: 1500 })
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
+  await expect.poll(async () => (await project.list('.studio/replaced')).length).toBe(1)
   await expect(row('Mirror')).toHaveCount(0, { timeout: 1 })
 
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()

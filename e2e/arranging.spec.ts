@@ -326,26 +326,66 @@ test('when the agent changes only layout.json, the pieces move without the model
   expect(await page.evaluate(() => (globalThis as { builds?: number }).builds)).toBe(1)
 })
 
-test('a run of moves is kept as one version in History', async ({ page }) => {
-  const project = await open(page, 'Arranging history')
+test('undo takes back the person’s own moves only, also after the agent changed layout.json', async ({ page }) => {
+  const project = await open(page, 'Undoing beside the agent')
   const middle = await centre(page)
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(1)
+  const placed = async (name: string) => (await project.layout()).objects[name].at
+  const table = () => placed('Table 120×80')
 
   await page.mouse.click(middle.x, middle.y)
   await drag(page, middle, { x: 100, y: 0 })
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
+  await expect.poll(async () => (await table())[0]).toBeGreaterThan(0.4)
+  const once = await table()
+  await drag(page, { x: middle.x + 100, y: middle.y }, { x: 0, y: 80 })
+  await expect.poll(async () => (await table())[2]).toBeGreaterThan(0.3)
+  const twice = await table()
+
+  const { objects, groups } = await project.layout()
+  const agents = { 'Stool 40×40': { at: [-1, 0, -1], turn: 0 }, 'Table 120×80': objects['Table 120×80'], 'Stool 40×40 (2)': { at: [-1, 0, 1], turn: 0, copyOf: 'Stool 40×40' } }
+  await project.edit('layout.json', JSON.stringify({ objects: agents, groups }))
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(table).toEqual(once)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(table).toEqual([0, 0, 0])
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  expect(await placed('Stool 40×40')).toEqual([-1, 0, -1])
+  expect(await placed('Stool 40×40 (2)')).toEqual([-1, 0, 1])
+
+  await project.edit('layout.json', JSON.stringify({ objects: { ...(await project.layout()).objects, 'Stool 40×40': { at: [-1.2, 0, -1], turn: 0 } }, groups }))
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect.poll(table).toEqual(twice)
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled()
+  expect(await placed('Stool 40×40')).toEqual([-1.2, 0, -1])
+})
+
+test('undo skips a move the agent has replaced', async ({ page }) => {
+  const project = await open(page, 'Undoing what is gone')
+  const middle = await centre(page)
+  await page.mouse.click(middle.x, middle.y)
+  await drag(page, middle, { x: 100, y: 0 })
+  await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[0]).toBeGreaterThan(0.4)
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+
+  await project.edit('layout.json', layoutOf().replace('[0, 0, 0]', '[-0.5, 0, 0]'))
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+})
+
+test('a run of moves keeps one older copy of layout.json, from before the first', async ({ page }) => {
+  const project = await open(page, 'Arranging')
+  const middle = await centre(page)
+
+  await page.mouse.click(middle.x, middle.y)
+  await drag(page, middle, { x: 100, y: 0 })
+  await expect.poll(async () => (await project.list('.studio/replaced')).length).toBe(1)
 
   await drag(page, { x: middle.x + 100, y: middle.y }, { x: 0, y: 80 })
   await expect.poll(async () => (await project.layout()).objects['Table 120×80'].at[2]).toBeGreaterThan(0.3)
   await page.waitForTimeout(1500)
-  expect(await project.list('.studio/history')).toHaveLength(2)
-
-  await page.keyboard.press('ControlOrMeta+z')
-  await page.keyboard.press('ControlOrMeta+z')
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(1)
-
-  await page.keyboard.press('ControlOrMeta+Shift+z')
-  await expect.poll(async () => (await project.list('.studio/history')).length).toBe(2)
+  const [save, ...others] = await project.list('.studio/replaced')
+  expect(others).toEqual([])
+  expect(await project.read(`.studio/replaced/${save}/layout.json`)).toBe(layoutOf())
 })
 
 test('shift-click selects more pieces, and grouped pieces are selected and moved together', async ({ page }) => {

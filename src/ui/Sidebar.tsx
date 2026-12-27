@@ -8,9 +8,9 @@ import { Library } from './Library'
 import { Todos } from './Todos'
 import './Sidebar.css'
 
-type Props = { session: Session, state: SessionState, name: string, demo: boolean, showingHistory: boolean, toggleHistory: () => void }
+type Props = { session: Session, state: SessionState, name: string, demo: boolean }
 
-export function Sidebar({ session, state, name, demo, showingHistory, toggleHistory }: Props) {
+export function Sidebar({ session, state, name, demo }: Props) {
   const { panel, sidebarOpen: open } = state
   const todos = activeIn(state.todos)
   const unsettled = todos.filter(todo => todo.state === 'answered').length + looseIn(state).length
@@ -45,7 +45,7 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
       </nav>
 
       <div className="tabs last">
-        <button {...tab('help', 'How it works, shortcuts and history  ?')}>
+        <button {...tab('help', 'How it works, and shortcuts  ?')}>
           <CircleHelp size={15} />
           Help
         </button>
@@ -56,7 +56,7 @@ export function Sidebar({ session, state, name, demo, showingHistory, toggleHist
         {panel === 'finishes' && <Finishes session={session} state={state} />}
         {panel === 'camera' && <CameraPanel session={session} state={state} name={name} />}
         {panel === 'todo' && <Todos session={session} state={state} name={name} demo={demo} />}
-        {panel === 'help' && <Help state={state} showingHistory={showingHistory} toggleHistory={toggleHistory} />}
+        {panel === 'help' && <Help />}
       </div>
     </aside>
   )

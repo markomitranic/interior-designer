@@ -51,7 +51,7 @@ export function Details({ session, state }: { session: Session, state: SessionSt
         ? <Members names={selected} />
         : <About item={item} size={selection?.size ?? item!.size} />}
 
-      {!several && selection?.fields && <Fields session={session} fields={selection.fields} props={selection.props!} disabled={state.preview !== null} />}
+      {!several && selection?.fields && <Fields session={session} fields={selection.fields} props={selection.props!} />}
 
       <Actions session={session} state={state} item={item} />
     </section>
