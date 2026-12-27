@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import type { Weather } from '../kit/flags'
 import { air, createClouds, weathers } from './clouds'
+import moonPhoto from './moon.jpg'
 
 const DOME = 1000
 const MOON_DISTANCE = 900
-const MOON_RADIUS = Math.tan(THREE.MathUtils.degToRad(0.26 * 5)) * MOON_DISTANCE
+const MOON_RADIUS = Math.tan(THREE.MathUtils.degToRad(0.26 * 7)) * MOON_DISTANCE
 const STARS = 1800
 const QUICK = 256
 const SHARP = 1024
@@ -53,49 +54,39 @@ function domeMaterial(sky: THREE.Texture) {
   })
 }
 
-function moonMaterial() {
+function moonMaterial(sky: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: { sun: { value: new THREE.Vector3() }, glow: { value: 1 } },
+    uniforms: { sun: { value: new THREE.Vector3() }, glow: { value: 1 }, map: { value: null }, mapped: { value: 0 }, sky: { value: sky } },
     vertexShader: `
       varying vec3 facing;
       varying vec3 surface;
+      varying vec3 seen;
       void main() {
         facing = normalize(mat3(modelMatrix) * normal);
         surface = normal;
+        seen = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
       uniform vec3 sun;
       uniform float glow;
+      uniform sampler2D map;
+      uniform float mapped;
+      uniform samplerCube sky;
       varying vec3 facing;
       varying vec3 surface;
+      varying vec3 seen;
 
-      float hash(vec3 p) {
-        p = fract(p * 0.3183099 + 0.1);
-        p *= 17.0;
-        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-      }
-
-      float noise(vec3 p) {
-        vec3 i = floor(p);
-        vec3 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-          mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
-          f.z);
-      }
-
-      float fbm(vec3 p) {
-        return noise(p) * 0.5 + noise(p * 2.03) * 0.25 + noise(p * 4.01) * 0.15 + noise(p * 8.1) * 0.1;
-      }
+      const float pi = 3.141592653589793;
 
       void main() {
-        float seas = smoothstep(0.46, 0.62, fbm(surface * 1.8 + vec3(4.1, 1.3, 0.0)));
-        float albedo = mix(1.0, 0.5, seas) * mix(0.85, 1.1, fbm(surface * 11.0));
-        float lit = smoothstep(-0.03, 0.06, dot(facing, sun));
-        gl_FragColor = vec4(vec3(0.96, 0.95, 0.91) * albedo * lit * 0.95 * glow, 1.0);
+        vec2 spot = vec2(0.5 + atan(surface.x, surface.z) / (2.0 * pi), 0.5 - asin(clamp(surface.y, -1.0, 1.0)) / pi);
+        vec3 albedo = mapped > 0.5 ? texture2D(map, spot).rgb / 0.7 : vec3(1.0);
+        float relief = dot(albedo, vec3(0.333)) - 1.0;
+        float lit = smoothstep(-0.05, 0.1, dot(facing, sun) + relief * 0.06);
+        float clear = textureCube(sky, normalize(seen)).a;
+        gl_FragColor = vec4(vec3(0.96, 0.95, 0.91) * albedo * (lit * 0.95 * glow + 0.05) * clear, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -105,6 +96,14 @@ function moonMaterial() {
     depthWrite: false,
     fog: false,
   })
+}
+
+async function moonMap() {
+  const bitmap = await createImageBitmap(await (await fetch(moonPhoto)).blob())
+  const texture = new THREE.Texture(bitmap)
+  texture.flipY = false
+  texture.needsUpdate = true
+  return texture
 }
 
 function starField() {
@@ -129,9 +128,18 @@ export function createHeavens(onChange: () => void) {
   sky.scale.setScalar(DOME)
   sky.renderOrder = -6
 
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 16), moonMaterial())
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 32, 16), moonMaterial(clouds.texture))
   moon.name = 'Moon'
   moon.renderOrder = -5
+
+  let mapping: Promise<void> | null = null
+  moon.onBeforeRender = () => {
+    mapping ??= moonMap().then(texture => {
+      moon.material.uniforms.map.value = texture
+      moon.material.uniforms.mapped.value = 1
+      onChange()
+    }, () => {})
+  }
 
   const stars = starField()
   stars.name = 'Stars'
