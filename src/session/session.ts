@@ -21,6 +21,7 @@ import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '.
 import { emptyLayout, freeCopyName, freeGroupName, LAYOUT, isSame, placement as placed, readLayout, stowed, withChanges, without, writeLayout, type Layout, type Placement } from '../studio/layout'
 import { chosenIn } from '../viewer/decisions'
 import type { Shelf } from '../kit/finishes'
+import { startClock, type Pace } from './clock'
 import { COPENHAGEN, whenAt, type Place, type Season, type Weather, type When } from '../viewer/sun'
 import { createViewer, FIELD_OF_VIEW, type Arranged, type Choices, type Daylight, type Decision, type Described, type Finish, type Item, type Level, type Look, type WallMode } from '../viewer/viewer'
 import { lengthOf, type Keys, type Ruler, type Tape } from '../viewer/ruler'
@@ -59,6 +60,7 @@ export type SessionState = {
   daylight: Daylight
   season: Season
   weather: Weather
+  pace: Pace
   when: When
   place: Place | null
   flat: boolean
@@ -99,6 +101,7 @@ export type SessionState = {
 
 const SIDEBAR_OPEN = 'sidebar-open'
 const QUALITY = 'quality'
+const CLOCK = 'clock'
 
 const keptQuality = () => ([1, 2, 3] as const).find(level => String(level) === localStorage.getItem(QUALITY)) ?? null
 const REST_MS = 700
@@ -188,6 +191,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     daylight: 'auto',
     season: 'summer',
     weather: 'sunny',
+    pace: localStorage.getItem(CLOCK) === 'paused' ? 'paused' : 'normal',
     when: whenAt(COPENHAGEN, 'summer', 11),
     place: null,
     flat: true,
@@ -228,6 +232,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   const viewer = createViewer(canvas)
   viewer.onTime(when => store.set({ when }))
+  const stopClock = startClock(() => store.get().pace, () => store.get().when, hours => {
+    viewer.setDaylight(hours)
+    store.set({ daylight: hours })
+  })
   viewer.chooseQuality(store.get().quality)
   const loadLive = createLoader(folder, viewer.hold)
   let layout = emptyLayout
@@ -1090,7 +1098,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     setLevel: viewer.setLevel,
     setDaylight(daylight: Daylight) {
       viewer.setDaylight(daylight)
-      store.set({ daylight })
+      store.set({ daylight, ...(store.get().pace === 'fast' && { pace: 'normal' }) })
+    },
+    setPace(pace: Pace) {
+      store.set({ pace })
+      if (pace === 'paused') localStorage.setItem(CLOCK, 'paused')
+      else localStorage.removeItem(CLOCK)
     },
     setSeason(season: Season) {
       viewer.setSeason(season)
@@ -1197,6 +1210,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
     dispose() {
       disposed = true
+      stopClock()
       clearTimeout(rest)
       clearInterval(ticking)
       stopWatching()

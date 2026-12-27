@@ -160,6 +160,7 @@ export async function addFirstProject(page: Page) {
 }
 
 export async function openProject(page: Page, name: string, files: Files = {}) {
+  await page.addInitScript(() => localStorage.setItem('clock', 'paused'))
   await page.goto('/')
   const project = folder(page, name)
   const isProject = 'scene.ts' in files

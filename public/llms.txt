@@ -830,7 +830,7 @@ The person's paint is in `layout.json`, and you paint the same way:
 
 ## Place, season and time
 
-The app owns the light outside: the sun, the moon, the sky and its clouds. The person picks a season, the weather and a time of day in the Camera tab, and the sun stands where it really does at the house, on that day and at that time. Day is 11:00 and Evening an hour after sunset, so it is dark in every season. The seasons are the days architects use for sun studies: spring 20 March, summer 21 June, autumn 22 September and winter 21 December. Sunny has a few fair-weather clouds and sharp shadows; cloudy is a grey overcast sky with soft, even light, no shadows to speak of, and no moon or stars.
+The app owns the light outside: the sun, the moon, the sky and its clouds. The person picks a season, the weather and a time of day in the Camera tab, and the time then passes on its own, as in a game: a day an hour, nights four times faster, unless they pause it, and the sun stands where it really does at the house, on that day and at that time. Day is 11:00 and Evening an hour after sunset, so it is dark in every season. The seasons are the days architects use for sun studies: spring 20 March, summer 21 June, autumn 22 September and winter 21 December. Sunny has a few fair-weather clouds and sharp shadows; cloudy is a grey overcast sky with soft, even light, no shadows to speak of, and no moon or stars.
 
 Say where the house is, on the default export of `scene.ts`:
 
@@ -844,7 +844,7 @@ home.userData.place = { latitude: 56.157, longitude: 10.211, north: -12, timeZon
 
 Without it the app puts the house in Copenhagen, square to the compass, and shows no north arrow on the floor plan.
 
-Everything else that follows the year or the day is yours: snow, bare trees in winter, flowers in summer, lamps that come on at dusk, the neighbours' lit windows. Give the object a function in `userData.time`. The viewer calls it with the season, weather and time the person picked, every time they change, many times a second while they drag the time or play the day, and once after every build:
+Everything else that follows the year or the day is yours: snow, bare trees in winter, flowers in summer, lamps that come on at dusk, the neighbours' lit windows. Give the object a function in `userData.time`. The viewer calls it with the season, weather and time the person picked, every time they change: each game minute while the clock runs on its own, many times a second while they drag the time or fast forward, and once after every build:
 
 ```ts
 import * as THREE from 'three'

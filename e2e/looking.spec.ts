@@ -744,16 +744,34 @@ test('the season example in the agents’ guide works as written', async ({ page
   expect({ ok, errors, logs }).toEqual({ ok: true, errors: [], logs: [] })
 })
 
-test('picking a light while the day plays stops it there', async ({ page }) => {
+test('picking a light while fast forwarding lands there, and time goes on at its own pace', async ({ page }) => {
   const project = await openProject(page, 'Playing', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fast forward' }).click()
   await page.getByRole('button', { name: 'Evening' }).click()
 
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
-  await page.waitForTimeout(500)
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('time passes on its own, a day an hour and nights faster, until you pause it', async ({ page }) => {
+  const project = await openProject(page, 'Clock', { 'scene.ts': house })
+  await project.rendered()
+  await page.getByRole('button', { name: 'Camera', exact: true }).click()
+  const time = page.locator('.time-of-day .slider-value')
+  const slider = page.getByRole('slider', { name: 'Time' })
+
+  await slider.fill('11')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(time).toHaveText('11:01', { timeout: 5_000 })
+
+  await slider.fill('1')
+  await expect(time).toHaveText('01:03', { timeout: 3_000 })
+
+  await page.getByRole('button', { name: 'Pause' }).click()
+  const paused = await time.textContent()
+  await page.waitForTimeout(3_000)
+  await expect(time).toHaveText(paused!)
 })
