@@ -162,10 +162,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
   renderer.shadowMap.autoUpdate = false
   let stale = true
+  let relit = false
   const invalidate = () => { stale = true }
+  const relight = () => { relit = true }
   const recast = () => { renderer.shadowMap.needsUpdate = true }
 
-  const stage = createStage(renderer, invalidate, matchMedia('(prefers-color-scheme: dark)'))
+  const stage = createStage(renderer, relight, matchMedia('(prefers-color-scheme: dark)'))
   const { scene, sun, fit } = stage
   const spares = createSpareLights(scene)
   const mirrors = createMirrors(renderer, scene)
@@ -257,9 +259,14 @@ export function createViewer(canvas: HTMLCanvasElement) {
     return rebuilt(() => pieces.adjust(props))
   }
 
+  let timed = stage.when()
+
   function retime(now = stage.when()) {
     for (const root of model ? [model, ...pieces.stowed()] : []) followTime(root, now)
-    invalidate()
+    const turned = now.season !== timed.season || now.dark !== timed.dark || now.weather !== timed.weather
+    timed = now
+    if (turned) invalidate()
+    else relight()
   }
 
   stage.onTime(retime)
@@ -357,9 +364,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     camera.updateMatrixWorld()
 
     const carried = carrying.carried()
+    if (stale || relit) recast()
     if (stale) {
       films.forEach(film => film.restart())
-      recast()
       contacts = navigation.isWalking() ? [] : findContacts(pieces, carried ? [carried] : arrange.movable())
       edgeColour.color.set(contacts.length && !carried ? CLASH : SELECTED)
     }
@@ -369,8 +376,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     const quality = now - shown.movedAt < REST_MS ? pace.quality() : pace.atRest()
     if (moving || stale || quality !== shown.quality) shown.settling = SETTLE_FRAMES
+    if (relit) shown.settling = Math.max(shown.settling, 1)
     shown.quality = quality
     stale = false
+    relit = false
     if (shown.settling === 0) return
 
     if (quality === pace.atRest()) shown.settling--
