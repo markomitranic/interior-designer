@@ -70,7 +70,7 @@ export function createFilm({ renderer, scene, sun, mirrors, edgeSamples, print }
 
   function render(camera: THREE.Camera, quality: Quality, floor: FloorPlane | null, marks?: Marks) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
-    const scale = print ? 1 : Math.min(1, 1 / renderer.getPixelRatio())
+    const scale = print ? 1 : Math.min(1, quality.pixelRatio / renderer.getPixelRatio())
     fitTo(Math.round(x * scale), Math.round(y * scale))
 
     const { shadowMap } = renderer

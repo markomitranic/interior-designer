@@ -12,8 +12,8 @@ const levels: Mark[] = [
 
 const changes: Record<Level, string> = {
   1: 'Compared with Balanced: jagged edges, no shadows, and mirrors that are always blurred.',
-  2: 'Compared with Advanced: slightly rougher edges and shadows in corners and under furniture, and less sharp mirrors that blur while you move.',
-  3: 'Everything on: the smoothest edges, sunlight that casts shadows, soft shadows in corners and under furniture, and mirrors that show the room.',
+  2: 'Compared with Advanced: a softer picture when you stand still, slightly rougher edges and shadows in corners and under furniture, and less sharp mirrors that blur while you move.',
+  3: 'Everything on: the sharpest picture when you stand still, the smoothest edges, sunlight that casts shadows, soft shadows in corners and under furniture, and mirrors that show the room.',
 }
 
 export function QualitySlider({ session, state: { quality } }: { session: Session, state: SessionState }) {

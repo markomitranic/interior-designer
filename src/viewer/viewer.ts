@@ -171,7 +171,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const { scene, sun, fit } = stage
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
-  const films = new Map<number, ReturnType<typeof createFilm>>()
+  const films = new Map<string, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
   const printedMirrors = createMirrors(renderer, scene)
   const darkroom = createFilm({ renderer, scene, sun, mirrors: printedMirrors, edgeSamples: FULL.edgeSamples, print: printed })
@@ -305,9 +305,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     arrange.refresh()
   }
 
-  function filmFor({ edgeSamples }: Quality) {
-    const film = films.get(edgeSamples) ?? createFilm({ renderer, scene, sun, mirrors, edgeSamples })
-    films.set(edgeSamples, film)
+  function filmFor({ pixelRatio, edgeSamples }: Quality) {
+    const size = `${pixelRatio} × ${edgeSamples}`
+    const film = films.get(size) ?? createFilm({ renderer, scene, sun, mirrors, edgeSamples })
+    films.set(size, film)
     return film
   }
 
