@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { folder, note, openProject, scene, lookFromAbove, togglePlan, type Files } from './folder'
+import { folder, note, openProject, scene, lookFromAbove, standInside, type Files } from './folder'
 
 const spots = {
   'scene.ts': scene(`
@@ -125,7 +125,7 @@ test('in 3D the ruler catches the corners of a piece with rounded edges', async 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
-  await togglePlan(page)
+  await standInside(page)
   await page.locator('body').press('s', { delay: 1000 })
   await expect(labels(page)).toHaveText(['100 cm'])
   const ends = await page.getByRole('group', { name: 'Measurements' }).locator('line').first().evaluate((line: SVGLineElement) => {

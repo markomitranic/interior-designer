@@ -130,6 +130,15 @@ export async function clickCentre(page: Page) {
 
 export const dismissMovingHint = (page: Page) => page.getByRole('button', { name: 'Don’t show this again' }).click()
 
+export const zoomTo = (page: Page, share: number) => page.getByRole('slider', { name: 'Zoom' }).fill(String(share))
+
+export async function standInside(page: Page) {
+  await zoomTo(page, 0.12)
+  await togglePlan(page)
+  await zoomTo(page, 0)
+  await page.getByRole('slider', { name: 'Zoom' }).blur()
+}
+
 export async function togglePlan(page: Page) {
   await page.keyboard.press('v')
   await page.waitForTimeout(800)
@@ -159,7 +168,7 @@ export async function addFirstProject(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Choose a folder' }).click()
 }
 
-export async function openProject(page: Page, name: string, files: Files = {}) {
+export async function openProject(page: Page, name: string, files: Files = {}, opensIn: '2D' | '3D' = '2D') {
   await page.addInitScript(() => localStorage.setItem('clock', 'paused'))
   await page.goto('/')
   const project = folder(page, name)
@@ -170,6 +179,10 @@ export async function openProject(page: Page, name: string, files: Files = {}) {
 
   if (isProject) await page.getByRole('dialog').getByRole('button', { name: 'It’s mine, open it' }).click()
   await expect(page.getByTestId('status')).toBeVisible()
+  if (isProject && opensIn === '2D') {
+    await expect(page.locator('.model-loading')).toBeHidden({ timeout: 30_000 })
+    await togglePlan(page)
+  }
   return project
 }
 

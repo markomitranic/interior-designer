@@ -18,12 +18,12 @@ export function MovingHint({ writing, flat }: { writing: boolean, flat: boolean 
   useEffect(() => {
     const leave = ({ target }: Event) => target instanceof HTMLCanvasElement && setShown(false)
     window.addEventListener('pointerdown', leave)
-    if (flat) window.addEventListener('wheel', leave)
+    window.addEventListener('wheel', leave)
     return () => {
       window.removeEventListener('pointerdown', leave)
       window.removeEventListener('wheel', leave)
     }
-  }, [flat])
+  }, [])
 
   function dismiss() {
     localStorage.setItem(MOVING_HINT, 'no')
@@ -35,16 +35,22 @@ export function MovingHint({ writing, flat }: { writing: boolean, flat: boolean 
       <dl className="key-strip">
         <div>
           <dt><Mouse strokeWidth={1.5} /></dt>
-          <dd>{flat ? 'Drag up to stand here' : 'Drag to look'}</dd>
+          <dd>{flat ? 'Drag up for 3D' : 'Drag to look'}</dd>
         </div>
         <div>
           <MoveKeys held={held} />
           <dd>Move</dd>
         </div>
         <div>
-          <dt>{flat ? <ZoomIn strokeWidth={1.5} /> : <MouseRight strokeWidth={1.5} />}</dt>
-          <dd>{flat ? 'Scroll to zoom' : 'Right-click to walk'}</dd>
+          <dt><ZoomIn strokeWidth={1.5} /></dt>
+          <dd>Scroll to zoom</dd>
         </div>
+        {!flat && (
+          <div>
+            <dt><MouseRight strokeWidth={1.5} /></dt>
+            <dd>Right-click to walk</dd>
+          </div>
+        )}
       </dl>
       <button className="icon-button small" onClick={dismiss} aria-label="Don’t show this again" title="Don’t show this again"><X size={15} /></button>
     </aside>

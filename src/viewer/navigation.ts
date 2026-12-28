@@ -3,13 +3,19 @@ import { isTyping, pointerOf } from '../dom'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const OVERVIEW = new THREE.Vector3(1, 0.9, 1.3).normalize()
-const TILTED = THREE.MathUtils.degToRad(42)
+const DOLLHOUSE = { phi: THREE.MathUtils.degToRad(45), theta: THREE.MathUtils.degToRad(22) }
 const FLIGHT_MS = 650
 export const TALL = 1.75
 export const EYES = 0.93
 const EYE = TALL * EYES
 const LOWEST = 0.15 * EYES
 const CLOSEST = 0.05
+const BEHIND_YOU = 0.5
+export const FARTHEST = 100
+const RISES = THREE.MathUtils.degToRad(35)
+const RISEN_AT = 8
+const POLE = THREE.MathUtils.degToRad(10)
+const FLAT_SHOWS_MORE = 1.25
 const RISE_SHARE = 0.75
 const TURN_SPEED = 1.5
 const LOOK_SPEED = 0.6
@@ -24,6 +30,7 @@ const NOTCH = 0.8
 const FARTHEST_OUT = 0.01
 const CLOSEST_IN = 2
 const PAN_REACH = 2
+const WALK_SHARE = 0.65
 const MAP_REACH = 2.5
 const STEP_BACK = 1.8
 const OFF_THE_WALLS = 1.5
@@ -32,6 +39,7 @@ export const FIELD_OF_VIEW = 105
 const WIDEST_VERTICAL = 100
 const NARROWEST = Math.tan(THREE.MathUtils.degToRad(1))
 const TOP = 0.01
+const LEVEL = Math.PI / 2 - GAZE
 
 type Around = { target: THREE.Vector3, radius: number, phi: number, theta: number }
 
@@ -39,7 +47,7 @@ type Flight = { step: (progress: number) => void, start: number, toPlan: boolean
 
 type Drag = { mode: 'look' | 'pan', travel: number, up: number, sideways: number }
 
-type Stand = { position: THREE.Vector3, phi: number, theta: number }
+type Stand = { position: THREE.Vector3, radius: number, phi: number, theta: number }
 
 const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 
@@ -89,7 +97,7 @@ export function planCamera(box: THREE.Box3, aspect: number) {
   return camera
 }
 
-export function createNavigation(canvas: HTMLCanvasElement, claims: (event: PointerEvent) => boolean, changeFloor: (floor: number) => void, standable: () => THREE.Box3) {
+export function createNavigation(canvas: HTMLCanvasElement, claims: (event: PointerEvent) => boolean, changeFloor: (floor: number) => void, bounds: { house: () => THREE.Box3, standable: () => THREE.Box3 }) {
   const perspective = new THREE.PerspectiveCamera(40, 1, 0.05, 2000)
   perspective.position.set(8, 7, 10)
   const target = new THREE.Vector3()
@@ -103,11 +111,11 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   const keys = new Set<string>()
   const listeners = new Set<() => void>()
-  let flat = true
+  const zoomListeners = new Set<() => void>()
+  let flat = false
   let panning = false
   let stay: Stand | null = null
   let untouched = true
-  let hovering = false
   let drag: Drag | null = null
   let flight: Flight | null = null
   let ground = 0
@@ -122,16 +130,15 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   const notify = () => listeners.forEach(listener => listener())
   const held = (...codes: string[]) => codes.some(code => keys.has(code)) ? 1 : 0
   const locked = () => document.pointerLockElement === canvas
-  const isIndoors = () => !flight && perspective.position.y < ceiling
-  const above = () => Math.max(PAN_REACH, target.y - ground)
   const around = () => new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
-  const isInside = () => !flat && isIndoors()
+  const isBehindYou = () => around().radius >= BEHIND_YOU
+  const isInside = () => !flat && !flight && !isBehindYou() && target.y < ceiling
+  const above = () => Math.max(PAN_REACH, target.y - ground)
 
   const floorUnder = () => floors.findLast(floor => floor + LOWEST <= target.y) ?? floors[0]
 
   function raiseBy(rise: number) {
     const before = floorUnder()
-    hovering = false
     raiseTo(target.y + rise)
     if (floorUnder() === before || floorUnder() === ground) return
     ground = floorUnder()
@@ -141,6 +148,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   function stayAboveGround() {
     const lowest = ground + LOWEST
     if (target.y < lowest) shift(perspective, target, new THREE.Vector3(0, lowest - target.y, 0))
+    if (isBehindYou()) turnTo({ ...around(), phi: Math.min(around().phi, Math.acos(THREE.MathUtils.clamp((lowest - target.y) / around().radius, -1, 1))) })
   }
 
   function aim() {
@@ -173,11 +181,18 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     camera.position.add(step)
   }
 
+  function turnTo({ radius, phi, theta }: Omit<Around, 'target'>) {
+    perspective.position.setFromSphericalCoords(radius, phi, theta).add(target)
+  }
+
   function turnView(x: number, y: number) {
-    const turned = around()
-    turned.theta -= x
-    turned.phi = THREE.MathUtils.clamp(turned.phi - y, TOP, Math.PI - TOP)
-    perspective.position.copy(target).add(new THREE.Vector3().setFromSpherical(turned))
+    const { radius, phi, theta } = around()
+    turnTo({ radius, phi: THREE.MathUtils.clamp(phi - y, TOP, Math.PI - TOP), theta: theta - x })
+  }
+
+  function look(x: number, y: number) {
+    turnView(x, y)
+    if (y > 0 && around().phi <= POLE) layFlat()
   }
 
   function flyTo(to: Around, { toPlan = false, binding = false } = {}) {
@@ -190,9 +205,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const step = (progress: number) => {
       target.addScaledVector(way, progress - covered)
       covered = progress
-      const radius = THREE.MathUtils.lerp(from.radius, to.radius, progress)
-      const phi = THREE.MathUtils.lerp(from.phi, to.phi, progress)
-      perspective.position.setFromSphericalCoords(radius, phi, from.theta + turn * progress).add(target)
+      turnTo({ radius: THREE.MathUtils.lerp(from.radius, to.radius, progress), phi: THREE.MathUtils.lerp(from.phi, to.phi, progress), theta: from.theta + turn * progress })
       open = toPlan
         ? THREE.MathUtils.lerp(opened, 0, THREE.MathUtils.smoothstep(progress, 0.5, 1))
         : THREE.MathUtils.lerp(opened, 1, THREE.MathUtils.smoothstep(progress, 0, 0.5))
@@ -204,9 +217,6 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (!flight) return
     flat = flight.toPlan
     flight = null
-    if (flat) return
-    const ahead = gaze()
-    target.copy(perspective.position).addScaledVector(ahead, CLOSEST)
   }
 
   function takeOver() {
@@ -235,16 +245,29 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   function keepOnThePlan() {
     plan.updateMatrixWorld()
     const { x, y } = target.clone().project(plan)
-    if (isIndoors() && Math.max(Math.abs(x), Math.abs(y)) > 1) shift(plan, planTarget, target.clone().sub(planTarget).setY(0))
+    if (Math.max(Math.abs(x), Math.abs(y)) > 1) shift(plan, planTarget, target.clone().sub(planTarget).setY(0))
   }
 
-  function enterPlan(house: THREE.Box3) {
-    if (untouched) fitTo(house)
-    else liftOver(plan, house)
+  function enterPlan() {
+    if (untouched) fitTo(bounds.house())
+    else liftOver(plan, bounds.house())
     if (takeOver()) {
-      stay = { position: target.clone().setY(target.y - ground), phi: around().phi, theta: around().theta }
+      stay = whereYouStand()
       keepOnThePlan()
     }
+    drag = null
+    flyTo(overThePlan(), { toPlan: true, binding: true })
+  }
+
+  function layFlat() {
+    const { phi, theta, ...rest } = whereYouStand()
+    const half = Math.max(toTheFloor(around()) * spread() * FLAT_SHOWS_MORE, MAP_REACH)
+    stay = { ...rest, phi: isBehindYou() ? DOLLHOUSE.phi : LEVEL, theta }
+    untouched = false
+    heading = -theta
+    shift(plan, planTarget, target.clone().sub(planTarget).setY(0))
+    plan.zoom = 1 / half
+    liftOver(plan, bounds.house())
     drag = null
     flyTo(overThePlan(), { toPlan: true, binding: true })
   }
@@ -258,17 +281,24 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function standAt(stand: Stand) {
-    const { position, phi, theta } = stand
+    const { position, ...rest } = stand
     stay = stand
-    hovering = false
-    flyTo({ target: position.clone().setY(ground + position.y), radius: CLOSEST, phi, theta }, { binding: true })
+    flyTo({ target: position.clone().setY(ground + position.y), ...rest }, { binding: true })
+  }
+
+  const whereYouStand = (): Stand => {
+    const { radius, phi, theta } = around()
+    return { position: target.clone().setY(target.y - ground), radius, phi, theta }
   }
 
   const middleOfPlan = (): Stand => ({
-    position: standable().clampPoint(planTarget, new THREE.Vector3()).setY(EYE),
-    phi: Math.PI / 2 - GAZE,
+    position: bounds.standable().clampPoint(planTarget, new THREE.Vector3()).setY(EYE),
+    radius: THREE.MathUtils.clamp(overThePlan().radius, BEHIND_YOU, FARTHEST),
+    phi: DOLLHOUSE.phi,
     theta: -heading,
   })
+
+  const onFoot = ({ position, theta }: Stand): Stand => ({ position: position.clone().setY(EYE), radius: CLOSEST, phi: LEVEL, theta })
 
   function pan(x: number, y: number) {
     if (flat) {
@@ -280,7 +310,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
       return
     }
 
-    const perPixel = 2 * above() * spread() / canvas.clientHeight
+    const perPixel = 2 * Math.max(above(), around().radius) * spread() / canvas.clientHeight
     const right = new THREE.Vector3().setFromMatrixColumn(perspective.matrixWorld, 0).setY(0).normalize()
     const ahead = new THREE.Vector3().crossVectors(UP, right)
     shift(perspective, target, right.multiplyScalar(-x * perPixel).addScaledVector(ahead, y * perPixel))
@@ -324,7 +354,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const angle = Math.PI * 2 * LOOK_SPEED / canvas.clientHeight
     if (drag.mode === 'pan') pan(event.movementX, event.movementY)
     else if (flat) turnPlan(drag, event.movementX, event.movementY, angle)
-    else turnView(event.movementX * angle, event.movementY * angle)
+    else look(event.movementX * angle, event.movementY * angle)
 
     aim()
     notify()
@@ -332,13 +362,39 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function wheel(event: WheelEvent) {
     event.preventDefault()
-    if (!flat || !takeOver()) return
+    if (!event.deltaY || walking || !takeOver()) return
 
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1
     const pinch = event.ctrlKey ? 8 : 1
-    zoomPlan(underCursor(event), NOTCH ** (event.deltaY * unit * pinch / 100))
+    const scale = NOTCH ** (event.deltaY * unit * pinch / 100)
+    if (flat) zoomPlan(underCursor(event), scale)
+    else backAway(Math.max(around().radius, BEHIND_YOU) / scale)
+    zoomed()
+  }
+
+  const risen = (radius: number) => THREE.MathUtils.smoothstep(radius, BEHIND_YOU, RISEN_AT)
+
+  const levelling = (phi: number, radius: number, next: number) => phi < LEVEL && isBehindYou() ? LEVEL - (LEVEL - phi) * risen(next) / Math.max(risen(radius), 1e-6) : phi
+
+  const rising = (phi: number, radius: number, next: number) => Math.max(phi - RISES * (risen(next) - risen(radius)), Math.min(phi, DOLLHOUSE.phi))
+
+  function backAway(reach: number) {
+    const { radius, phi, theta } = around()
+    const next = reach < BEHIND_YOU ? CLOSEST : Math.min(reach, FARTHEST)
+    turnTo({ radius: next, phi: next > radius ? rising(phi, radius, next) : levelling(phi, radius, next), theta })
+  }
+
+  function setDistance(distance: number) {
+    if (!takeOver()) return
+    if (flat) zoomPlan(planTarget.clone(), overThePlan().radius / Math.max(distance, CLOSEST))
+    else backAway(distance)
+    zoomed()
+  }
+
+  function zoomed() {
     aim()
     notify()
+    zoomListeners.forEach(listener => listener())
   }
 
   function underCursor(event: WheelEvent) {
@@ -451,7 +507,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     ahead.setY(0).normalize()
 
     const right = new THREE.Vector3().crossVectors(ahead, UP).normalize()
-    const speed = (flat ? Math.max(1.2, 0.8 / plan.zoom) : above()) * delta
+    const speed = (flat ? Math.max(1.2, 0.8 / plan.zoom) : Math.max(above(), around().radius * WALK_SHARE)) * delta
 
     shift(camera, pivot, ahead.multiplyScalar(forward * speed).addScaledVector(right, strafe * speed))
     if (rise) raiseBy(rise * RISE_SHARE * above() * delta)
@@ -484,23 +540,24 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     fly(delta)
   }
 
-  function backDown() {
+  function backDown(stand = stay ?? middleOfPlan()) {
     if (flat) leavePlan()
-    standAt(stay ?? middleOfPlan())
+    standAt(stand)
   }
 
   function stepDown(room: THREE.Box3) {
     if (wantFlat()) {
-      if (stay && ground + stay.position.y >= ceiling) stay = null
-      return backDown()
+      const stand = stay ?? middleOfPlan()
+      const onYourFeet = stand.radius < BEHIND_YOU && ground + stand.position.y < ceiling
+      return backDown(onYourFeet ? stand : onFoot(stand))
     }
 
-    if (!takeOver()) return
-    if (isIndoors() && !hovering) return
+    if (!takeOver() || isInside()) return
 
     const way = room.clampPoint(target, new THREE.Vector3()).sub(target).setY(0)
     if (way.length() > OFF_THE_WALLS) way.set(0, 0, 0)
-    standAt({ position: target.clone().add(way).setY(EYE), phi: Math.PI / 2, theta: around().theta })
+    const stand = whereYouStand()
+    standAt(onFoot({ ...stand, position: stand.position.add(way) }))
   }
 
   function travelMap(box: THREE.Box3) {
@@ -518,16 +575,16 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     flight = { step, start: performance.now(), toPlan: true, binding: false }
   }
 
-  function hoverOver(box: THREE.Box3, phi: number) {
+  function overlook(box: THREE.Box3, height: number, { phi, theta }: { phi: number, theta: number }): Around {
     const sphere = box.getBoundingSphere(new THREE.Sphere())
-    const radius = Math.max(fitDistance(perspective, sphere), STEP_BACK)
-    flyTo({ target: sphere.center, radius, phi, theta: around().theta })
-    hovering = true
+    const inFront = (height - sphere.center.y) / Math.cos(phi)
+    const radius = THREE.MathUtils.clamp(fitDistance(perspective, sphere) - inFront, STEP_BACK, FARTHEST)
+    return { target: new THREE.Vector3().setFromSphericalCoords(1, phi, theta).multiplyScalar(inFront).add(sphere.center), radius, phi, theta }
   }
 
   function frame(box: THREE.Box3) {
     if (flight?.binding) return
-    if (!flat) return hoverOver(box, TILTED)
+    if (!flat) return flyTo(overlook(box, target.y, { phi: DOLLHOUSE.phi, theta: around().theta }))
 
     flight = null
     planTarget.copy(fitPlan(plan, box, perspective.aspect))
@@ -540,14 +597,31 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     ceiling = top
   }
 
-  function reset(house: THREE.Box3, floor: number) {
+  function inTheMiddle(house: THREE.Box3, floor: number): Around {
+    const { center, radius } = house.getBoundingSphere(new THREE.Sphere())
+    const middle = center.clone().setY(floor + EYE)
+    const reach = fitDistance(perspective, new THREE.Sphere(middle, radius + middle.distanceTo(center)))
+    return { target: middle, radius: THREE.MathUtils.clamp(reach, STEP_BACK, FARTHEST), ...DOLLHOUSE }
+  }
+
+  function reset(floor: number, animate = true) {
+    const house = bounds.house()
+    const planning = wantFlat()
     ground = floor
     stay = null
     flight = null
+    flat = planning
+    open = 1
     fitTo(house)
-    if (!flat) standAt(middleOfPlan())
+    if (!flat) flyTo(inTheMiddle(house, floor), { binding: true })
+    if (!animate) arrive()
     aim()
     notify()
+  }
+
+  function arrive() {
+    flight?.step(1)
+    land()
   }
 
   function toFloor(floor: number) {
@@ -560,15 +634,15 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   function focus(box: THREE.Box3) {
     if (flight?.binding) return
     if (flat) return travelMap(box)
-    hoverOver(box, Math.min(around().phi, LOOKING_DOWN))
+    flyTo(overlook(box, target.y, { phi: Math.min(around().phi, LOOKING_DOWN), theta: around().theta }))
   }
 
   const wantFlat = () => flight?.toPlan ?? flat
 
-  function setFlat(on: boolean, house: THREE.Box3) {
+  function setFlat(on: boolean) {
     if (on === wantFlat()) return
 
-    if (on) enterPlan(house)
+    if (on) enterPlan()
     else backDown()
     aim()
     notify()
@@ -638,6 +712,10 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
+    onZoom(listener: () => void) {
+      zoomListeners.add(listener)
+      return () => { zoomListeners.delete(listener) }
+    },
     tick,
     frame,
     reset,
@@ -646,7 +724,10 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     focus,
     setFlat,
     height: () => target.y,
-    place: () => (flat ? planTarget : perspective.position).clone(),
+    place: () => (flat ? planTarget : target).clone(),
+    facing: () => around().theta,
+    distance: () => flat ? overThePlan().radius : isBehindYou() ? around().radius : 0,
+    setDistance,
     isInside,
     stepDown,
     walk,

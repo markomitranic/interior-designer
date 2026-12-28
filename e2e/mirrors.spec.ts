@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, lookFromAbove, togglePlan, type Project } from './folder'
+import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, lookFromAbove, standInside, type Project } from './folder'
 
 const roomWith = (glass: string) => scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
@@ -58,6 +58,7 @@ const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, 
 silver.userData.mirror = true
 const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.004), silver)
 mirror.name = 'Mirror'
+mirror.position.y = 2.5
 
 const room = new THREE.Mesh(new THREE.SphereGeometry(200), new THREE.MeshBasicMaterial({ color: '#ff0000', side: THREE.BackSide }))
 room.name = 'Red room'
@@ -150,7 +151,7 @@ test('looking for a mirror behind a wall never draws on the wall, even when the 
 test('a mirror on a wall keeps its reflection when you come right up to it', async ({ page }) => {
   const project = await openProject(page, 'Close mirror', { 'scene.ts': wallWithMirror(0.03) })
   await project.rendered()
-  await togglePlan(page)
+  await standInside(page)
   await page.keyboard.press('s', { delay: 1500 })
   for (let step = 0; step < 40; step++) {
     await page.keyboard.press('w', { delay: 20 })

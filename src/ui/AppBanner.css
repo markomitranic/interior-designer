@@ -1,6 +1,6 @@
 .app-banner {
   position: absolute;
-  bottom: 18px;
+  bottom: var(--bottom);
   left: 50%;
   display: flex;
   align-items: center;

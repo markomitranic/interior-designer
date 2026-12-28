@@ -23,12 +23,17 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  --bottom: 18px;
+}
+
+.overlays:has(> .zoom) {
+  --bottom: 82px;
 }
 
 .placing-hint {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: var(--bottom);
   display: flex;
   align-items: center;
   gap: 10px;

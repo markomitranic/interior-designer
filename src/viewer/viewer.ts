@@ -18,7 +18,7 @@ import { lightLamps } from './lamps'
 import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
 import { bentMirrors, createMirrors } from './mirrors'
-import { createNavigation, EYES, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
+import { createNavigation, EYES, FARTHEST, FIELD_OF_VIEW, TALL, overviewCamera, planCamera } from './navigation'
 import { SELECTED } from './outline'
 import { createPaint, type Finish } from './paint'
 import type { Shelf } from '../kit/finishes'
@@ -37,7 +37,7 @@ import type { Trace } from './trace'
 import { inBackdrop, isFixture, ownType, typeOf } from './types'
 import { createWalls, isCutAway, type WallMode } from './walls'
 
-export { FIELD_OF_VIEW, TALL }
+export { FARTHEST, FIELD_OF_VIEW, TALL }
 
 export type { Arranged, Choices, Daylight, Decision, Finish, Item, Level, WallMode }
 
@@ -59,6 +59,8 @@ export type Described = {
   type: Type | 'furniture' | 'structure'
   props?: Props
 }
+
+export type Body = { feet: THREE.Vector3Tuple, tall: number, facing: number }
 
 export type Viewpoint = { in: '3D' | 'floor plan', from: THREE.Vector3Tuple, at: THREE.Vector3Tuple, lookingAt: string | null }
 
@@ -175,7 +177,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const printedMirrors = createMirrors(renderer, scene)
   const darkroom = createFilm({ renderer, scene, sun, mirrors: printedMirrors, edgeSamples: FULL.edgeSamples, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
-  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor, standable)
+  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor, { house, standable })
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const paint = createPaint()
@@ -457,7 +459,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     reveal()
     fit(everything)
     navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
-    if (first) navigation.reset(house(), floor())
+    if (first) navigation.reset(floor(), false)
 
     return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next), place: next.userData.place ?? null }
   }
@@ -865,7 +867,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       clearView(navigation.camera())
       invalidate()
     },
-    setFlat: (on: boolean) => navigation.setFlat(on, house()),
+    setFlat: navigation.setFlat,
     isFlat: navigation.isFlat,
     wantFlat: navigation.wantFlat,
     setPanning: navigation.setPanning,
@@ -922,7 +924,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setHeight: (height: number, from = level) => navigation.setHeight(storeyOn(from).line + height * EYES),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
-    resetCamera: () => navigation.reset(house(), floor()),
+    resetCamera: () => navigation.reset(floor()),
+    distance: navigation.distance,
+    setDistance: navigation.setDistance,
+    body: (): Body => ({ feet: metres(navigation.place().setY(floor())), tall: (navigation.height() - floor()) / EYES, facing: navigation.facing() }),
     isInside: navigation.isInside,
     standUp: () => navigation.stepDown(room()),
     walk: navigation.walk,
@@ -956,6 +961,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
       return object !== undefined && isShown(object)
     },
     onCameraChange: navigation.onChange,
+    onZoom: navigation.onZoom,
     planHeading: navigation.heading,
     onFrame(listener: () => void) {
       frameListeners.add(listener)

@@ -33,7 +33,7 @@ async function viewAndBack(page: Page) {
 
 test('the hint leaves once you move or drag, and comes back every time you enter Edit', async ({ page }) => {
   await open(page, 'Learning to move')
-  await expect(hint(page)).toContainText('Drag up to stand here')
+  await expect(hint(page)).toContainText('Drag up for 3D')
   await page.keyboard.press('w')
   await expect(hint(page)).toBeHidden()
 

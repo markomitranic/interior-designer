@@ -8,7 +8,7 @@ import './Help.css'
 const anywhere = [
   ['F', 'Show everything, from above'],
   ['R', 'Back to where you started, or take a picture in View'],
-  ['V', 'Floor plan, and back to where you stood'],
+  ['V', 'Floor plan, and back to the view you had'],
   ['Space', 'Hold to pan'],
   ['L', 'Auto, day or evening light, in the season you picked'],
   ['C', 'Walls down, dollhouse, walls up or full, in 3D'],

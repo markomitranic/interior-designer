@@ -355,14 +355,15 @@ test('nothing can be dragged, dropped, copied or turned past the edge of the plo
 
   await floorButton(page, '1st').click()
   const tileBox = (await tile(page, 'Bed').boundingBox())!
-  await drag(page, { x: tileBox.x + tileBox.width / 2, y: tileBox.y + 20 }, { x: middle.x, y: 795 })
+  await drag(page, { x: tileBox.x + tileBox.width / 2, y: tileBox.y + 20 }, { x: middle.x - 200, y: 795 })
   await expect.poll(async () => (await placed())['Bed (2)']?.at[2]).toBeCloseTo(5.5, 2)
   expect((await placed())['Bed (2)'].at[1]).toBeCloseTo(2.6, 3)
 
-  await page.mouse.move(at(0.4, 5.5).x, at(0.4, 5.5).y)
+  const besideBed = (x: number, z: number) => ({ x: at(x, z).x - 200, y: at(x, z).y })
+  await page.mouse.move(besideBed(0.4, 5.5).x, besideBed(0.4, 5.5).y)
   await page.keyboard.down('Alt')
   await page.mouse.down()
-  await page.mouse.move(at(0.3, 5.2).x, at(0.3, 5.2).y, { steps: 8 })
+  await page.mouse.move(besideBed(0.3, 5.2).x, besideBed(0.3, 5.2).y, { steps: 8 })
   await page.mouse.up()
   await page.keyboard.up('Alt')
   await expect.poll(async () => (await placed())['Bed (2)'].turn).not.toBe(0)

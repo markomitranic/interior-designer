@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { folder, manifest, openProject, scene, lookFromAbove } from './folder'
+import { folder, manifest, openProject, scene, lookFromAbove, togglePlan } from './folder'
 
 const boxAt = (x: number) => scene(`
 const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), new THREE.MeshStandardMaterial())
@@ -159,6 +159,7 @@ export default new THREE.Group().add(floor, tower)`),
 
   await page.reload()
   await expect.poll(async () => (await project.status())!.renderedAt > renderedAt).toBe(true)
+  await togglePlan(page)
   await lookFromAbove(page)
   const fresh = await picture()
   expect(moved.filter((value, index) => Math.abs(value - fresh[index]) > 20)).toHaveLength(0)

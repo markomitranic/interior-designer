@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createPace } from '../src/viewer/pace'
-import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene } from './folder'
+import { middleOfPicture, middleOfScreen, openProject, pickQuality, scene, togglePlan } from './folder'
 
 function walker() {
   const pace = createPace()
@@ -155,6 +155,7 @@ export default new THREE.Group().add(block([4, 0.1, 4], [0, 0, 0]), block([1, 1,
   await expect(quality).toBeHidden()
   await page.reload()
   await expect(meter).toHaveText(/lv1$/)
+  await togglePlan(page)
 
   await meter.click()
   await quality.getByRole('button', { name: 'Choose for me' }).click()

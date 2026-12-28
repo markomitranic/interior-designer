@@ -259,7 +259,7 @@ test('a test that never ends doesn’t keep the model away', async ({ page }) =>
   const files = await openProject(page, 'Endless', {
     ...project,
     'room.test.ts': `import { test } from 'interior-designer'\n\ntest('waits', () => { console.log('waiting'); return new Promise<void>(() => {}) })\n`,
-  })
+  }, '3D')
   await page.waitForEvent('console', message => message.text() === 'waiting')
   await page.clock.fastForward('00:21')
   const { objects, errors } = await files.rendered()

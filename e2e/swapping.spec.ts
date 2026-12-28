@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, middleOfScreen, openProject, scene, type Project, type Status } from './folder'
+import { clickCentre, middleOfScreen, openProject, scene, togglePlan, type Project, type Status } from './folder'
 
 const materials = scene(`
 declare global { var made: string[] | undefined }
@@ -364,6 +364,7 @@ async function openAgain(page: Page, project: Project, { renderedAt }: Status) {
   await page.reload()
   await page.getByText('Waiting for your AI…').waitFor()
   await expect.poll(async () => (await project.status())!.renderedAt > renderedAt, { timeout: 30_000 }).toBe(true)
+  await togglePlan(page)
   return (await project.status())!
 }
 

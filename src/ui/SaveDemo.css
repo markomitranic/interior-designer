@@ -1,6 +1,6 @@
 .demo-notice {
   position: absolute;
-  bottom: 18px;
+  bottom: var(--bottom);
   left: 50%;
   display: flex;
   align-items: center;
@@ -48,11 +48,11 @@
 }
 
 .overlays:has(> .demo-notice) .placing-hint {
-  bottom: 82px;
+  bottom: calc(var(--bottom) + 64px);
 }
 
 .overlays:has(> .demo-notice.changed) .placing-hint {
-  bottom: 108px;
+  bottom: calc(var(--bottom) + 90px);
 }
 
 .demo-reply {

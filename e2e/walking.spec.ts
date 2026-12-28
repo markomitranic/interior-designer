@@ -213,14 +213,14 @@ test('View from above comes down to eye height on the floor you are on, and show
   await dismissMovingHint(page)
   await lookFromAbove(page)
   await pickWalls(page, 'Walls down')
-  expect(await shows(page, 'blue')).toBe(false)
+  expect(await shows(page, 'red')).toBe(false)
 
   await enter(page)
   await expect(page.locator('.height output')).toHaveText('175 cm')
-  expect(await shows(page, 'blue')).toBe(true)
+  expect(await shows(page, 'red')).toBe(true)
 
   await leave(page)
-  await expect.poll(() => shows(page, 'blue')).toBe(false)
+  await expect.poll(() => shows(page, 'red')).toBe(false)
   await expect(pickedWalls(page)).toHaveAccessibleName('Walls down')
 })
 
@@ -312,7 +312,7 @@ export default new THREE.Group().add(floor, shelf)
   }).toPass({ timeout: 8_000 })
 
   const like = (creature: string) => expect(page.getByRole('img', { name: creature, exact: true })).toBeVisible()
-  await like('Woman')
+  await like('Person')
   await height.fill('200')
   await like('Man')
   await height.fill('30')
