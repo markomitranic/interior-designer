@@ -3,7 +3,6 @@ import type { Session, SessionState } from '../session/session'
 import { PanelTitle } from './About'
 import { Light, Seasons, TimeOfDay, Weathers } from './Light'
 import { RenderToPhoto } from './MakePhoto'
-import { QualitySlider } from './QualitySlider'
 import { SavePicture } from './SavePicture'
 import { Slider, type Mark } from './Slider'
 import './CameraPanel.css'
@@ -47,8 +46,6 @@ export function CameraPanel({ session, state, name }: { session: Session, state:
           Reset
         </button>
       </footer>
-
-      <QualitySlider session={session} state={state} />
     </div>
   )
 }

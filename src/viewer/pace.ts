@@ -20,50 +20,85 @@ const onTheMove: Record<Level, Quality> = {
 
 const settled: Record<Level, Quality> = { 1: { ...FULL, mirrors: LIGHTEST.mirrors }, 2: FULL, 3: FULL }
 
-const BELOW_60 = 55
-const BELOW_30 = 28
-const SLOW_SECONDS = 10
+const SMOOTH = 29
+const ROUND_SECONDS = 20
 const STALL_MS = 500
 
-export function createPace() {
-  let quality = FULL
-  let chosen: Quality | null = null
-  let last: number | null = null
-  let second = { frames: 0, took: 0 }
-  let slowSeconds = 0
+type Second = { frames: number, took: number }
 
-  const isSlow = (rate: number) => (quality === FULL && rate < BELOW_60) || (quality === LIGHTER && rate < BELOW_30)
+const rateOf = (seconds: Second[]) => {
+  const frames = seconds.reduce((sum, second) => sum + second.frames, 0)
+  const took = seconds.reduce((sum, second) => sum + second.took, 0)
+  return frames * 1000 / took
+}
+
+export function createPace() {
+  let level: Level = 3
+  let chosen: Level | null = null
+  let last: number | null = null
+  let second: Second = { frames: 0, took: 0 }
+  let watched: Second[] = []
+  let secondsInRound = 0
+  let smoothRounds = 0
+  let roundsToClimb = 1
+  let climbed = false
+
+  function restart() {
+    last = null
+    second = { frames: 0, took: 0 }
+    watched = []
+    secondsInRound = 0
+  }
+
+  function decide() {
+    const smooth = rateOf(watched) >= SMOOTH
+    if (!smooth && level > 1) {
+      if (climbed) roundsToClimb *= 2
+      climbed = false
+      smoothRounds = 0
+      level = level === 3 ? 2 : 1
+    } else if (smooth && level < 3 && ++smoothRounds >= roundsToClimb) {
+      climbed = true
+      smoothRounds = 0
+      level = level === 1 ? 2 : 3
+    }
+  }
 
   function count(now: number, moving: boolean) {
+    if (chosen) return
     const took = moving && last !== null ? now - last : Infinity
     last = moving ? now : null
-    if (chosen || took > STALL_MS) return
+    if (took > STALL_MS) return
 
     second.frames++
     second.took += took
     if (second.took < 1000) return
 
-    slowSeconds = isSlow(second.frames * 1000 / second.took) ? slowSeconds + 1 : 0
+    watched = [...watched, second].slice(-ROUND_SECONDS)
     second = { frames: 0, took: 0 }
-    if (slowSeconds < SLOW_SECONDS) return
-
-    quality = quality === FULL ? LIGHTER : LIGHTEST
-    slowSeconds = 0
+    if (++secondsInRound < ROUND_SECONDS) return
+    secondsInRound = 0
+    decide()
   }
 
-  function restart() {
-    last = null
-    second = { frames: 0, took: 0 }
-    slowSeconds = 0
-  }
-
-  function choose(level: Level | null) {
-    chosen = level && qualities[level]
-    quality = FULL
+  function choose(next: Level | null) {
+    chosen = next
+    level = 3
+    smoothRounds = 0
+    roundsToClimb = 1
+    climbed = false
     restart()
   }
 
-  const current = () => chosen ?? quality
+  const current = () => chosen ?? level
 
-  return { count, choose, restart, quality: current, moving: () => onTheMove[current().level], atRest: () => chosen ?? settled[quality.level] }
+  return {
+    count,
+    choose,
+    restart,
+    average: () => watched.length ? Math.round(rateOf(watched)) : null,
+    quality: () => qualities[current()],
+    moving: () => onTheMove[current()],
+    atRest: () => chosen ? qualities[chosen] : settled[level],
+  }
 }

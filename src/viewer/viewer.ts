@@ -937,6 +937,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     when: stage.when,
     onTime: stage.onTime,
     qualityLevel: () => pace.quality().level,
+    averageRate: pace.average,
     chooseQuality: pace.choose,
     setProps,
     fieldsOf,

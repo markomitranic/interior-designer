@@ -1030,13 +1030,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     store.set({ sidebarOpen, ...(!sidebarOpen && open && (!open.pin || open.pin.standing) && { talk: LIST }) })
   }
 
-  function showPanel(panel: Panel) {
+  function showTodos() {
     if (viewer.isWalking()) viewer.stopWalking()
     if (!store.get().sidebarOpen) openSidebar(true)
-    if (store.get().panel !== panel) setPanel(panel)
+    if (store.get().panel !== 'todo') setPanel('todo')
   }
-
-  const showTodos = () => showPanel('todo')
 
   function setQuality(quality: Level | null) {
     if (quality) localStorage.setItem(QUALITY, String(quality))
@@ -1139,7 +1137,6 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (panel !== current) setPanel(panel)
     },
 
-    showPanel,
     showTodos,
     startTodo: beginTodo,
     todoAtSelection() {

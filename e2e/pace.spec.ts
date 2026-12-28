@@ -18,46 +18,89 @@ function walker() {
     for (const end = now + seconds * 1000; now < end;) pace.count(now += 1000 / 60, false)
   }
 
-  return { walk, freeze, rest, level: () => pace.quality().level }
+  return { walk, freeze, rest, choose: pace.choose, average: pace.average, level: () => pace.quality().level }
 }
 
-test('quality drops a level only after 10 slow seconds in a row', () => {
+test('the level is decided once every 20 seconds, by the average of those 20', () => {
   const { walk, level } = walker()
-  walk(9, 40)
+  walk(19, 20)
   expect(level()).toBe(3)
-  walk(2, 40)
+  walk(3, 20)
   expect(level()).toBe(2)
+  walk(16, 20)
+  expect(level()).toBe(2)
+  walk(5, 20)
+  expect(level()).toBe(1)
 })
 
-test('spikes and shorter slow stretches change nothing', () => {
+test('40 frames a second is smooth enough to stay', () => {
+  const { walk, level } = walker()
+  walk(120, 40)
+  expect(level()).toBe(3)
+})
+
+test('each smooth 20 seconds raises a level, in a browser that saves battery at 30 a second too', () => {
+  for (const smooth of [29.9, 90]) {
+    const { walk, level } = walker()
+    while (level() > 1) walk(1, 20)
+    walk(15, smooth)
+    expect(level()).toBe(1)
+    walk(7, smooth)
+    expect(level()).toBe(2)
+    walk(21, smooth)
+    expect(level()).toBe(3)
+    walk(60, smooth)
+    expect(level()).toBe(3)
+  }
+})
+
+test('a level that turns out too heavy again is tried again later and later', () => {
+  const { walk, level } = walker()
+  const secondsAtBalanced = () => {
+    let seconds = 0
+    for (; level() === 2; seconds++) walk(1, 90)
+    return seconds
+  }
+  walk(22, 20)
+  expect(secondsAtBalanced()).toBeLessThan(23)
+  walk(22, 20)
+  expect(level()).toBe(2)
+  expect(secondsAtBalanced()).toBeGreaterThan(36)
+})
+
+test('short slow stretches and spikes average out', () => {
   const { walk, freeze, level } = walker()
   for (let round = 0; round < 10; round++) {
-    walk(8, 20)
-    walk(3, 60)
+    walk(12, 15)
+    walk(8, 90)
   }
   for (let round = 0; round < 30; round++) {
-    walk(2, 60)
+    walk(2, 90)
     freeze(300)
   }
   expect(level()).toBe(3)
 })
 
-test('level 2 holds at 40 frames a second, 10 seconds below 30 reach level 1, and it stays there', () => {
-  const { walk, level } = walker()
-  walk(60, 40)
-  expect(level()).toBe(2)
-  walk(12, 20)
-  expect(level()).toBe(1)
-  walk(60, 120)
-  expect(level()).toBe(1)
+test('the average covers the last 20 seconds of moving, and nothing is measured once the person picks a level', () => {
+  const { walk, rest, choose, average } = walker()
+  expect(average()).toBeNull()
+  walk(20, 120)
+  walk(22, 80)
+  expect(average()).toBe(80)
+  rest(60)
+  expect(average()).toBe(80)
+
+  choose(3)
+  walk(30, 20)
+  expect(average()).toBeNull()
 })
 
-test('stops between slow walks don’t start the count again, but don’t count either', () => {
+test('standing still between slow walks doesn’t count', () => {
   const { walk, rest, level } = walker()
-  walk(6, 40)
+  walk(11, 20)
   rest(60)
   expect(level()).toBe(3)
-  walk(6, 40)
+  walk(11, 20)
   expect(level()).toBe(2)
 })
 
@@ -74,7 +117,7 @@ test('long freezes don’t count as slow', () => {
   expect(level()).toBe(3)
 })
 
-test('clicking the meter opens the Camera panel, where you pick a level, which shows at once and is remembered', async ({ page }) => {
+test('clicking the meter opens a popup, where you pick a level, which shows at once and is remembered', async ({ page }) => {
   const project = await openProject(page, 'Meter', { 'scene.ts': scene(`
 const paint = new THREE.MeshStandardMaterial()
 const block = (size: THREE.Vector3Tuple, at: THREE.Vector3Tuple) => {
@@ -92,23 +135,24 @@ export default new THREE.Group().add(block([4, 0.1, 4], [0, 0, 0]), block([1, 1,
   const advanced = await picture()
 
   await meter.click()
-  const quality = page.getByRole('region', { name: 'Quality' })
+  const quality = page.getByRole('dialog', { name: 'Quality' })
   const slider = quality.getByRole('slider')
-  await expect(page.getByRole('button', { name: 'Camera', exact: true })).toHaveAttribute('aria-expanded', 'true')
   await expect(quality).toContainText('Everything on')
+  await expect(quality).toContainText('Average of the last 20 seconds')
   const top = async () => (await slider.boundingBox())!.y
   const before = await top()
 
   await slider.fill('2')
   await expect(quality).toContainText('Compared with Advanced')
+  await expect(quality).not.toContainText('Average of the last 20 seconds')
   await slider.fill('1')
   await expect(quality).toContainText('Compared with Balanced')
   expect(await top()).toBe(before)
   await expect(meter).toHaveText(/lv1$/)
   await expect.poll(picture).not.toBe(advanced)
 
-  await meter.click()
-  await expect(quality).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(quality).toBeHidden()
   await page.reload()
   await expect(meter).toHaveText(/lv1$/)
 

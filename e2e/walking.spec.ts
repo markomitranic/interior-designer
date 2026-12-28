@@ -150,7 +150,7 @@ test('View shows only the key hints and the height, and the side arrows do nothi
   await project.rendered()
   await project.fill(cornerNote)
   await mode(page, 'View').click()
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(2000)
 
   const shown = await page.locator('.overlays > *').evaluateAll(parts => parts.filter(part => getComputedStyle(part).opacity !== '0').map(part => part.classList[0]))
   expect(shown.toSorted()).toEqual(['height', 'walk-controls'])

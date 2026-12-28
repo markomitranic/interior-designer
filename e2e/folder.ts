@@ -224,6 +224,6 @@ export const middleOfScreen = (page: Page) => page.evaluate(() => {
 })
 
 export async function pickQuality(page: Page, level: 1 | 2 | 3) {
-  await page.locator('.frame-rate').click()
+  if (!await page.getByRole('dialog', { name: 'Quality' }).isVisible()) await page.locator('.frame-rate').click()
   await page.getByRole('slider', { name: 'Quality' }).fill(String(level))
 }
