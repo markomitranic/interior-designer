@@ -3,6 +3,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { discard } from '../kit/adjustable'
 import { boxAround } from './bounds'
 import { heldBy } from './held'
+import { darkenLamps } from './lamps'
 import { copyPiece } from './pieces'
 import { print } from './print'
 
@@ -55,6 +56,7 @@ export function createPortraits({ renderer, environment, original, find, busy }:
   studio.environment = environment
   studio.environmentIntensity = 0.55
   studio.background = new THREE.Color(PAPER)
+  studio.onBeforeRender = darkenLamps
 
   const key = new THREE.DirectionalLight('#fff4e6', 2.6)
   key.position.set(-1.2, 2, 1.4)

@@ -4,15 +4,15 @@ export type Reflections = { most: number, scale: number, blurred: boolean } | 'k
 
 type Glass = { front: THREE.Plane, back: THREE.Plane, corners: THREE.Vector3[] }
 
-type Sight = { seen: boolean, frame: number, query: WebGLQuery | null }
+type Sight = { seen: boolean, checked: boolean, frame: number, query: WebGLQuery | null }
 
 type Pane = { mesh: THREE.Mesh, part: number, real: THREE.MeshStandardMaterial, glass: Glass }
 
 type Mirror = Pane & { plane: THREE.Plane, around: THREE.Box3, sight: Sight }
 
-type Pictured = { mirror: Mirror, picture: THREE.Texture, toPicture: THREE.Matrix4, edge: THREE.Vector2 }
+type Group = { plane: THREE.Plane, mirrors: Mirror[], view: THREE.Matrix4, frame: THREE.Box2, glass: THREE.Box2 }
 
-type Group = { plane: THREE.Plane, mirrors: Mirror[], view: THREE.Matrix4, frame: THREE.Box2 }
+type Pictured = { mirror: Mirror, order: number, whole: boolean, picture: THREE.Texture, toPicture: THREE.Matrix4, edge: THREE.Vector2 }
 
 const THICKEST = 0.02
 const OFF_THE_GLASS = 0.001
@@ -20,6 +20,8 @@ const MOST_PIXELS = 2_000_000
 const SMALLEST_PIXELS = 64 * 64
 const STEP = 256
 const MARGIN = 2
+const KEPT_SCALE = 0.25
+const MOST_KEPT = 3
 const SCOUT_SCALE = 0.5
 const BLUR = '0.06'
 const BLUR_TAPS = 24
@@ -152,11 +154,12 @@ function reflectedView(camera: THREE.PerspectiveCamera, { normal, constant }: TH
   return reflection.multiply(camera.matrixWorld).multiply(new THREE.Matrix4().makeScale(-1, 1, 1))
 }
 
+const SCREEN = new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1))
+
 function frameOf(corners: THREE.Vector3[], lens: THREE.Matrix4) {
-  const whole = new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1))
   const spots = corners.map(({ x, y, z }) => new THREE.Vector4(x, y, z, 1).applyMatrix4(lens))
-  if (spots.some(({ w }) => w <= 0)) return whole
-  return new THREE.Box2().setFromPoints(spots.map(({ x, y, w }) => new THREE.Vector2(x / w, y / w))).intersect(whole)
+  if (spots.some(({ w }) => w <= 0)) return SCREEN.clone()
+  return new THREE.Box2().setFromPoints(spots.map(({ x, y, w }) => new THREE.Vector2(x / w, y / w)))
 }
 
 function clipAt(lens: THREE.Matrix4, plane: THREE.Plane, view: THREE.Matrix4) {
@@ -169,6 +172,8 @@ function clipAt(lens: THREE.Matrix4, plane: THREE.Plane, view: THREE.Matrix4) {
   lens.elements[10] = clip.z + 1
   lens.elements[14] = clip.w
 }
+
+const isSame = (one: Pane, other: Pane) => one.mesh === other.mesh && one.part === other.part
 
 export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   const gl = renderer.getContext() as WebGL2RenderingContext
@@ -194,7 +199,7 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
   let frame = 0
 
   function sightOf(mesh: THREE.Mesh) {
-    const sight = sights.get(mesh) ?? { seen: true, frame, query: null }
+    const sight = sights.get(mesh) ?? { seen: true, checked: false, frame, query: null }
     sights.set(mesh, sight)
     return sight
   }
@@ -204,8 +209,9 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       sight.seen = gl.getQueryParameter(sight.query, gl.QUERY_RESULT)
       gl.deleteQuery(sight.query)
       sight.query = null
+      sight.checked = true
     }
-    if (sight.frame < frame - 1) sight.seen = true
+    if (sight.frame < frame - 1) Object.assign(sight, { seen: true, checked: false })
     sight.frame = frame
   }
 
@@ -254,7 +260,8 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       const { plane } = mirrors[0]
       const view = reflectedView(camera, plane)
       const lens = camera.projectionMatrix.clone().multiply(view.clone().invert())
-      return { plane, mirrors, view, frame: frameOf(mirrors.flatMap(({ glass }) => glass.corners), lens) }
+      const glass = frameOf(mirrors.flatMap(({ glass }) => glass.corners), lens)
+      return { plane, mirrors, view, frame: glass.clone().intersect(SCREEN), glass }
     })
   }
 
@@ -349,15 +356,31 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     renderer.render(scouts, camera)
   }
 
-  function takePictures(mirrors: Mirror[], camera: THREE.PerspectiveCamera, screen: THREE.Vector2, { most, scale }: Exclude<Reflections, 'kept'>): Pictured[] {
+  function largest(mirrors: Mirror[], camera: THREE.PerspectiveCamera, screen: THREE.Vector2, most: number) {
     return sortByPlane(mirrors, camera)
       .filter(group => !group.frame.isEmpty() && areaOf(group) * screen.x * screen.y / 4 >= SMALLEST_PIXELS)
       .sort((one, other) => areaOf(other) - areaOf(one))
       .slice(0, most)
-      .flatMap((group, order) => {
-        const picture = photograph(group, camera, order, screen, scale)
-        return group.mirrors.map(mirror => ({ mirror, ...picture }))
-      })
+  }
+
+  function takePicture(group: Group, camera: THREE.PerspectiveCamera, order: number, screen: THREE.Vector2, scale: number, whole: boolean): Pictured[] {
+    const picture = photograph(group, camera, order, screen, scale)
+    return group.mirrors.map(mirror => ({ mirror, order, whole, ...picture }))
+  }
+
+  function fillIn(mirrors: Mirror[], camera: THREE.PerspectiveCamera, screen: THREE.Vector2) {
+    for (const group of largest(mirrors, camera, screen, MOST_KEPT)) {
+      const known = kept.filter(({ mirror }) => group.mirrors.some(other => isSame(mirror, other)))
+      if (known.length === group.mirrors.length && known.every(({ whole }) => whole)) continue
+
+      const inView = new Set(kept.filter(({ mirror }) => mirrors.some(other => isSame(mirror, other))).map(({ order }) => order))
+      const order = known[0]?.order ?? [...Array(MOST_KEPT).keys()].find(order => !inView.has(order))
+      if (order === undefined) continue
+      kept = [
+        ...kept.filter(picture => picture.order !== order && !known.includes(picture)),
+        ...takePicture({ ...group, frame: group.glass }, camera, order, screen, KEPT_SCALE, true),
+      ]
+    }
   }
 
   function reflect(camera: THREE.Camera, screen: THREE.Vector2, reflections: Reflections, live: boolean) {
@@ -376,9 +399,11 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       watched = mirrors
     }
 
-    if (reflections !== 'kept') kept = takePictures(live ? mirrors.filter(mirror => inSight(mirror, camera)) : mirrors, camera, screen, reflections)
+    if (reflections === 'kept') fillIn(mirrors.filter(({ sight }) => sight.checked && sight.seen), camera, screen)
+    else kept = largest(live ? mirrors.filter(mirror => inSight(mirror, camera)) : mirrors, camera, screen, reflections.most)
+      .flatMap((group, order) => takePicture(group, camera, order, screen, reflections.scale, SCREEN.containsBox(group.glass)))
     const blurred = reflections === 'kept' || reflections.blurred
-    const standing = kept.filter(({ mirror }) => found.some(({ mesh, part }) => mesh === mirror.mesh && part === mirror.part))
+    const standing = kept.filter(({ mirror }) => found.some(pane => isSame(pane, mirror)))
     standing.forEach(({ mirror, picture, toPicture, edge }, order) => {
       const shiny = silverFor(order)
       shiny.side = mirror.real.side

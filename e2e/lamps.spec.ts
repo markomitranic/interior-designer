@@ -1,59 +1,52 @@
 import { expect, test } from '@playwright/test'
-import * as THREE from 'three'
-import { createLamps } from '../src/viewer/lamps'
+import { middleOfPicture, openProject, scene, type Project } from './folder'
 
-function street(count: number) {
-  const scene = new THREE.Scene()
-  const row = Array.from({ length: count }, (_, index) => {
-    const lamp = new THREE.PointLight('#ffffff', index + 1, 3)
-    lamp.position.z = -2 * index
-    scene.add(lamp)
-    return lamp
-  })
-  const camera = new THREE.PerspectiveCamera(70, 1.6, 0.05, 1000)
-  const lamps = createLamps(scene)
-  let now = 0
+const street = scene(`
+const floor = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 6), new THREE.MeshStandardMaterial({ color: '#808080', roughness: 0.6 }))
+floor.name = 'Floor'
 
-  function walkTo(z: number, frames = 1) {
-    camera.position.z = z
-    camera.updateMatrixWorld()
-    let fading = false
-    for (let frame = 0; frame < frames; frame++) fading = lamps.follow(camera, now += 16)
-    return fading
-  }
-
-  function drawn() {
-    const lights: THREE.PointLight[] = []
-    scene.traverseVisible(node => { if ((node as THREE.PointLight).isPointLight && node.layers.test(camera.layers)) lights.push(node as THREE.PointLight) })
-    return lights
-  }
-
-  const strengths = () => drawn().map(({ intensity }) => intensity).filter(intensity => intensity > 0).sort((one, other) => one - other)
-
-  return { row, walkTo, drawn, strengths }
+const point = (x: number) => {
+  const lamp = new THREE.PointLight('#ffd0a0', 4, 4, 2)
+  lamp.position.set(x, 1.2, 0.3)
+  return lamp
+}
+const spot = (x: number) => {
+  const lamp = new THREE.SpotLight('#a0d0ff', 12, 5, 0.6, 0.5, 2)
+  lamp.position.set(x, 1.5, 0.8)
+  lamp.target.position.set(x, 0, 0)
+  return new THREE.Group().add(lamp, lamp.target)
+}
+const shadowed = (group: THREE.Object3D) => {
+  group.traverse(node => { if (node instanceof THREE.Light) node.castShadow = true })
+  return group
 }
 
-test('the nearest lamps in view are lit, and the number of lights never changes', () => {
-  const { row, walkTo, drawn, strengths } = street(12)
-  expect(walkTo(1)).toBe(false)
-  expect(strengths()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-  const lights = drawn().length
+export default new THREE.Group().add(
+  floor,
+  ...Array.from({ length: 30 }, (_, index) => point(index * 5)),
+  spot(-10),
+  shadowed(point(-20)),
+  shadowed(spot(-30)),
+)
+`)
 
-  row[0].visible = false
-  walkTo(1, 60)
-  expect(strengths()).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
-  expect(drawn()).toHaveLength(lights)
-})
+async function floorsAt(page: Parameters<typeof middleOfPicture>[0], project: Project, places: number[]) {
+  await project.write('.studio/look.json', JSON.stringify(places.map(x => ({ from: [x, 1.5, 1.5], at: [x, 0.05, 0], light: 'evening' }))))
+  await expect.poll(() => project.read('.studio/look.json'), { timeout: 20_000 }).toBeNull()
+  const colours = []
+  for (const [index] of places.entries()) colours.push(await middleOfPicture(page, project, `look-${index + 1}.png`))
+  return colours
+}
 
-test('a lamp that makes way for a nearer one fades instead of jumping, and then the view comes to rest', () => {
-  const { row, walkTo, strengths } = street(9)
-  walkTo(1)
-  expect(strengths()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+test('every lamp in a long row is lit, and lights the floor just as three.js would', async ({ page }) => {
+  const project = await openProject(page, 'Street', { 'scene.ts': street })
+  await project.rendered()
+  const [first, last, spot, dark, byThreePoint, byThreeSpot] = await floorsAt(page, project, [0, 145, -10, -60, -20, -30])
 
-  row[8].position.z = 0
-  expect(walkTo(1)).toBe(true)
-  expect(strengths()).not.toContain(8)
-  expect(Math.max(...strengths())).toBeGreaterThan(7)
-  expect(walkTo(1, 60)).toBe(false)
-  expect(strengths()).toEqual([1, 2, 3, 4, 5, 6, 7, 9])
+  expect(first.red).toBeGreaterThan(dark.red + 30)
+  expect(Math.abs(first.red - last.red)).toBeLessThan(4)
+  for (const colour of ['red', 'green', 'blue'] as const) {
+    expect(Math.abs(first[colour] - byThreePoint[colour])).toBeLessThan(4)
+    expect(Math.abs(spot[colour] - byThreeSpot[colour])).toBeLessThan(4)
+  }
 })

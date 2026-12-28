@@ -14,7 +14,7 @@ import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Deci
 import { createFilm } from './film'
 import { CLASH } from './glow'
 import type { FloorPlane } from './grid'
-import { createLamps } from './lamps'
+import { lightLamps } from './lamps'
 import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
 import { bentMirrors, createMirrors } from './mirrors'
@@ -169,7 +169,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   const stage = createStage(renderer, relight, matchMedia('(prefers-color-scheme: dark)'))
   const { scene, sun, fit } = stage
-  const lamps = createLamps(scene)
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
   const films = new Map<number, ReturnType<typeof createFilm>>()
@@ -380,13 +379,12 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (quality === pace.atRest()) shown.settling--
     clearView(camera)
     stage.setSkySharpness(pace.quality().sky)
-    const lampsFade = lamps.follow(camera, now)
+    lightLamps(scene)
     filmFor(quality).render(camera, quality, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
     })
-    if (lampsFade) shown.settling = Math.max(shown.settling, 1)
     sweep()
   }
 
@@ -690,7 +688,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     showOutlines(false)
     clearView(camera)
-    lamps.settle(camera)
+    lightLamps(scene)
     recast()
     darkroom.render(camera, quality, paperGrid())
 
@@ -791,7 +789,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
   async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
     clearView(camera)
     showOutlines(false)
-    lamps.group.visible = false
     const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
     const restoreWalls = walls?.forTracing() ?? (() => {})
     const { look, restore } = stage.forTracing(camera, width, height)
@@ -807,7 +804,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     } finally {
       restore()
       restoreWalls()
-      lamps.group.visible = true
       showOutlines(true)
       tracing = false
       invalidate()
