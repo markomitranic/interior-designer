@@ -20,7 +20,7 @@ const onTheMove: Record<Level, Quality> = {
 
 const settled: Record<Level, Quality> = { 1: { ...FULL, mirrors: LIGHTEST.mirrors }, 2: FULL, 3: FULL }
 
-const SMOOTH = 29
+const SMOOTH = 39
 const ROUND_SECONDS = 20
 const STALL_MS = 500
 

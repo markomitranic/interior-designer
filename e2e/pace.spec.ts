@@ -23,13 +23,13 @@ function walker() {
 
 test('the level is decided once every 20 seconds, by the average of those 20', () => {
   const { walk, level } = walker()
-  walk(19, 20)
+  walk(19, 37)
   expect(level()).toBe(3)
-  walk(3, 20)
+  walk(3, 37)
   expect(level()).toBe(2)
-  walk(16, 20)
+  walk(16, 37)
   expect(level()).toBe(2)
-  walk(5, 20)
+  walk(5, 37)
   expect(level()).toBe(1)
 })
 
@@ -39,10 +39,10 @@ test('40 frames a second is smooth enough to stay', () => {
   expect(level()).toBe(3)
 })
 
-test('each smooth 20 seconds raises a level, in a browser that saves battery at 30 a second too', () => {
-  for (const smooth of [29.9, 90]) {
+test('each smooth 20 seconds raises a level, on a screen that measures just under 40 a second too', () => {
+  for (const smooth of [39.9, 90]) {
     const { walk, level } = walker()
-    while (level() > 1) walk(1, 20)
+    while (level() > 1) walk(1, 35)
     walk(15, smooth)
     expect(level()).toBe(1)
     walk(7, smooth)

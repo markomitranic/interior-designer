@@ -312,14 +312,14 @@ export default new THREE.Group().add(floor, shelf)
   }).toPass({ timeout: 8_000 })
 
   const like = (creature: string) => expect(page.getByRole('img', { name: creature, exact: true })).toBeVisible()
-  await like('Person')
-  await height.fill('200')
   await like('Man')
+  await height.fill('165')
+  await like('Woman')
   await height.fill('30')
   await like('Corgi')
 
-  await height.fill('110')
-  await like('Goat')
+  await height.fill('80')
+  await like('Chair')
   await height.fill('20')
   await like('Robot vacuum')
 

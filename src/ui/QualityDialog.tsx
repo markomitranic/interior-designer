@@ -37,7 +37,7 @@ export function QualityDialog({ level, average, chosen, onChoose, onClose }: Pro
           ? <>Stays like this until you change it. <button onClick={() => onChoose(null)}>Choose for me</button></>
           : <>
               <div className="quality-average"><span>Average of the last 20 seconds</span><output>{average ?? 'walk around'}</output></div>
-              Checked after every 20 seconds of moving: below 30 FPS it goes a level down, otherwise a level up.
+              Checked after every 20 seconds of moving: below 40 FPS it goes a level down, otherwise a level up.
             </>}
       </div>
     </section>

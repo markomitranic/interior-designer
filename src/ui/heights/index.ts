@@ -1,17 +1,17 @@
+import chair from './chair.svg'
 import corgi from './corgi.svg'
-import goat from './goat.svg'
 import man from './man.svg'
-import person from './person.svg'
 import robot from './robot.svg'
+import woman from './woman.svg'
 
 const CLOSE = 10
 
 const creatures = [
   { name: 'Robot vacuum', tall: 15, picture: robot },
   { name: 'Corgi', tall: 30, picture: corgi },
-  { name: 'Goat', tall: 100, picture: goat },
-  { name: 'Person', tall: 176, picture: person },
-  { name: 'Man', tall: 200, picture: man },
+  { name: 'Chair', tall: 80, picture: chair },
+  { name: 'Woman', tall: 168, picture: woman },
+  { name: 'Man', tall: 181, picture: man },
 ]
 
 const nearest = (height: number) => creatures.toSorted((a, b) => Math.abs(a.tall - height) - Math.abs(b.tall - height))[0]

@@ -76,7 +76,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
     <div className={`overlays tool-${tool} ${tool === 'measure' && state.ruler?.from ? 'stretching' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
       {planning && <Clashes session={session} />}
-      {planning && !state.wantFlat && <You session={session} />}
+      {planning && !state.wantFlat && state.updatedAt && <You session={session} />}
       <TodoHere session={session} state={state} />
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} demo={project.demo} />
