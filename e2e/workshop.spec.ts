@@ -146,7 +146,7 @@ test('a workshop says what went wrong and where', async ({ page }) => {
   expect(await errorOf(project, { workshop: 'empty.workshop.ts' })).toContain('must export default a THREE.Object3D')
   expect(await errorOf(project, { workshop: 'stool.workshop.ts', object: 'Chair' })).toContain('no object named “Chair”')
   expect(await errorOf(project, { workshop: 'stool.workshop.ts', props: { colour: 'red' } })).toContain('no such field')
-  expect(await errorOf(project, { workshop: 'stool.workshop.ts', light: 'night' })).toBe('light is day, evening or a time like "14:30".')
+  expect(await errorOf(project, { workshop: 'stool.workshop.ts', light: 'night' })).toBe('light is dawn, day, dusk, evening or a time like "14:30".')
 })
 
 test('a workshop cannot reach the internet, only its own folder', async ({ page }) => {

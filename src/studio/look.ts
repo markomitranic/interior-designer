@@ -17,7 +17,7 @@ function requested(text: string): Request[] | string {
 
 function refuse(look: Request) {
   if ('traced' in look) throw new Error('There are no traced pictures anymore. Leave out traced, and set light to day or evening.')
-  if (daylightOf(look.light) === null) throw new Error('light is day, evening or a time like "14:30".')
+  if (daylightOf(look.light) === null) throw new Error('light is dawn, day, dusk, evening or a time like "14:30".')
   if (look.season !== undefined && !SEASONS.includes(look.season)) throw new Error('season is spring, summer, autumn or winter.')
   if (look.weather !== undefined && !WEATHERS.includes(look.weather)) throw new Error('weather is sunny or cloudy.')
 }

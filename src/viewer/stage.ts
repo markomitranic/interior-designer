@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { backgroundFrom, lightFrom, photographSky, plainSky, softSun, studioBackground } from './skylight'
+import { veilWithSky } from './atmosphere'
 import { createHeavens } from './heavens'
 import { COPENHAGEN, hoursFor, whenAt, type Daylight, type Place, type Season, type Weather, type When } from './sun'
 import { photographVeil } from './veil'
@@ -16,6 +17,8 @@ const day = { sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, b
 const night = { sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } }
 
 const overcast = { sun: '#f4f3f0', strength: 0.35, sky: '#f2f4f6', ground: '#bdb6aa', fill: 1.1, environment: 0.45, traced: 0.3 }
+
+const twilight = { sky: '#d9b3bd', backdrop: '#e6a98f' }
 
 const SUN = { high: '#fff0dc', low: '#ff9a52', strength: 3.5, traced: 3.5 }
 const MOON = { color: '#b9c6e4', strength: 0.3, traced: 0.1 }
@@ -42,19 +45,21 @@ function lookAt(when: When, place: Place) {
       ? { sun: overcast.sun, strength: overcast.strength * sunUp, from: sunFrom, tracedSun: overcast.traced * sunUp }
       : { sun: mixed(SUN.low, SUN.high, smoothstep(when.sun.altitude, 0, 25)), strength: SUN.strength * sunUp, from: sunFrom, tracedSun: SUN.traced * sunUp }
     : { sun: MOON.color, strength: cloudy ? 0 : MOON.strength * moonUp, from: moonFrom, tracedSun: cloudy ? 0 : MOON.traced * moonUp }
+  const glow = (cloudy ? 0.5 : 1) * smoothstep(when.sun.altitude, -5, 0) * (1 - smoothstep(when.sun.altitude, 3, 12))
   const byDay = <Key extends 'fill' | 'environment'>(key: Key) => lerp(night[key], cloudy ? overcast[key] : day[key], daylight)
 
   return {
     ...light,
     sunFrom,
     moonFrom,
-    night: 1 - smoothstep(when.sun.altitude, -10, -3),
+    night: 1 - smoothstep(when.sun.altitude, -11, -5),
     moonGlow: 0.3 + 0.7 * (1 - daylight),
-    sky: mixed(night.sky, cloudy ? overcast.sky : day.sky, daylight),
+    sky: mixed(mixed(night.sky, cloudy ? overcast.sky : day.sky, daylight), twilight.sky, glow * 0.6),
     ground: mixed(night.ground, cloudy ? overcast.ground : day.ground, daylight),
     fill: byDay('fill'),
     environment: byDay('environment'),
-    backdrop: mixed(night.backdrop, day.backdrop, daylight),
+    veil: (cloudy ? smoothstep(when.sun.altitude, -7, -1) : smoothstep(when.sun.altitude, -10, -4)) * (1 - smoothstep(when.sun.altitude, 3, 12)),
+    backdrop: mixed(mixed(night.backdrop, day.backdrop, daylight), twilight.backdrop, glow * 0.6),
     traced: {
       sun: light.tracedSun,
       sky: lerp(night.traced.sky, day.traced.sky, daylight),
@@ -169,6 +174,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   let place: Place = COPENHAGEN
   let look = lookAt(when(), place)
   const heavens = createHeavens(onChange)
+  const horizon = { sky: { value: heavens.clearSky }, share: { value: 0 } }
   const timeListeners = new Set<(now: When) => void>()
   let backdrops: THREE.Object3D[] = []
   let unlit: THREE.MeshBasicMaterial[] = []
@@ -205,6 +211,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
   function setBackdrop(next: THREE.Object3D[]) {
     backdrops = next
     unlit = unlitIn(backdrops)
+    for (const material of unlit) if (material.transparent && material.color.getHex() !== 0) veilWithSky(material, horizon)
     scene.fog = backdrops.length ? null : fog
     if (backdrops.length) scene.add(heavens.group)
     else heavens.group.removeFromParent()
@@ -249,6 +256,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     look = lookAt(now, place)
     heavens.set({ sun: look.sunFrom, moonFrom: look.moonFrom, night: look.night, moonGlow: look.moonGlow, hours: now.hours, weather })
 
+    horizon.share.value = look.veil
     sun.color.set(look.sun)
     sun.intensity = look.strength
     sky.color.set(look.sky)

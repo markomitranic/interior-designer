@@ -203,17 +203,15 @@ test('a project always opens on the ground floor, editing in 3D from above, with
   await opensAsNew()
 })
 
-test('the light cycles from auto to day to evening', async ({ page }) => {
+test('the light cycles from auto through the day', async ({ page }) => {
   const project = await openProject(page, 'Light', { 'scene.ts': house })
   await project.rendered()
 
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
-  await page.keyboard.press('l')
-  await expect(page.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true')
-  await page.keyboard.press('l')
-  await expect(page.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true')
-  await page.keyboard.press('l')
-  await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
+  for (const name of ['Dawn', 'Day', 'Dusk', 'Evening', 'Auto']) {
+    await page.keyboard.press('l')
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
 })
 
 test('the plan view looks straight down and keeps working with clicks', async ({ page }) => {
@@ -252,7 +250,7 @@ export default wardrobe
   expect(pictures[0]).toMatchObject({ object: 'Wardrobe 220×60', picture: 'look-1.png' })
   expect(pictures[1]).toMatchObject({ object: 'Sofa', error: 'There is no object named “Sofa”.' })
   expect(pictures[2].error).toContain('There are no traced pictures anymore')
-  expect(pictures[3].error).toBe('light is day, evening or a time like "14:30".')
+  expect(pictures[3].error).toBe('light is dawn, day, dusk, evening or a time like "14:30".')
   expect((await project.read('.studio/look-1.png'))?.length).toBeGreaterThan(1000)
 })
 
@@ -434,7 +432,7 @@ export default new THREE.Group().add(plot, backdrop)
   expect(winterAfternoon.red).toBeGreaterThan(200)
 })
 
-test('Day and Evening follow the sun of the season, and the slider sets any time', async ({ page }) => {
+test('the presets follow the sun of the season, and the slider sets any time', async ({ page }) => {
   const project = await openProject(page, 'Seasons', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
@@ -446,6 +444,10 @@ test('Day and Evening follow the sun of the season, and the slider sets any time
   await expect(page.getByText(/Sunrise 08:3\d/)).toBeVisible()
   await page.getByRole('button', { name: 'Summer' }).click()
   await expect(time).toHaveText('23:00')
+  await page.getByRole('button', { name: 'Dawn' }).click()
+  await expect(time).toHaveText('04:57')
+  await page.getByRole('button', { name: 'Dusk' }).click()
+  await expect(time).toHaveText('21:29')
   await page.getByRole('button', { name: 'Day', exact: true }).click()
   await expect(time).toHaveText('11:00')
 
@@ -477,6 +479,27 @@ export default home
 
   expect(summer.green).toBeGreaterThan(summer.blue + 60)
   expect(winter.blue).toBeGreaterThan(winter.green - 30)
+})
+
+test('at dusk the sky glows where the sun went down, and stays blue overhead', async ({ page }) => {
+  const project = await openProject(page, 'Dusk', {
+    'scene.ts': scene(`
+const floor = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 4), new THREE.MeshStandardMaterial({ color: '#ffffff' }))
+const tree = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#ffffff' }))
+tree.position.set(0, -20, 0)
+const backdrop = new THREE.Group().add(tree)
+backdrop.userData.type = 'backdrop'
+export default new THREE.Group().add(floor, backdrop)
+`),
+  })
+  await project.rendered()
+
+  const west = { from: [0, 2, 0], at: [-10, 2.4, 0], season: 'spring' }
+  const glow = await middleOf(page, project, { ...west, light: 'dusk' })
+  const overhead = await middleOf(page, project, { from: [0, 2, 0], at: [0.1, 12, 0], season: 'spring', light: '18:40' })
+
+  expect(glow.red).toBeGreaterThan(glow.blue + 40)
+  expect(overhead.blue).toBeGreaterThan(overhead.red + 10)
 })
 
 test('cloudy weather greys the sky, and a project hears it', async ({ page }) => {

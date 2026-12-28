@@ -1,14 +1,16 @@
-import { Cloud, FastForward, Flower2, Leaf, Moon, Pause, Play, Snowflake, Sun, SunMoon } from 'lucide-react'
+import { Cloud, FastForward, Flower2, Leaf, Pause, Play, Snowflake, Sun } from 'lucide-react'
 import type { Pace } from '../session/clock'
 import type { Session, SessionState } from '../session/session'
 import { clock, COPENHAGEN, sunTimes, type Daylight, type Season, type Weather } from '../viewer/sun'
 import { Slider, type Mark } from './Slider'
 import './Light.css'
 
-const daylights: { daylight: Daylight, label: string, tip: string, Icon: typeof Sun }[] = [
-  { daylight: 'auto', label: 'Auto', tip: 'Follows your system', Icon: SunMoon },
-  { daylight: 'day', label: 'Day', tip: 'Day, at 11:00', Icon: Sun },
-  { daylight: 'evening', label: 'Evening', tip: 'Evening, an hour after sunset', Icon: Moon },
+const daylights: { daylight: Daylight, label: string, tip: string }[] = [
+  { daylight: 'auto', label: 'Auto', tip: 'Follows your system' },
+  { daylight: 'dawn', label: 'Dawn', tip: 'Dawn, half an hour after sunrise' },
+  { daylight: 'day', label: 'Day', tip: 'Day, at 11:00' },
+  { daylight: 'dusk', label: 'Dusk', tip: 'Dusk, half an hour before sunset' },
+  { daylight: 'evening', label: 'Evening', tip: 'Evening, an hour after sunset' },
 ]
 
 const seasons: { season: Season, label: string, tip: string, Icon: typeof Sun }[] = [
@@ -32,9 +34,8 @@ const weathers: { weather: Weather, label: string, tip: string, Icon: typeof Sun
 export function Light({ session, state, shortcut = '' }: { session: Session, state: SessionState, shortcut?: string }) {
   return (
     <div className="segmented light" role="group" aria-label="Light">
-      {daylights.map(({ daylight, label, tip, Icon }) => (
+      {daylights.map(({ daylight, label, tip }) => (
         <button key={daylight} aria-pressed={state.daylight === daylight} onClick={() => session.setDaylight(daylight)} title={`${tip}  ${shortcut}`.trim()}>
-          <Icon size={15} />
           {label}
         </button>
       ))}

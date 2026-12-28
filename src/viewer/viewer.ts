@@ -46,7 +46,7 @@ export type Photo = 'view' | 'overview' | 'top'
 export type Look = Aim & {
   alone?: boolean
   props?: Props
-  light?: 'day' | 'evening' | `${number}:${number}`
+  light?: 'dawn' | 'day' | 'dusk' | 'evening' | `${number}:${number}`
   season?: Season
   weather?: Weather
 }

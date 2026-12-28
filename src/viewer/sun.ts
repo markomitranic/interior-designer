@@ -8,7 +8,7 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const satisfi
 
 export const WEATHERS = ['sunny', 'cloudy'] as const satisfies Weather[]
 
-export type Daylight = 'auto' | 'day' | 'evening' | number
+export type Daylight = 'auto' | 'dawn' | 'day' | 'dusk' | 'evening' | number
 
 export const COPENHAGEN: Place = { latitude: 55.676, longitude: 12.568, north: 0, timeZone: 'Europe/Copenhagen' }
 
@@ -21,6 +21,9 @@ const DAYS: Record<Season, [month: number, day: number]> = {
 
 const YEAR = 2026
 const DAY_AT = 11
+const FROM_THE_HORIZON = 0.5
+const DAWN_WITHOUT_SUNRISE = 6
+const DUSK_WITHOUT_SUNSET = 18
 const EVENING_AFTER_SUNSET = 1
 const EVENING_WITHOUT_SUNSET = 20
 const HOUR = 3_600_000
@@ -51,10 +54,14 @@ export function sunTimes(place: Place, season: Season) {
   return { sunrise: valid(sunrise), sunset: valid(sunset) }
 }
 
+const toTheMinute = (hours: number) => Math.round(hours * 60) / 60
+
 export function hoursFor(daylight: Exclude<Daylight, 'auto'>, place: Place, season: Season) {
   if (typeof daylight === 'number') return daylight
   if (daylight === 'day') return DAY_AT
-  const { sunset } = sunTimes(place, season)
+  const { sunrise, sunset } = sunTimes(place, season)
+  if (daylight === 'dawn') return toTheMinute(sunrise === null ? DAWN_WITHOUT_SUNRISE : sunrise + FROM_THE_HORIZON)
+  if (daylight === 'dusk') return toTheMinute(sunset === null ? DUSK_WITHOUT_SUNSET : sunset - FROM_THE_HORIZON)
   return sunset === null ? EVENING_WITHOUT_SUNSET : Math.round((sunset + EVENING_AFTER_SUNSET) * 4) / 4
 }
 
@@ -79,7 +86,7 @@ export function hoursIn(text: string) {
 
 export function daylightOf(light: string | undefined): Exclude<Daylight, 'auto'> | null {
   if (light === undefined || light === 'day') return 'day'
-  if (light === 'evening') return 'evening'
+  if (light === 'dawn' || light === 'dusk' || light === 'evening') return light
   return hoursIn(light)
 }
 

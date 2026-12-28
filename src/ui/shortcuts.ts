@@ -5,8 +5,9 @@ import { removeTape } from './Tapes'
 import type { Daylight, WallMode } from '../viewer/viewer'
 
 const nextWalls: Record<WallMode, WallMode> = { down: 'cutaway', cutaway: 'up', up: 'roof', roof: 'down' }
+const nextPreset: Record<Exclude<Daylight, number>, Daylight> = { auto: 'dawn', dawn: 'day', day: 'dusk', dusk: 'evening', evening: 'auto' }
 const needsCursor = ['?', 'f', 'v', 'b']
-const nextDaylight = (daylight: Daylight): Daylight => daylight === 'auto' ? 'day' : daylight === 'day' ? 'evening' : 'auto'
+const nextDaylight = (daylight: Daylight): Daylight => typeof daylight === 'number' ? 'auto' : nextPreset[daylight]
 
 export function useShortcuts(session: Session) {
   useEffect(() => {

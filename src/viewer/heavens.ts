@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import type { Weather } from '../kit/flags'
-import { air, createClouds, weathers } from './clouds'
+import { air } from './atmosphere'
+import { createClouds, weathers } from './clouds'
 import moonPhoto from './moon.jpg'
 
 const DOME = 1000
 const MOON_DISTANCE = 900
 const MOON_RADIUS = Math.tan(THREE.MathUtils.degToRad(0.26 * 7)) * MOON_DISTANCE
+const MOON = { high: new THREE.Color(0.96, 0.95, 0.91), low: new THREE.Color(1, 0.74, 0.32) }
 const STARS = 1800
 const QUICK = 256
 const SHARP = 1024
@@ -14,10 +16,18 @@ const DRIFT_PER_HOUR = 3
 
 function domeMaterial(sky: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: { sky: { value: sky }, sun: { value: new THREE.Vector3() }, turbidity: { value: 2 }, disc: { value: 1 } },
+    uniforms: { sky: { value: sky }, sun: { value: new THREE.Vector3() }, haze: { value: 1 }, disc: { value: 1 } },
     vertexShader: `
+      uniform vec3 sun;
+      uniform float haze;
       varying vec3 vWorldPosition;
+      varying vec3 tint;
+
+      ${air}
+
       void main() {
+        vec3 light = sunlightAt(vec3(0.0, GROUND + 0.05, 0.0));
+        tint = light / max(max(light.r, max(light.g, light.b)), 1e-6);
         vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         gl_Position.z = gl_Position.w;
@@ -26,11 +36,9 @@ function domeMaterial(sky: THREE.Texture) {
     fragmentShader: `
       uniform samplerCube sky;
       uniform vec3 sun;
-      uniform float turbidity;
       uniform float disc;
       varying vec3 vWorldPosition;
-
-      ${air}
+      varying vec3 tint;
 
       const float SUN_RADIUS = 0.0138;
 
@@ -39,10 +47,8 @@ function domeMaterial(sky: THREE.Texture) {
         vec4 baked = textureCube(sky, direction);
         float angle = acos(clamp(dot(direction, sun), -1.0, 1.0));
         float clear = textureCube(sky, sun).a * disc * smoothstep(-0.03, 0.01, sun.y) * smoothstep(-0.004, 0.004, direction.y);
-        vec3 light = extinction(max(sun.y, 0.0), turbidity);
-        vec3 tint = light / max(light.r, max(light.g, light.b));
         float core = (1.0 - smoothstep(SUN_RADIUS * 0.8, SUN_RADIUS, angle)) * 60.0 * baked.a;
-        float bloom = exp(-angle / 0.012) * 2.5 + exp(-angle / 0.06) * 0.35;
+        float bloom = exp(-angle / 0.02) * 6.0 + exp(-angle / 0.07) * 0.9;
         gl_FragColor = vec4(baked.rgb + tint * (core + bloom) * clear, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -56,7 +62,7 @@ function domeMaterial(sky: THREE.Texture) {
 
 function moonMaterial(sky: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: { sun: { value: new THREE.Vector3() }, glow: { value: 1 }, map: { value: null }, mapped: { value: 0 }, sky: { value: sky } },
+    uniforms: { sun: { value: new THREE.Vector3() }, glow: { value: 1 }, tint: { value: new THREE.Color() }, map: { value: null }, mapped: { value: 0 }, sky: { value: sky } },
     vertexShader: `
       varying vec3 facing;
       varying vec3 surface;
@@ -71,6 +77,7 @@ function moonMaterial(sky: THREE.Texture) {
     fragmentShader: `
       uniform vec3 sun;
       uniform float glow;
+      uniform vec3 tint;
       uniform sampler2D map;
       uniform float mapped;
       uniform samplerCube sky;
@@ -86,7 +93,7 @@ function moonMaterial(sky: THREE.Texture) {
         float relief = dot(albedo, vec3(0.333)) - 1.0;
         float lit = smoothstep(-0.05, 0.1, dot(facing, sun) + relief * 0.06);
         float clear = textureCube(sky, normalize(seen)).a;
-        gl_FragColor = vec4(vec3(0.96, 0.95, 0.91) * albedo * (lit * 0.95 * glow + 0.05) * clear, 1.0);
+        gl_FragColor = vec4(tint * albedo * (lit * 0.95 * glow + 0.05) * clear, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -106,7 +113,34 @@ async function moonMap() {
   return texture
 }
 
-function starField() {
+function starMaterial(sky: THREE.Texture) {
+  return new THREE.ShaderMaterial({
+    uniforms: { sky: { value: sky }, shown: { value: 0 } },
+    vertexShader: `
+      uniform samplerCube sky;
+      varying float clear;
+      void main() {
+        clear = texture(sky, normalize(position)).a;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = 1.6;
+      }
+    `,
+    fragmentShader: `
+      uniform float shown;
+      varying float clear;
+      void main() {
+        gl_FragColor = vec4(0.74, 0.79, 1.0, shown * clear);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  })
+}
+
+function starField(sky: THREE.Texture) {
   const points: number[] = []
   let seed = 7
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -118,7 +152,7 @@ function starField() {
   }
 
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#dfe6ff', size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }))
+  return new THREE.Points(geometry, starMaterial(sky))
 }
 
 export function createHeavens(onChange: () => void) {
@@ -141,7 +175,7 @@ export function createHeavens(onChange: () => void) {
     }, () => {})
   }
 
-  const stars = starField()
+  const stars = starField(clouds.texture)
   stars.name = 'Stars'
   stars.renderOrder = -5
 
@@ -168,6 +202,7 @@ export function createHeavens(onChange: () => void) {
   return {
     group,
     sky,
+    clearSky: clouds.clearSky,
     set({ sun, moonFrom, night, moonGlow, hours, weather }: { sun: THREE.Vector3, moonFrom: THREE.Vector3, night: number, moonGlow: number, hours: number, weather: Weather }) {
       Object.assign(baking, { weather, drift: hours * DRIFT_PER_HOUR })
       baking.sun.copy(sun)
@@ -181,7 +216,7 @@ export function createHeavens(onChange: () => void) {
       }, SETTLED)
       const { uniforms } = sky.material
       uniforms.sun.value.copy(sun).normalize()
-      uniforms.turbidity.value = weathers[weather].turbidity
+      uniforms.haze.value = weathers[weather].haze
       const clear = weather === 'sunny'
       moon.position.copy(moonFrom).normalize().multiplyScalar(MOON_DISTANCE)
       moon.lookAt(0, 0, 0)
@@ -189,7 +224,8 @@ export function createHeavens(onChange: () => void) {
       const shader = moon.material as THREE.ShaderMaterial
       shader.uniforms.sun.value.copy(sun).normalize()
       shader.uniforms.glow.value = moonGlow
-      stars.material.opacity = night
+      shader.uniforms.tint.value.copy(MOON.low).lerp(MOON.high, THREE.MathUtils.smoothstep(moon.position.y / MOON_DISTANCE, 0, 0.3))
+      stars.material.uniforms.shown.value = night
       stars.visible = clear && night > 0.01
     },
     sharpen() {

@@ -1,11 +1,14 @@
 import * as THREE from 'three'
 import type { Weather } from '../kit/flags'
+import { air, createAtmosphere } from './atmosphere'
 
 const NOISE = 64
 
+const { smoothstep } = THREE.MathUtils
+
 export const weathers = {
-  sunny: { coverage: 0.2, blanket: 0, bottom: 1.2, top: 2.4, thickness: 60, turbidity: 2.2, grey: 0 },
-  cloudy: { coverage: 0.55, blanket: 0.35, bottom: 0.6, top: 1.9, thickness: 18, turbidity: 6, grey: 1 },
+  sunny: { coverage: 0.2, blanket: 0, bottom: 1.2, top: 2.4, thickness: 60, haze: 1, grey: 0 },
+  cloudy: { coverage: 0.55, blanket: 0.35, bottom: 0.6, top: 1.9, thickness: 18, haze: 3, grey: 1 },
 }
 
 function random(seed: number) {
@@ -84,31 +87,6 @@ function noiseVolume() {
   return texture
 }
 
-export const air = `
-  const float pi = 3.141592653589793;
-  const vec3 totalRayleigh = vec3(5.804542996261093E-6, 1.3562911419845635E-5, 3.0265902468824876E-5);
-  const vec3 MieConst = vec3(1.8399918514433978E14, 2.7798023919660528E14, 4.0790479543861094E14);
-
-  float sunIntensity(float zenithAngleCos) {
-    zenithAngleCos = clamp(zenithAngleCos, -1.0, 1.0);
-    return 1000.0 * max(0.0, 1.0 - exp(-((1.6110731556870734 - acos(zenithAngleCos)) / 1.5)));
-  }
-
-  vec3 betaMie(float turbidity) {
-    return 0.434 * (0.2 * turbidity) * 10E-18 * MieConst * 0.005;
-  }
-
-  vec3 extinction(float up, float turbidity) {
-    float zenith = acos(max(0.0, up));
-    float inverse = 1.0 / (cos(zenith) + 0.15 * pow(93.885 - zenith * 180.0 / pi, -1.253));
-    return exp(-(totalRayleigh * 8.4E3 + betaMie(turbidity) * 1.25E3) * inverse);
-  }
-
-  vec3 sunlight(vec3 sun, float turbidity) {
-    return sunIntensity(sun.y) * extinction(sun.y, turbidity) * 0.04;
-  }
-`
-
 const bake = new THREE.ShaderMaterial({
   uniforms: {
     noise: { value: null },
@@ -118,14 +96,28 @@ const bake = new THREE.ShaderMaterial({
     bottom: { value: 1 },
     top: { value: 2 },
     thickness: { value: 40 },
-    turbidity: { value: 2 },
+    haze: { value: 1 },
+    sky: { value: null },
     grey: { value: 0 },
+    dusk: { value: 0 },
     wind: { value: new THREE.Vector2() },
   },
   vertexShader: `
+    uniform vec3 sun;
+    uniform float haze;
+    uniform float dusk;
     varying vec3 vWorldPosition;
+    varying vec3 sunColor;
+    varying vec3 fill;
+
+    ${air}
+
     void main() {
       vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+      vec3 glow = glowOfSky();
+      float exposure = exposureFor(glow);
+      sunColor = sunlightAt(vec3(0.0, GROUND + 4.0, 0.0)) * exposure * mix(1.0, 0.28, dusk);
+      fill = mix(glow, vec3(dot(glow, vec3(0.2126, 0.7152, 0.0722))), 0.5) * exposure * mix(vec3(1.0), vec3(0.72, 0.74, 1.05), dusk);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
   `,
@@ -137,35 +129,20 @@ const bake = new THREE.ShaderMaterial({
     uniform float bottom;
     uniform float top;
     uniform float thickness;
-    uniform float turbidity;
+    uniform float haze;
     uniform float grey;
+    uniform float dusk;
     uniform vec2 wind;
+    uniform samplerCube sky;
     varying vec3 vWorldPosition;
+    varying vec3 sunColor;
+    varying vec3 fill;
 
     ${air}
 
-    const float EARTH = 6360.0;
-    const int STEPS = 40;
+    const int STEPS = 56;
+    const float FINE = 0.34;
     const int LIGHT_STEPS = 6;
-
-    float hg(float cosTheta, float g) {
-      float g2 = g * g;
-      return (1.0 - g2) / (4.0 * pi * pow(1.0 + g2 - 2.0 * g * cosTheta, 1.5));
-    }
-
-    vec3 atmosphere(vec3 direction) {
-      vec3 betaR = totalRayleigh;
-      vec3 betaM = betaMie(turbidity);
-      float sunE = sunIntensity(sun.y);
-      vec3 Fex = extinction(direction.y, turbidity);
-      float cosTheta = dot(direction, sun);
-      vec3 betaRTheta = betaR * 0.05968310365946075 * (1.0 + pow(cosTheta * 0.5 + 0.5, 2.0));
-      vec3 betaMTheta = betaM * hg(cosTheta, 0.93);
-      vec3 scattered = sunE * ((betaRTheta + betaMTheta) / (betaR + betaM));
-      vec3 Lin = pow(scattered * (1.0 - Fex), vec3(1.5));
-      Lin *= mix(vec3(1.0), pow(scattered * Fex, vec3(0.5)), clamp(pow(1.0 - sun.y, 5.0), 0.0, 1.0));
-      return (Lin + vec3(0.1) * Fex) * 0.04 + vec3(0.0, 0.0003, 0.00075);
-    }
 
     float night() {
       return 1.0 - smoothstep(-0.25, -0.02, sun.y);
@@ -173,13 +150,8 @@ const bake = new THREE.ShaderMaterial({
 
     vec3 deck() {
       float day = 0.74 + 0.2 * smoothstep(0.0, 0.8, sun.y);
-      return vec3(0.95, 0.98, 1.03) * day * smoothstep(-0.15, 0.1, sun.y) + vec3(0.006, 0.007, 0.01) * night();
-    }
-
-    float shell(vec3 origin, vec3 direction, float radius) {
-      float b = dot(origin, direction);
-      float c = dot(origin, origin) - radius * radius;
-      return -b + sqrt(max(0.0, b * b - c));
+      vec3 tone = mix(vec3(0.45, 0.62, 1.0), vec3(0.95, 0.98, 1.03), smoothstep(-0.09, 0.06, sun.y));
+      return tone * day * smoothstep(-0.15, 0.1, sun.y) + vec3(0.006, 0.007, 0.01) * night();
     }
 
     float remap(float value, float low, float high) {
@@ -187,7 +159,7 @@ const bake = new THREE.ShaderMaterial({
     }
 
     float density(vec3 point) {
-      float height = remap(length(point) - EARTH, bottom, top);
+      float height = remap(length(point) - GROUND, bottom, top);
       vec3 drifted = point + vec3(wind.x, 0.0, wind.y);
       float spread = texture(noise, vec3(drifted.xz / 70.0, 0.37)).b;
       float cover = clamp(coverage * mix(0.55, 1.45, spread), 0.0, 1.0);
@@ -209,33 +181,45 @@ const bake = new THREE.ShaderMaterial({
 
     void main() {
       vec3 direction = normalize(vWorldPosition);
-      float gain = mix(1.0, pow(390.0 / clamp(sunIntensity(sun.y), 60.0, 390.0), 0.7), smoothstep(0.0, 0.05, sun.y));
-      vec3 overcast = deck();
+      vec3 clear = textureCube(sky, direction).rgb;
+      vec3 hue = clear / max(dot(clear, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
+      vec3 overcast = deck() * mix(vec3(1.0), mix(vec3(1.02, 0.96, 0.98), hue, 0.3), dusk);
       vec3 dark = vec3(0.0035, 0.0055, 0.012) * night();
-      vec3 sky = mix(atmosphere(vec3(direction.x, max(direction.y, 0.0), direction.z)) * gain + dark, overcast * 0.95, grey);
-      vec3 sunColor = sunlight(sun, turbidity) * gain;
-      vec3 zenith = atmosphere(vec3(0.0, 1.0, 0.0)) * gain + dark;
-      vec3 lit = normalize(mix(sun, vec3(0.0, 1.0, 0.0), grey));
+      vec3 behind = mix(clear + dark, overcast * 0.95, grey * (1.0 - 0.85 * dusk));
+      vec3 zenith = textureCube(sky, vec3(0.0, 1.0, 0.0)).rgb + dark;
+      vec3 fromBelow = vec3(0.0, -0.15 * (1.0 - smoothstep(-0.025, 0.07, sun.y)), 0.0);
+      vec3 lit = normalize(mix(sun + fromBelow, vec3(0.0, 1.0, 0.0), grey));
 
       vec3 light = vec3(0.0);
       float through = 1.0;
       float distance = 0.0;
 
       if (direction.y > 0.0 && coverage > 0.0) {
-        vec3 origin = vec3(0.0, EARTH + 0.002, 0.0);
-        float near = shell(origin, direction, EARTH + bottom);
-        float far = min(shell(origin, direction, EARTH + top), near + 20.0);
-        float step = (far - near) / float(STEPS);
-        float travelled = near + step * hash(gl_FragCoord.xy);
+        vec3 origin = vec3(0.0, GROUND + 0.002, 0.0);
+        float near = shell(origin, direction, GROUND + bottom);
+        float far = min(shell(origin, direction, GROUND + top), near + 20.0);
+        float stride = (far - near) / 40.0;
+        float step = stride;
+        float empty = 0.0;
+        float travelled = near + stride * hash(gl_FragCoord.xy);
         float cosTheta = dot(direction, sun);
         float phase = mix(hg(cosTheta, 0.75), hg(cosTheta, -0.25), 0.35);
         float weight = 0.0;
 
         for (int i = 0; i < STEPS; i++) {
+          if (travelled > far) break;
           vec3 point = origin + direction * travelled;
           float here = density(point);
 
+          if (here > 0.0 && step == stride && grey < 1.0) {
+            step = stride * FINE;
+            travelled -= stride - step;
+            empty = 0.0;
+            continue;
+          }
+
           if (here > 0.0) {
+            empty = 0.0;
             float optical = 0.0;
             float reach = 0.04;
             vec3 towards = point;
@@ -249,12 +233,13 @@ const bake = new THREE.ShaderMaterial({
             float scattered = 0.0;
             float energy = 1.0;
             for (int k = 0; k < 3; k++) {
-              scattered += energy * exp(-optical * energy) * mix(phase, 1.0 / (4.0 * pi), 1.0 - energy);
+              scattered += energy * exp(-optical * energy) * mix(phase, 1.0 / (4.0 * PI), 1.0 - energy);
               energy *= 0.5;
             }
 
-            float height = remap(length(point) - EARTH, bottom, top);
-            vec3 diffuse = overcast * 1.25 / (1.0 + 0.1 * optical) * mix(0.25, 1.0, grey);
+            float height = remap(length(point) - GROUND, bottom, top);
+            vec3 diffuse = mix(mix(clear * 0.45, fill, smoothstep(-0.02, 0.15, sun.y) * 0.6 + 0.4), overcast * 1.25, grey) / (1.0 + 0.1 * optical);
+            diffuse = mix(diffuse, diffuse * 0.6 + (clear * 0.8 + sunColor * 0.08) * vec3(1.08, 1.0, 0.8) * exp(-optical * 0.35), grey * dusk);
             vec3 source = (sunColor * scattered + zenith * mix(0.3, 0.8, height)) * (1.0 - grey) + diffuse;
 
             float absorbed = 1.0 - exp(-here * thickness * step);
@@ -263,6 +248,8 @@ const bake = new THREE.ShaderMaterial({
             weight += through * absorbed;
             through *= 1.0 - absorbed;
             if (through < 0.01) break;
+          } else if (step < stride && ++empty > 2.0) {
+            step = stride;
           }
 
           travelled += step;
@@ -271,9 +258,9 @@ const bake = new THREE.ShaderMaterial({
         distance /= max(weight, 1e-4);
       }
 
-      vec3 clouded = light + sky * through;
-      float haze = 1.0 - exp(-distance / mix(30.0, 22.0, grey));
-      gl_FragColor = vec4(mix(clouded, sky, haze * (1.0 - through)), through * (1.0 - grey));
+      vec3 clouded = light + behind * through;
+      float veiled = 1.0 - exp(-distance / mix(30.0, 22.0, grey));
+      gl_FragColor = vec4(mix(clouded, behind, veiled * (1.0 - through)), through * (1.0 - grey));
     }
   `,
   side: THREE.BackSide,
@@ -286,11 +273,13 @@ export type Clouds = ReturnType<typeof createClouds>
 export function createClouds() {
   const target = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType, depthBuffer: false })
   const camera = new THREE.CubeCamera(0.1, 10, target)
+  const atmosphere = createAtmosphere()
   const studio = new THREE.Scene().add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), bake))
   let noise: THREE.Data3DTexture | null = null
 
   return {
     texture: target.texture,
+    clearSky: atmosphere.texture,
     bake(renderer: THREE.WebGLRenderer, size: number, settings: { sun: THREE.Vector3, weather: Weather, drift: number }) {
       noise ??= noiseVolume()
       if (target.width !== size) target.setSize(size, size)
@@ -299,13 +288,18 @@ export function createClouds() {
       uniforms.noise.value = noise
       uniforms.sun.value.copy(settings.sun).normalize()
       uniforms.coverage.value = look.coverage
-      uniforms.blanket.value = look.blanket
+      const altitude = THREE.MathUtils.radToDeg(Math.asin(uniforms.sun.value.y))
+      const dusk = smoothstep(altitude, -7, -1) * (1 - smoothstep(altitude, 4, 14))
+      uniforms.dusk.value = dusk
+      uniforms.blanket.value = look.blanket * (1 - 0.65 * dusk)
       uniforms.bottom.value = look.bottom
       uniforms.top.value = look.top
       uniforms.thickness.value = look.thickness
-      uniforms.turbidity.value = look.turbidity
+      uniforms.haze.value = look.haze
+      uniforms.sky.value = atmosphere.texture
       uniforms.grey.value = look.grey
       uniforms.wind.value.set(settings.drift * 0.8, settings.drift * 0.6)
+      if (look.grey < 1 || dusk > 0) atmosphere.bake(renderer, uniforms.sun.value, look.haze)
       camera.update(renderer, studio)
     },
   }
