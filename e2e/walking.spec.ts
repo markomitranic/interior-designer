@@ -235,7 +235,7 @@ test('View from far above an upper floor comes down to that floor', async ({ pag
   await on(page, '1st')
 })
 
-test.skip('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
+test('a render from inside a room has its walls, also when Edit has them down', async ({ page }) => {
   test.slow()
   await openInView(page, 'Photographing', roofed)
   await leave(page)
@@ -246,7 +246,7 @@ test.skip('a render from inside a room has its walls, also when Edit has them do
 
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
   const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Render', exact: true }).click()
+  await page.getByRole('button', { name: 'High Quality' }).click()
   await page.getByRole('button', { name: 'Download' }).click({ timeout: 90_000 })
   const picture = (await readFile(await (await downloading).path())).toString('base64')
   const { red, green, blue } = await page.evaluate(async source => {
@@ -388,17 +388,17 @@ test('R in View opens the camera and frees the cursor, and closing it puts you b
   expect(await project.list('notes')).toEqual([])
 })
 
-test.skip('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
+test('a render from View can be cancelled back to the camera, finished, and closed back into View', async ({ page }) => {
   test.slow()
   await openInView(page, 'Rendering in View', roofed)
   const camera = page.getByRole('dialog', { name: 'Take a picture' })
 
   await page.keyboard.press('r')
-  await camera.getByRole('button', { name: 'Render' }).click()
+  await camera.getByRole('button', { name: 'High Quality' }).click()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(camera).toBeVisible()
 
-  await camera.getByRole('button', { name: 'Render' }).click()
+  await camera.getByRole('button', { name: 'High Quality' }).click()
   const ready = page.getByRole('dialog', { name: 'Your picture is ready' })
   await expect(ready.getByRole('button', { name: 'Download' })).toBeVisible({ timeout: 90_000 })
   await page.keyboard.press('Escape')

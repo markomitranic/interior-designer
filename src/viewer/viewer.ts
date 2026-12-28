@@ -73,9 +73,11 @@ const AHEAD = 3
 const HEADROOM = 2.5
 const PAST_THE_PLOT = 1.5
 const PAPER_GRID = 25
-const SCREENSHOT_SAMPLES = 128
+const SCREENSHOT_SAMPLES = 160
 const SCREENSHOT_MAX = { width: 1920, height: 1080 }
 const PICTURE_WIDTH = 1280
+const METER_WIDTH = 480
+const MARGIN = 16
 
 type Watch = Pick<Trace, 'onProgress' | 'signal'> & { canvas?: HTMLCanvasElement }
 type TraceOptions = { maxSize: { width: number, height: number }, type?: string }
@@ -84,6 +86,20 @@ const round = (value: number) => Math.round(value * 1000) / 1000
 
 const toPicture = (print: HTMLCanvasElement, type: string | undefined, quality: number) =>
   new Promise<Blob>((resolve, reject) => print.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not take a picture.')), type, quality))
+
+function withMargin(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, width: number, height: number) {
+  const wider = camera.clone()
+  const size = { width: width + MARGIN * 2, height: height + MARGIN * 2 }
+  wider.setViewOffset(width, height, -MARGIN, -MARGIN, size.width, size.height)
+  return { camera: wider, ...size }
+}
+
+async function developed(picture: Blob) {
+  const image = await createImageBitmap(picture)
+  const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+  pen.drawImage(image, 0, 0)
+  return pen.getImageData(0, 0, image.width, image.height)
+}
 
 const metres = ({ x, y, z }: THREE.Vector3): THREE.Vector3Tuple => [round(x), round(y), round(z)]
 
@@ -765,20 +781,22 @@ export function createViewer(canvas: HTMLCanvasElement) {
     }
   }
 
-  async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
+  async function traced(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
+    const normal = await developed(await capture(camera, METER_WIDTH, 'image/png', FULL))
     clearView(camera)
     showOutlines(false)
     const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
     const restoreWalls = walls?.forTracing() ?? (() => {})
-    const { look, restore } = stage.forTracing(camera, width, height)
+    const framed = withMargin(camera, width, height)
+    const { look, restore } = stage.forTracing(framed.camera, framed.width, framed.height)
     Object.assign(print, { width, height })
     const paper = print.getContext('2d')!
     tracing = true
 
     try {
       const { trace } = await import('./trace')
-      const onPreview = (negative: Negative) => paper.putImageData(develop(negative, look), 0, 0)
-      onPreview(await trace(scene, camera, { width, height, samples, onPreview, ...watch }))
+      const onPreview = (negative: Negative) => paper.putImageData(develop(negative, normal, look), -MARGIN, -MARGIN)
+      onPreview(await trace(scene, framed.camera, { width: framed.width, height: framed.height, samples, onPreview, ...watch }))
       return await toPicture(print, type, 0.92)
     } finally {
       restore()

@@ -53,8 +53,9 @@ const topics = {
     title: 'From your model to a photo',
     picture: <div className="about-photo"><RenderToPhoto /></div>,
     points: [
-      ['Snapshot', 'Downloads the view exactly as it is on screen, right away.'],
-      ['Make it a photo', 'Put the snapshot in Gemini, ChatGPT or any other AI that makes images. Press R in View for the message to send with it.'],
+      ['High Quality', 'Draws the view again with real light, shadows and reflections. It takes up to a minute.'],
+      ['Normal Quality', 'Downloads the view exactly as it is on screen, right away.'],
+      ['Make it a photo', 'Put the picture in Gemini, ChatGPT or any other AI that makes images. Press R in View for the message to send with it.'],
     ],
   },
 } satisfies Record<string, Topic>

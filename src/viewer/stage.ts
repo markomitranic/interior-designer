@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { backgroundFrom, lightFrom, photographSky, plainSky, softSun, studioBackground } from './skylight'
+import { backgroundFrom, lightFrom, photographSky, plainSky, SKY_LIGHT_WIDTH, SKY_VIEW_WIDTH, softSun, studioBackground } from './skylight'
 import { veilWithSky } from './atmosphere'
 import { createHeavens } from './heavens'
 import { COPENHAGEN, hoursFor, whenAt, type Daylight, type Place, type Season, type Weather, type When } from './sun'
+import type { Traced } from './bulbs'
 import { photographVeil } from './veil'
 
 export type { Daylight }
@@ -13,8 +14,8 @@ const themes = {
   dark: { paper: '#0d1f1a', shadow: 0.4 },
 }
 
-const day = { sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sky: 0.85, lamps: 0.5, glow: 0.15, brightness: 1.35 } }
-const night = { sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sky: 0.07, lamps: 1, glow: 0.4, brightness: 0.8 } }
+const day = { sky: '#ffffff', ground: '#d8d0c2', fill: 0.15, environment: 0.3, backdrop: '#ffffff', traced: { sky: 0.85, lamps: 0.12, glow: 0.07 } }
+const night = { sky: '#64759e', ground: '#2e2720', fill: 0.35, environment: 0.14, backdrop: '#7a809a', traced: { sky: 0.07, lamps: 1, glow: 0.4 } }
 
 const overcast = { sun: '#f4f3f0', strength: 0.35, sky: '#f2f4f6', ground: '#bdb6aa', fill: 1.1, environment: 0.45, traced: 0.3 }
 
@@ -37,6 +38,7 @@ function lookAt(when: When, place: Place) {
   const sunUp = smoothstep(when.sun.altitude, -1, 5)
   const moonUp = smoothstep(when.moon.altitude, 0, 6) * when.moon.lit * smoothstep(-when.sun.altitude, 1, 4)
   const daylight = smoothstep(when.sun.altitude, -6, 6)
+  const lampsPale = smoothstep(when.sun.altitude, 0, 25)
   const sunFrom = towards(place.north, when.sun)
   const moonFrom = towards(place.north, when.moon)
   const cloudy = when.weather === 'cloudy'
@@ -63,14 +65,14 @@ function lookAt(when: When, place: Place) {
     traced: {
       sun: light.tracedSun,
       sky: lerp(night.traced.sky, day.traced.sky, daylight),
-      lamps: lerp(night.traced.lamps, day.traced.lamps, daylight),
-      glow: lerp(night.traced.glow, day.traced.glow, daylight),
-      brightness: lerp(night.traced.brightness, day.traced.brightness, daylight),
+      lamps: lerp(night.traced.lamps, day.traced.lamps, lampsPale),
+      glow: lerp(night.traced.glow, day.traced.glow, lampsPale),
     },
   }
 }
 
 const EXPOSURE = 1.15
+const LOW_SUN = Math.sin(degToRad(10))
 
 function beforeToneMapping(hex: string) {
   const color = new THREE.Color(hex)
@@ -132,6 +134,13 @@ function dimLamps(scene: THREE.Scene, level: number, glow: number) {
     ...[...glowing].map(material => dimmed(material, 'emissiveIntensity', glow)),
   ]
   return () => brighten.forEach(back => back())
+}
+
+function letLightThrough(objects: THREE.Object3D[]) {
+  const meshes: Traced[] = []
+  for (const object of objects) object.traverse(node => { if ((node as Traced).isMesh && node.userData.shadow !== false) meshes.push(node as Traced) })
+  for (const mesh of meshes) mesh.visibleToShadowRays = false
+  return () => { for (const mesh of meshes) mesh.visibleToShadowRays = true }
 }
 
 export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void, darkScheme?: MediaQueryList) {
@@ -290,19 +299,22 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
 
   function forTracing(camera: THREE.Camera, width: number, height: number) {
     const sorted = sortUnlit(backdrops)
-    const skies = heavens.group.parent ? [...sorted.skies, heavens.sky] : sorted.skies
+    const underSky = heavens.group.parent !== null
+    const skies = underSky ? [...sorted.skies, heavens.sky] : sorted.skies
     const { veils, shades } = sorted
     const before = { environment: scene.environment, intensity: scene.environmentIntensity, fog: scene.fog }
+    const from = camera.getWorldPosition(new THREE.Vector3())
     scene.fog = null
 
-    heavens.showSunDisc(false)
     heavens.sharpen()
-    const photographed = skies.length ? photographSky(renderer, scene, skies, camera.getWorldPosition(new THREE.Vector3())) : null
+    const view = skies.length ? photographSky(renderer, scene, underSky ? [...sorted.skies, ...heavens.group.children] : skies, from, SKY_VIEW_WIDTH) : null
+    heavens.showSunDisc(false)
     const { environment, scale, falling } = lightFrom(
-      photographed?.light ?? plainSky(new THREE.Color(look.sky), new THREE.Color(look.ground)),
+      skies.length ? photographSky(renderer, scene, skies, from, SKY_LIGHT_WIDTH) : plainSky(new THREE.Color(look.sky), new THREE.Color(look.ground)),
       look.traced.sky,
     )
-    const background = photographed ? backgroundFrom(photographed.view, scale) : null
+    heavens.showSunDisc(true)
+    const background = view ? backgroundFrom(view, scale) : null
     const veil = veils.length ? photographVeil(renderer, scene, camera, veils, width, height) : undefined
 
     const brighten = dimLamps(scene, look.traced.lamps, look.traced.glow)
@@ -310,6 +322,7 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     const floor = new THREE.MeshStandardMaterial({ color: paper, roughness: 1 })
     const disc = softSun(look.sun, look.traced.sun, look.from, centre)
     scene.add(disc)
+    const seeThrough = look.from.y < LOW_SUN ? letLightThrough(backdrops) : () => {}
     const hidden = [sun, sky, heavens.group, ...skies, ...veils, ...shades]
     for (const object of hidden) object.visible = false
     scene.environment = environment
@@ -318,11 +331,11 @@ export function createStage(renderer: THREE.WebGLRenderer, onChange: () => void,
     ground.material = floor
 
     return {
-      look: { veil, veilLight: scale, brightness: look.traced.brightness },
+      look: { veil, veilLight: scale },
       restore() {
         undressAfter()
         brighten()
-        heavens.showSunDisc(true)
+        seeThrough()
         scene.remove(disc)
         for (const object of hidden) object.visible = true
         scene.environment = before.environment

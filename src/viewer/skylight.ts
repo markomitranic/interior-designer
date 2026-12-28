@@ -5,6 +5,10 @@ type Equirect = { pixels: Float32Array, width: number, height: number }
 
 const SKY_LAYER = 30
 const FACE = 1024
+
+export const SKY_LIGHT_WIDTH = 1024
+export const SKY_VIEW_WIDTH = 4096
+
 const SUN_DISTANCE = 1000
 const SUN_RADIUS = Math.tan(THREE.MathUtils.degToRad(0.4)) * SUN_DISTANCE
 const BELOW_HORIZON = 0.3
@@ -52,23 +56,22 @@ function unwrapped(renderer: THREE.WebGLRenderer, cube: THREE.CubeTexture, width
   return { pixels, width, height }
 }
 
-export function photographSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, skies: THREE.Mesh[], from: THREE.Vector3) {
+export function photographSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, skies: THREE.Object3D[], from: THREE.Vector3, width: number) {
   const target = new THREE.WebGLCubeRenderTarget(FACE, { type: THREE.HalfFloatType })
   const camera = new THREE.CubeCamera(0.1, 5000, target)
   const { background } = scene
 
   camera.layers.set(SKY_LAYER)
   camera.position.copy(from)
-  for (const mesh of skies) mesh.layers.enable(SKY_LAYER)
+  for (const sky of skies) sky.layers.enable(SKY_LAYER)
   scene.background = null
   camera.update(renderer, scene)
   scene.background = background
-  for (const mesh of skies) mesh.layers.disable(SKY_LAYER)
+  for (const sky of skies) sky.layers.disable(SKY_LAYER)
 
-  const view = unwrapped(renderer, target.texture, FACE * 4)
-  const light = unwrapped(renderer, target.texture, FACE)
+  const photo = unwrapped(renderer, target.texture, width)
   target.dispose()
-  return { view, light }
+  return photo
 }
 
 export function plainSky(color: THREE.Color, horizon: THREE.Color): Equirect {

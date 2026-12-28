@@ -30,8 +30,6 @@ const STAGES: Record<Stage, { label: string, from: number, to: number }> = {
 
 const DENOISE_SECONDS = 1
 
-const RENDERS = false
-
 function fileName(name: string) {
   return `${name} ${new Date().toLocaleString('sv').replaceAll(':', '.')}.jpg`
 }
@@ -94,9 +92,9 @@ export function usePicture(session: Session, name: string) {
   async function snap() {
     try {
       download(await session.viewer.snapshot(), fileName(name))
-      toast('Snapshot saved to your downloads')
+      toast('Picture saved to your downloads')
     } catch (error) {
-      toast(`Couldn’t take the snapshot: ${(error as Error).message}`, { failed: true })
+      toast(`Couldn’t take the picture: ${(error as Error).message}`, { failed: true })
     }
   }
 
@@ -111,15 +109,13 @@ export function usePicture(session: Session, name: string) {
 export function PictureButtons({ onRender, onSnap, disabled, autoFocus }: { onRender: () => void, onSnap: () => void, disabled?: boolean, autoFocus?: boolean }) {
   return (
     <div className="save-picture">
-      {RENDERS && (
-        <button className="button primary" onClick={onRender} disabled={disabled} title="Real light and reflections, takes under a minute">
-          <Camera size={18} />
-          Render
-        </button>
-      )}
+      <button className="button primary" onClick={onRender} disabled={disabled} title="Real light, shadows and reflections. Takes up to a minute">
+        <Camera size={18} />
+        High Quality
+      </button>
       <button className="button primary" onClick={onSnap} disabled={disabled} autoFocus={autoFocus} title="The view as it is on screen, right away">
         <Zap size={16} />
-        Snapshot
+        Normal Quality
       </button>
     </div>
   )

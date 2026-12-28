@@ -561,7 +561,7 @@ export default room
   expect(differing(before, await picture(page))).toBe(0)
 })
 
-test.skip('an edit during a render leaves the lamps as bright as they were', async ({ page }) => {
+test('an edit during a render leaves the lamps as bright as they were', async ({ page }) => {
   test.slow()
   await page.emulateMedia({ colorScheme: 'light' })
   const chairs = scene(`
@@ -591,7 +591,7 @@ export function lamp() {
   const before = await middleOfScreen(page)
 
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
-  await page.getByRole('button', { name: 'Render', exact: true }).click()
+  await page.getByRole('button', { name: 'High Quality' }).click()
   await page.waitForTimeout(500)
   await project.edit('chairs.ts', chairs.replace('HEIGHT = 0.5', 'HEIGHT = 0.6'))
   const ready = page.getByRole('dialog', { name: 'Your picture is ready' })

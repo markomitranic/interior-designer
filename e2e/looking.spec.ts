@@ -543,16 +543,16 @@ test('a tree outside the plot steps aside when you look down past it, and stays 
   expect(fromTheStreet.red).toBeGreaterThan(fromTheStreet.green)
 })
 
-test('Snapshot downloads the view as it is, without rendering', async ({ page }) => {
+test('Normal Quality downloads the view as it is, without rendering', async ({ page }) => {
   const project = await openProject(page, 'Snap', { 'scene.ts': house })
   await project.rendered()
   await page.getByRole('button', { name: 'Camera', exact: true }).click()
 
   const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Snapshot' }).click()
+  await page.getByRole('button', { name: 'Normal Quality' }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toMatch(/^Snap .*\.jpg$/)
-  await expect(page.getByRole('status')).toContainText('Snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Picture saved')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   const picture = (await readFile(await download.path())).toString('base64')
@@ -563,7 +563,7 @@ test('Snapshot downloads the view as it is, without rendering', async ({ page })
   expect(size).toEqual([1280, 800])
 })
 
-test.skip('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
+test('a finished render can be copied or downloaded, and shows how to turn it into a photo', async ({ page, context }) => {
   test.slow()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const project = await openProject(page, 'Photo', { 'scene.ts': house })
@@ -572,7 +572,7 @@ test.skip('a finished render can be copied or downloaded, and shows how to turn 
 
   const downloads: string[] = []
   page.on('download', download => downloads.push(download.suggestedFilename()))
-  await page.getByRole('button', { name: 'Render', exact: true }).click()
+  await page.getByRole('button', { name: 'High Quality' }).click()
   const ready = page.getByRole('dialog', { name: 'Your picture is ready' })
   await expect(ready).toBeVisible({ timeout: 90_000 })
   await page.mouse.click(5, 400)

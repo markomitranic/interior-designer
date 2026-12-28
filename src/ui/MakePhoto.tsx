@@ -25,8 +25,8 @@ export function PictureToPhoto() {
     <section className="make-photo" aria-labelledby="picture-to-photo-title">
       <h3 id="picture-to-photo-title">From your room to a photo</h3>
       <RenderToPhoto />
-      <p><strong>Render</strong> draws what you see again, with real light, shadows and reflections. It takes about a minute. Then Gemini, ChatGPT or any other AI can turn it into a photo.</p>
-      <p><strong>Snapshot</strong> downloads the view exactly as it is, right away.</p>
+      <p><strong>High Quality</strong> draws what you see again, with real light, shadows and reflections. It takes up to a minute. Then Gemini, ChatGPT or any other AI can turn it into a photo.</p>
+      <p><strong>Normal Quality</strong> downloads the view exactly as it is, right away.</p>
     </section>
   )
 }
