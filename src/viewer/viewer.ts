@@ -14,6 +14,7 @@ import { chosenIn, findDecisions, isOption, optionShows, type Choices, type Deci
 import { createFilm } from './film'
 import { CLASH } from './glow'
 import type { FloorPlane } from './grid'
+import { createLamps } from './lamps'
 import { findStoreys, followsLevel, isRoof, levelNames, levelOf, levelShows, type Storey } from './levels'
 import { createCarry, createLanding } from './landing'
 import { bentMirrors, createMirrors } from './mirrors'
@@ -28,7 +29,6 @@ import { print } from './print'
 import './raycast'
 import { lineOf, measureTo, visiblePart, type Anchor, type End, type Keys, type Measured, type Reading, type Tape } from './ruler'
 import { snapTo } from './snap'
-import { createSpareLights } from './spares'
 import { createStage, type Daylight } from './stage'
 import { daylightOf, placeOf, type Season, type Weather } from './sun'
 import { findStrays, isOutside } from './strays'
@@ -169,7 +169,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
   const stage = createStage(renderer, relight, matchMedia('(prefers-color-scheme: dark)'))
   const { scene, sun, fit } = stage
-  const spares = createSpareLights(scene)
+  const lamps = createLamps(scene)
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
   const films = new Map<number, ReturnType<typeof createFilm>>()
@@ -380,12 +380,13 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (quality === pace.atRest()) shown.settling--
     clearView(camera)
     stage.setSkySharpness(pace.quality().sky)
-    spares.balance()
+    const lampsFade = lamps.follow(camera, now)
     filmFor(quality).render(camera, quality, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
     })
+    if (lampsFade) shown.settling = Math.max(shown.settling, 1)
     sweep()
   }
 
@@ -689,7 +690,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
 
     showOutlines(false)
     clearView(camera)
-    spares.balance()
+    lamps.settle(camera)
     recast()
     darkroom.render(camera, quality, paperGrid())
 
@@ -790,7 +791,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   async function traced(camera: THREE.Camera, samples: number, { maxSize, type }: TraceOptions, { canvas: print = document.createElement('canvas'), ...watch }: Watch = {}) {
     clearView(camera)
     showOutlines(false)
-    spares.group.visible = false
+    lamps.group.visible = false
     const { width, height } = fitTraceSize(maxSize.width, maxSize.height)
     const restoreWalls = walls?.forTracing() ?? (() => {})
     const { look, restore } = stage.forTracing(camera, width, height)
@@ -806,7 +807,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     } finally {
       restore()
       restoreWalls()
-      spares.group.visible = true
+      lamps.group.visible = true
       showOutlines(true)
       tracing = false
       invalidate()
