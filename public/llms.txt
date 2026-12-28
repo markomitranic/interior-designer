@@ -131,6 +131,13 @@ When the person names something specific, such as a product, a model, an artwork
   - `everything, because … import each other`: move what both files need to a third file.
   - `scene.ts: every piece, because it waits for something`: there is an `await` in `scene.ts`. Move it to the top of the file it belongs to, as the demo's `finishes.ts` does, and import what it gives.
 
+### Keeping it smooth
+
+The above is about how fast an edit shows. This is about how smoothly the person moves through the house.
+
+- Pixels cost the most. Every surface behind another see-through surface is worked out again for the same spot on screen, so never stack `transparent: true` layers where `alphaTest` will do, and keep the ones you need few and small.
+- A thing that is out of sight behind a wall is still drawn. Only what lies outside the view is skipped, and an `InstancedMesh` is skipped as a whole or not at all, so split what is scattered over a large area (see Far scenery).
+
 ## The sample room
 
 A new project starts as a copy of the demo: a living and dining room with a garden, split over `scene.ts`, `layout.json`, `room.ts`, `fixtures.ts`, `roof.ts`, `yard.ts`, `plants.ts`, `street.ts`, `surroundings.ts`, `atmosphere.ts`, `trees.ts`, `woods.ts`, `neighbours.ts`, one file per piece in `furniture/`, and `materials.ts`, `finishes.ts`, `light.ts`, `textures.ts`, `shapes.ts` and `models.ts`, with photographed textures, real artworks and the makers' own models in `assets/`. `room.ts` builds the walls, door, window and floor with `house`, `fixtures.ts` adds the radiator and curtains, which the person can draw, and `roof.ts` puts a roof on it. `finishes.ts` holds the paints, tiles and floors the person can try in the Walls & floors tab. `scene.ts` lists the furniture, and `layout.json` says where each piece stands. The rest shows how to split furniture, lamps, plants, the garden, materials and textures into files. Read it for its structure, not as the bar for quality: the standard above is the bar. Then make the project the person's own space. Every file is yours: change, rename or delete anything, and write your own materials and helpers.
