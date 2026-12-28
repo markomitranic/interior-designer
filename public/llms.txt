@@ -708,6 +708,7 @@ You can give any object its own form. The person selects the object, and sliders
 - Give every lamp a brightness, unless the real one can't be dimmed. The sample room's `light.ts` has the field and a `dimmed` material for the glowing parts. Multiply the intensity of the light by it too.
 - Build the lamp so that 100 % is the real lamp at full.
 - Lamps that hang on one switch, like a string of garden lights, are one object with one brightness.
+- A television or projector screen that is on shows one still picture, as the `emissiveMap` of its material, and a `THREE.SpotLight` just in front of it throws its glow into the room in the picture's main colour. Nothing in the model moves by itself, so the app can rest while nobody touches it.
 
 ## Where things stand
 
@@ -884,7 +885,7 @@ It gets a `When` and the object it sits on:
 | `dark` | `true` from sunset to sunrise |
 
 - Change what is there: show and hide, swap a material, set a colour or a light's intensity. Keep it fast, since it runs while the person drags. When a season needs other meshes, build them the first time that season comes and keep them, then only swap them in; the viewer gives them shadows.
-- `clone()` drops the function, as it does `play`. Set it again on a copy.
+- `clone()` drops the function. Set it again on a copy.
 - On a piece with properties, set it in the function you give `adjustable`: it is called again after every rebuild.
 
 ## Conventions the viewer understands
@@ -892,24 +893,6 @@ It gets a `When` and the object it sits on:
 Set these in `userData`. They switch on features in the viewer, and nothing else depends on them.
 
 - `userData.level = 0` on everything of the ground floor, `1` for the first floor, and so on, as many floors as the house has. Set it on a group and its children follow. Pieces in `layout.json` don't need it: their height decides. With more than one floor the person gets a switcher, like in The Sims: a floor shows itself and the floors below it, and in Edit everything below its floor line turns greyish and can't be clicked, and nothing the person moves goes below that line. The app takes the largest level surface of a storey as that line and counts heights from it; the ground floor's is y = 0. Name a floor for the switcher with `userData.levelName`, such as `'Attic'`, on the object that sets its `level`.
-- `userData.play = seconds => { … }` on a material makes it move, for a film on a screen or a flickering fire. While a mesh that wears it shows, the viewer calls the function 24 times a second with the time in seconds and draws the picture again. Change the material or its texture in it, never the geometry. Every mesh that wears the material moves together, and `clone()` drops the function. Draw a first frame when you make it, since the library photo and saved pictures show whatever it holds then. It costs the person's graphics card all the time it shows, so give the object a toggle that turns it off.
-
-  ```ts
-  const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 })
-  const pen = canvas.getContext('2d')!
-  const picture = new THREE.CanvasTexture(canvas)
-  picture.colorSpace = THREE.SRGBColorSpace
-  const film = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: picture })
-  const play = (seconds: number) => {
-    pen.fillStyle = '#1d2b53'
-    pen.fillRect(0, 0, 320, 180)
-    pen.fillStyle = '#ffcf6b'
-    pen.fillRect((seconds * 60) % 320, 70, 40, 40)
-    picture.needsUpdate = true
-  }
-  film.userData.play = play
-  play(0)
-  ```
 - `userData.finishes`, on the default export of `scene.ts`, holds what `finishes({ walls, floors })` made, and fills the Walls & floors tab. `userData.paintable = true` on a named object lets the person paint it like a wall, and `'floor'` like a floor. See Walls & floors, and Painted surfaces.
 - `userData.mirror = true` on a material makes the flat glass that wears it a real mirror: it shows the room, live, as the person moves. Without it a shiny material only reflects a blurry stand-in for a room. Put it on the glass alone, never on the frame, and keep the glass flat and under 2 cm thick; on anything curved or thicker it does nothing, and `status.json` warns you. One material can serve every mirror in the house.
 
