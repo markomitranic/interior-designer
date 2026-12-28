@@ -309,7 +309,7 @@ Ask for close-ups whenever you want to check something. Write `.studio/look.json
 - For an exact view, give `from`, where the camera stands, and `at`, the point it looks at, both as `[x, y, z]`.
 - The app writes `.studio/look-1.png`, `look-2.png` and so on in the same order, lists them in `.studio/looked.json` with an `error` for any view it couldn't take, and then deletes `look.json`. Wait until `look.json` is gone, then read them.
 
-The pictures show the floor the person is looking at and the floors below it, at the quality they have set (`Minimal` has no shadows and no mirrors, so don't fix those), with the option they picked for each open decision. `view.png`, `overview.png` and `top.png` are in the light they see, at their season and time; close-ups are in the light you ask for. Look at them after every change, and fix what looks wrong before you report back.
+The pictures show the floor the person is looking at and the floors below it, at the quality they have set (`Minimal` has no shadows and only blurred mirrors, so don't fix those), with the option they picked for each open decision. `view.png`, `overview.png` and `top.png` are in the light they see, at their season and time; close-ups are in the light you ask for. Look at them after every change, and fix what looks wrong before you report back.
 
 A close-up shows the model on the screen. While your last save is held back, the app takes none and `looked.json` says so: fix the errors first.
 
@@ -912,7 +912,7 @@ Set these in `userData`. They switch on features in the viewer, and nothing else
   const glass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.94, 0.004), mirrorGlass)
   ```
 
-  In a maker's own model, swap the material of the part that is the glass: `model.traverse(part => { if (part instanceof THREE.Mesh && part.material.name.includes('Mirror')) part.material = mirrorGlass })`. The three largest mirrors in view are live at a time, and doors in one flat row count as one. A mirror without a reflection is plain grey: one seen in another mirror, one in the flat floor plan, and any beyond those three. On a slow computer the reflection gets coarser, and then goes away, while the person moves. A person can also turn reflections and shadows off.
+  In a maker's own model, swap the material of the part that is the glass: `model.traverse(part => { if (part instanceof THREE.Mesh && part.material.name.includes('Mirror')) part.material = mirrorGlass })`. The three largest mirrors in view are live at a time, and doors in one flat row count as one. A mirror without a reflection is plain grey: one seen in another mirror, one in the flat floor plan, and any beyond those three. On a slow computer the reflection gets coarser, and while the person moves it freezes and blurs until they stop. At `Minimal` it is always blurred.
 - `userData.type` is `'wall'`, `'roof'`, `'fixture'` or `'backdrop'`. See Object types.
 - `userData.place` on the default export of `scene.ts` says where the house is, and `userData.time` on any object lets it follow the season and the time of day. See Place, season and time.
 - `'roof'` goes on the roof and on the ceiling of the top floor. From outside the person looks into the house without them, until they pick Full, which shows the whole house with every floor and the roof. View always shows the whole house, so build the undersides people look up at too.

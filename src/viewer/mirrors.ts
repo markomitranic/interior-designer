@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-export type Reflections = { most: number, scale: number }
+export type Reflections = { most: number, scale: number, blurred: boolean } | 'kept'
 
 type Glass = { front: THREE.Plane, back: THREE.Plane, corners: THREE.Vector3[] }
 
@@ -9,6 +9,8 @@ type Sight = { seen: boolean, frame: number, query: WebGLQuery | null }
 type Pane = { mesh: THREE.Mesh, part: number, real: THREE.MeshStandardMaterial, glass: Glass }
 
 type Mirror = Pane & { plane: THREE.Plane, around: THREE.Box3, sight: Sight }
+
+type Pictured = { mirror: Mirror, picture: THREE.Texture, toPicture: THREE.Matrix4, edge: THREE.Vector2 }
 
 type Group = { plane: THREE.Plane, mirrors: Mirror[], view: THREE.Matrix4, frame: THREE.Box2 }
 
@@ -19,6 +21,8 @@ const SMALLEST_PIXELS = 64 * 64
 const STEP = 256
 const MARGIN = 2
 const SCOUT_SCALE = 0.5
+const BLUR = '0.06'
+const BLUR_TAPS = 24
 const ROUND_THE_CORNER = new THREE.Vector3(0.5, 0, 0.5)
 
 const vertexShader = `
@@ -33,9 +37,25 @@ void main() {
 const fragmentShader = `
 uniform sampler2D picture;
 uniform vec3 color;
+uniform vec2 edge;
+uniform bool blurred;
 varying vec4 vSpot;
 void main() {
-  gl_FragColor = vec4(texture2DProj(picture, vSpot).rgb * color, 1.0);
+  vec2 spot = vSpot.xy / vSpot.w;
+  vec3 seen = vec3(0.0);
+  if (blurred) {
+    vec2 pixels = vec2(textureSize(picture, 0));
+    float reach = min(edge.x * pixels.x, edge.y * pixels.y) * ${BLUR};
+    for (int tap = 0; tap < ${BLUR_TAPS}; tap++) {
+      float turn = float(tap) * 2.399963;
+      float away = sqrt((float(tap) + 0.5) / float(${BLUR_TAPS})) * reach;
+      vec2 near = spot + vec2(cos(turn), sin(turn)) * away / pixels;
+      seen += textureLod(picture, clamp(near, vec2(0.0), edge), max(0.0, log2(reach * 0.4))).rgb / float(${BLUR_TAPS});
+    }
+  } else {
+    seen = textureLod(picture, spot, 0.0).rgb;
+  }
+  gl_FragColor = vec4(seen * color, 1.0);
 }
 `
 
@@ -170,6 +190,7 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
   const scouts = new THREE.Scene()
   const lookout = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   let watched: Mirror[] = []
+  let kept: Pictured[] = []
   let frame = 0
 
   function sightOf(mesh: THREE.Mesh) {
@@ -243,7 +264,7 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
   }
 
   function pictureFor(order: number, width: number, height: number) {
-    pictures[order] ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    pictures[order] ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
     const picture = pictures[order]
     if (picture.width < width || picture.height < height) {
       picture.setSize(Math.max(picture.width, Math.ceil(width / STEP) * STEP), Math.max(picture.height, Math.ceil(height / STEP) * STEP))
@@ -285,12 +306,12 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       0, 0, 1, 0,
       0, 0, 0, 1,
     ).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
-    return { picture: picture.texture, toPicture }
+    return { picture: picture.texture, toPicture, edge: new THREE.Vector2(width / picture.width, height / picture.height) }
   }
 
   function silverFor(order: number) {
     silver[order] ??= new THREE.ShaderMaterial({
-      uniforms: { picture: { value: null }, toPicture: { value: new THREE.Matrix4() }, color: { value: new THREE.Color() } },
+      uniforms: { picture: { value: null }, toPicture: { value: new THREE.Matrix4() }, edge: { value: new THREE.Vector2() }, blurred: { value: false }, color: { value: new THREE.Color() } },
       vertexShader,
       fragmentShader,
     })
@@ -328,7 +349,18 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
     renderer.render(scouts, camera)
   }
 
-  function reflect(camera: THREE.Camera, screen: THREE.Vector2, reflections: Reflections | null, live: boolean) {
+  function takePictures(mirrors: Mirror[], camera: THREE.PerspectiveCamera, screen: THREE.Vector2, { most, scale }: Exclude<Reflections, 'kept'>): Pictured[] {
+    return sortByPlane(mirrors, camera)
+      .filter(group => !group.frame.isEmpty() && areaOf(group) * screen.x * screen.y / 4 >= SMALLEST_PIXELS)
+      .sort((one, other) => areaOf(other) - areaOf(one))
+      .slice(0, most)
+      .flatMap((group, order) => {
+        const picture = photograph(group, camera, order, screen, scale)
+        return group.mirrors.map(mirror => ({ mirror, ...picture }))
+      })
+  }
+
+  function reflect(camera: THREE.Camera, screen: THREE.Vector2, reflections: Reflections, live: boolean) {
     const found = panes()
     const undo = found.map(pane => wear(pane, blank))
     const showGlass = () => undo.reverse().forEach(step => step())
@@ -336,7 +368,7 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       frame++
       watched = []
     }
-    if (!reflections || !(camera instanceof THREE.PerspectiveCamera)) return showGlass
+    if (!(camera instanceof THREE.PerspectiveCamera)) return showGlass
 
     const mirrors = mirrorsBefore(found, camera)
     if (live) {
@@ -344,21 +376,19 @@ export function createMirrors(renderer: THREE.WebGLRenderer, scene: THREE.Scene)
       watched = mirrors
     }
 
-    const groups = sortByPlane(live ? mirrors.filter(mirror => inSight(mirror, camera)) : mirrors, camera)
-      .filter(group => !group.frame.isEmpty() && areaOf(group) * screen.x * screen.y / 4 >= SMALLEST_PIXELS)
-      .sort((one, other) => areaOf(other) - areaOf(one))
-      .slice(0, reflections.most)
-    const pictured = groups.map((group, order) => ({ group, ...photograph(group, camera, order, screen, reflections.scale) }))
-
-    let used = 0
-    for (const { group, picture, toPicture } of pictured) for (const mirror of group.mirrors) {
-      const shiny = silverFor(used++)
+    if (reflections !== 'kept') kept = takePictures(live ? mirrors.filter(mirror => inSight(mirror, camera)) : mirrors, camera, screen, reflections)
+    const blurred = reflections === 'kept' || reflections.blurred
+    const standing = kept.filter(({ mirror }) => found.some(({ mesh, part }) => mesh === mirror.mesh && part === mirror.part))
+    standing.forEach(({ mirror, picture, toPicture, edge }, order) => {
+      const shiny = silverFor(order)
       shiny.side = mirror.real.side
       shiny.uniforms.picture.value = picture
       shiny.uniforms.toPicture.value.copy(toPicture)
+      shiny.uniforms.edge.value.copy(edge)
+      shiny.uniforms.blurred.value = blurred
       shiny.uniforms.color.value.copy(mirror.real.color)
       undo.push(wear(mirror, shiny))
-    }
+    })
 
     return showGlass
   }

@@ -172,9 +172,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const spares = createSpareLights(scene)
   const mirrors = createMirrors(renderer, scene)
   const pace = createPace()
-  const films = new Map<Quality, ReturnType<typeof createFilm>>()
-  const darkrooms = new Map<Quality, ReturnType<typeof createFilm>>()
+  const films = new Map<number, ReturnType<typeof createFilm>>()
   const printed = new THREE.WebGLRenderTarget(1, 1)
+  const printedMirrors = createMirrors(renderer, scene)
+  const darkroom = createFilm({ renderer, scene, sun, mirrors: printedMirrors, edgeSamples: FULL.edgeSamples, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
   const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor, standable)
   const camera = () => navigation.camera()
@@ -305,16 +306,10 @@ export function createViewer(canvas: HTMLCanvasElement) {
     arrange.refresh()
   }
 
-  function filmFor(quality: Quality) {
-    const film = films.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality })
-    films.set(quality, film)
+  function filmFor({ edgeSamples }: Quality) {
+    const film = films.get(edgeSamples) ?? createFilm({ renderer, scene, sun, mirrors, edgeSamples })
+    films.set(edgeSamples, film)
     return film
-  }
-
-  function darkroomFor(quality: Quality) {
-    const darkroom = darkrooms.get(quality) ?? createFilm({ renderer, scene, sun, mirrors, quality, print: printed })
-    darkrooms.set(quality, darkroom)
-    return darkroom
   }
 
   const shown = { quality: FULL, camera: null as THREE.Camera | null, place: new THREE.Matrix4(), lens: new THREE.Matrix4(), settling: 0, movedAt: 0 }
@@ -374,7 +369,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     if (moving) shown.movedAt = now
     pace.count(now, moving)
 
-    const quality = now - shown.movedAt < REST_MS ? pace.quality() : pace.atRest()
+    const quality = now - shown.movedAt < REST_MS ? pace.moving() : pace.atRest()
     if (moving || stale || quality !== shown.quality) shown.settling = SETTLE_FRAMES
     if (relit) shown.settling = Math.max(shown.settling, 1)
     shown.quality = quality
@@ -386,7 +381,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     clearView(camera)
     stage.setSkySharpness(pace.quality().sky)
     spares.balance()
-    filmFor(quality).render(camera, navigation.isWalking() ? null : floorPlane(), {
+    filmFor(quality).render(camera, quality, navigation.isWalking() ? null : floorPlane(), {
       objects: carried ? [carried] : highlighted,
       colour: contacts.length ? CLASH : SELECTED,
       clashes: contacts.flatMap(({ points }) => points),
@@ -696,7 +691,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     clearView(camera)
     spares.balance()
     recast()
-    darkroomFor(quality).render(camera, paperGrid())
+    darkroom.render(camera, quality, paperGrid())
 
     recast()
     showOutlines(true)
@@ -876,8 +871,9 @@ export function createViewer(canvas: HTMLCanvasElement) {
     sweep()
     for (const resource of resourcesInUse()) resource.dispose()
     films.forEach(film => film.dispose())
-    darkrooms.forEach(darkroom => darkroom.dispose())
+    darkroom.dispose()
     mirrors.dispose()
+    printedMirrors.dispose()
     printed.dispose()
     renderer.dispose()
   }

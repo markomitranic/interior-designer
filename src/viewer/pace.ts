@@ -2,15 +2,23 @@ import type { Reflections } from './mirrors'
 
 export type Level = 1 | 2 | 3
 
-export type Quality = { level: Level, pixelRatio: number, shadows: boolean, shade: 'full' | 'half' | 'none', mirrors: Reflections | null, sky: number }
+export type Quality = { level: Level, edgeSamples: number, shadows: boolean, shade: 'full' | 'half' | 'none', mirrors: Reflections, sky: number }
 
-export const FULL: Quality = { level: 3, pixelRatio: 2, shadows: true, shade: 'full', mirrors: { most: 3, scale: 1 }, sky: 1024 }
+export const FULL: Quality = { level: 3, edgeSamples: 4, shadows: true, shade: 'full', mirrors: { most: 3, scale: 1, blurred: false }, sky: 1024 }
 
-const LIGHTER: Quality = { level: 2, pixelRatio: 1.5, shadows: true, shade: 'half', mirrors: { most: 3, scale: 0.5 }, sky: 512 }
+const LIGHTER: Quality = { level: 2, edgeSamples: 2, shadows: true, shade: 'half', mirrors: { most: 3, scale: 0.75, blurred: false }, sky: 512 }
 
-const LIGHTEST: Quality = { level: 1, pixelRatio: 1, shadows: false, shade: 'none', mirrors: null, sky: 256 }
+const LIGHTEST: Quality = { level: 1, edgeSamples: 0, shadows: false, shade: 'none', mirrors: { most: 3, scale: 0.25, blurred: true }, sky: 256 }
 
 const qualities: Record<Level, Quality> = { 1: LIGHTEST, 2: LIGHTER, 3: FULL }
+
+const onTheMove: Record<Level, Quality> = {
+  1: { ...LIGHTEST, mirrors: 'kept' },
+  2: { ...LIGHTER, mirrors: 'kept' },
+  3: { ...FULL, shade: 'half' },
+}
+
+const settled: Record<Level, Quality> = { 1: { ...FULL, mirrors: LIGHTEST.mirrors }, 2: FULL, 3: FULL }
 
 const BELOW_60 = 55
 const BELOW_30 = 28
@@ -55,5 +63,7 @@ export function createPace() {
     restart()
   }
 
-  return { count, choose, restart, quality: () => chosen ?? quality, atRest: () => chosen ?? FULL }
+  const current = () => chosen ?? quality
+
+  return { count, choose, restart, quality: current, moving: () => onTheMove[current().level], atRest: () => chosen ?? settled[quality.level] }
 }

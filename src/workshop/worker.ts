@@ -18,7 +18,7 @@ const HEIGHT = 800
 const renderer = new THREE.WebGLRenderer({ canvas: new OffscreenCanvas(1, 1) })
 const { scene, sun, fit, setDaylight, setSeason, setWeather, when } = createStage(renderer, () => {})
 const printed = new THREE.WebGLRenderTarget(WIDTH, HEIGHT)
-const film = createFilm({ renderer, scene, sun, mirrors: createMirrors(renderer, scene), quality: FULL, print: printed })
+const film = createFilm({ renderer, scene, sun, mirrors: createMirrors(renderer, scene), edgeSamples: FULL.edgeSamples, print: printed })
 
 async function shoot({ address, look }: Question) {
   const { workshop, object, props, light, season = 'summer', weather = 'sunny' } = look
@@ -37,7 +37,7 @@ async function shoot({ address, look }: Question) {
     setWeather(weather)
     setDaylight(daylightOf(light) ?? 'day')
     followTime(model, when())
-    film.render(aim(look, subject, new THREE.Box3().setFromObject(subject), WIDTH / HEIGHT), null)
+    film.render(aim(look, subject, new THREE.Box3().setFromObject(subject), WIDTH / HEIGHT), FULL, null)
     return await print(renderer, printed, { type: 'image/png' })
   } finally {
     scene.remove(model)

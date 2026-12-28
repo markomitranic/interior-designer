@@ -52,7 +52,7 @@ test('a mirror shows what stands in front of it, on the side a real one would', 
   expect(fromTheRight.green).toBeLessThan(60)
 })
 
-test('the person sees the reflection on screen, and still does once the picture settles, but not at Minimal', async ({ page }) => {
+test('the person sees the reflection on screen, still does once the picture settles, while they move at Balanced, and at Minimal', async ({ page }) => {
   const project = await openProject(page, 'Hall mirror', { 'scene.ts': scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
 silver.userData.mirror = true
@@ -72,8 +72,19 @@ export default new THREE.Group().add(mirror, room)
   expect(red).toBeGreaterThan(150)
   expect(Math.max(green, blue)).toBeLessThan(60)
 
+  await pickQuality(page, 2)
+  await page.waitForTimeout(1000)
+  const { x, y, width, height } = (await page.locator('canvas').first().boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  const brightest = brightestOfNextFrames(page, 30)
+  await page.mouse.move(x + width / 2 + 60, y + height / 2, { steps: 20 })
+  expect(await brightest).toBeLessThan(60)
+  await page.mouse.up()
+
   await pickQuality(page, 1)
-  await expect.poll(async () => (await middleOfScreen(page)).green).toBeGreaterThan(100)
+  await page.waitForTimeout(1000)
+  expect((await middleOfScreen(page)).green).toBeLessThan(60)
 })
 
 const spreadAboveMiddle = (page: Page) => page.evaluate(() => {
@@ -113,18 +124,16 @@ room.userData.type = 'backdrop'
 export default new THREE.Group().add(mirror, partition, room)
 `)
 
-test('a mirror without a reflection is an even grey, with no bright lamps in it', async ({ page }) => {
+test('a mirror without a reflection, as in the floor plan, is an even grey, with no bright lamps in it', async ({ page }) => {
   const project = await openProject(page, 'Dull mirror', { 'scene.ts': scene(`
 const silver = new THREE.MeshStandardMaterial({ color: '#f2f4f4', metalness: 1, roughness: 0 })
 silver.userData.mirror = true
-const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.004), silver)
+const mirror = new THREE.Mesh(new THREE.BoxGeometry(4, 0.004, 4), silver)
 mirror.name = 'Mirror'
 export default new THREE.Group().add(mirror)
 `) })
   await project.rendered()
-  await lookFromAbove(page)
-  await pickQuality(page, 1)
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(1000)
   expect(await spreadAboveMiddle(page)).toBeLessThan(30)
   expect((await middleOfScreen(page)).green).toBeLessThan(180)
 })

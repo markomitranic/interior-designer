@@ -36,18 +36,23 @@ function aimAt(occlusion: N8AOPass, camera: THREE.Camera) {
   occlusion.configureEffectCompositer(depthBufferType, isOrtho(camera))
 }
 
-type Stock = { renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, mirrors: Mirrors, quality: Quality, print?: THREE.WebGLRenderTarget }
+type Stock = { renderer: THREE.WebGLRenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, mirrors: Mirrors, edgeSamples: number, print?: THREE.WebGLRenderTarget }
 
-export function createFilm({ renderer, scene, sun, mirrors, quality, print }: Stock) {
+export function createFilm({ renderer, scene, sun, mirrors, edgeSamples, print }: Stock) {
   const size = new THREE.Vector2()
-  const exposed = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) })
+  const exposed = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: edgeSamples, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) })
   const shaded = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
   const developed = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
 
-  const occlusion = new N8AOPass(scene, new THREE.PerspectiveCamera(), 1, 1)
-  occlusion.beautyRenderTarget.dispose()
-  occlusion.beautyRenderTarget = exposed
-  Object.assign(occlusion.configuration, print ? atOnce : live, { halfRes: quality.shade === 'half' })
+  function createOcclusion(halfRes: boolean) {
+    const occlusion = new N8AOPass(scene, new THREE.PerspectiveCamera(), 1, 1)
+    occlusion.beautyRenderTarget.dispose()
+    occlusion.beautyRenderTarget = exposed
+    Object.assign(occlusion.configuration, print ? atOnce : live, { halfRes })
+    return occlusion
+  }
+
+  const occlusions = { full: createOcclusion(false), half: createOcclusion(true) }
 
   const output = new OutputPass()
   const grid = createGrid(renderer)
@@ -59,15 +64,14 @@ export function createFilm({ renderer, scene, sun, mirrors, quality, print }: St
     size.set(width, height)
     shaded.setSize(width, height)
     developed.setSize(width, height)
-    occlusion.setSize(width, height)
+    exposed.setSize(width, height)
     outline?.setSize(width, height)
   }
 
-  function render(camera: THREE.Camera, floor: FloorPlane | null, marks?: Marks) {
+  function render(camera: THREE.Camera, quality: Quality, floor: FloorPlane | null, marks?: Marks) {
     const { x, y } = print ? new THREE.Vector2(print.width, print.height) : renderer.getDrawingBufferSize(new THREE.Vector2())
-    const scale = print ? 1 : Math.min(1, quality.pixelRatio / renderer.getPixelRatio())
+    const scale = print ? 1 : Math.min(1, 1 / renderer.getPixelRatio())
     fitTo(Math.round(x * scale), Math.round(y * scale))
-    aimAt(occlusion, camera)
 
     const { shadowMap } = renderer
     const recast = shadowMap.needsUpdate
@@ -80,7 +84,12 @@ export function createFilm({ renderer, scene, sun, mirrors, quality, print }: St
     showGlass()
     if (!print) mirrors.watch(camera, exposed.depthTexture!, size)
     shadowMap.needsUpdate = recast && !quality.shadows
-    if (quality.shade !== 'none') occlusion.render(renderer, shaded, exposed, 0, false)
+    if (quality.shade !== 'none') {
+      const occlusion = occlusions[quality.shade]
+      if (occlusion.width !== size.x || occlusion.height !== size.y) occlusion.setSize(size.x, size.y)
+      aimAt(occlusion, camera)
+      occlusion.render(renderer, shaded, exposed, 0, false)
+    }
     output.renderToScreen = !print && !floor
     output.render(renderer, floor ? developed : print ?? developed, quality.shade === 'none' ? exposed : shaded, 0, false)
     if (floor) grid.render(camera, floor, developed, exposed.depthTexture!, print ?? null)
@@ -95,11 +104,17 @@ export function createFilm({ renderer, scene, sun, mirrors, quality, print }: St
     shaded.dispose()
     developed.dispose()
     grid.dispose()
-    occlusion.dispose()
+    occlusions.full.dispose()
+    occlusions.half.dispose()
     output.dispose()
     outline?.dispose()
     glow?.dispose()
   }
 
-  return { render, restart: () => occlusion.firstFrame(), dispose }
+  function restart() {
+    occlusions.full.firstFrame()
+    occlusions.half.firstFrame()
+  }
+
+  return { render, restart, dispose }
 }
