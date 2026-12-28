@@ -248,6 +248,24 @@ test('refreshing the tab keeps the open project, and switching goes back to the 
   await expect(page.getByRole('heading', { name: 'Design interiors in 3D with your own AI.' })).toBeVisible()
 })
 
+test('Recent projects on the homepage and Switch project in the studio both land on the list at once', async ({ page }) => {
+  const list = page.getByRole('region', { name: 'Projects', exact: true })
+  const bedroom = page.getByRole('button', { name: /^Bedroom/ })
+
+  await openProject(page, 'Bedroom')
+  await page.getByRole('button', { name: 'Switch project' }).click()
+  await expect(bedroom).toBeInViewport({ ratio: 1 })
+
+  await page.goto('/')
+  await expect(list).not.toBeInViewport()
+  const top = await page.getByRole('button', { name: 'Recent projects' }).evaluate((button: HTMLElement) => {
+    button.click()
+    return document.querySelector('#start')!.getBoundingClientRect().top
+  })
+  expect(top).toBeCloseTo(24, -1)
+  await expect(bedroom).toBeInViewport({ ratio: 1 })
+})
+
 test('the hero has one button, which scrolls on to the examples', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 760 })
   await page.goto('/')

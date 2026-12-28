@@ -1,5 +1,5 @@
 import { ArrowDown, DoorOpen, Folder as FolderIcon, FolderPlus, ShieldAlert, X } from 'lucide-react'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import type { Folder } from '../folder/files'
 import { agentFilesIn, canPick, canUseBrowserStorage, isKnown, listProjects, openDemo, pickFolder, recognise, resumeProject, startProject, type Opened } from '../folder/projects'
 import { forgetRecent, type Recent } from '../folder/recents'
@@ -46,7 +46,10 @@ function scrollOn(event: MouseEvent<HTMLButtonElement>) {
   event.currentTarget.closest('.welcome')?.scrollBy({ top: innerHeight * 0.6 })
 }
 
-export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
+type Props = { atProjects: boolean, onOpen: (opened: Opened) => void }
+
+export function Welcome({ atProjects, onOpen }: Props) {
+  const start = useRef<HTMLElement>(null)
   const [recents, setRecents] = useState<Recent[]>([])
   const [introducing, setIntroducing] = useState(false)
   const [asking, setAsking] = useState<Asking>(null)
@@ -56,6 +59,12 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
   useEffect(() => {
     listProjects().then(setRecents)
   }, [])
+
+  const jumpToProjects = () => start.current?.scrollIntoView({ behavior: 'instant' })
+
+  useLayoutEffect(() => {
+    if (atProjects) jumpToProjects()
+  }, [atProjects])
 
   async function attempt(action: () => Promise<Opened | null>) {
     setProblem('')
@@ -128,7 +137,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
             <span>Interior <br />Designer</span>
           </span>
 
-          {recents.length > 0 && <a className="projects-link" href="#start">Recent projects</a>}
+          {recents.length > 0 && <button className="projects-link" onClick={jumpToProjects}>Recent projects</button>}
         </header>
 
         <section className="welcome-scene">
@@ -159,7 +168,7 @@ export function Welcome({ onOpen }: { onOpen: (opened: Opened) => void }) {
           </button>
         </div>
 
-        <section className="start-section" id="start" aria-labelledby="start-title">
+        <section className="start-section" id="start" ref={start} aria-labelledby="start-title">
           <div className="section-head">
             <h2 id="start-title">Try the demo, or start your own project</h2>
             <p>The demo is just a toy project. A real project needs to be a folder on your disk.</p>

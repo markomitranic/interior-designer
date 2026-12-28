@@ -29,6 +29,7 @@ async function boot(): Promise<Boot> {
 export function App() {
   const [booted, setBooted] = useState<Boot>({ state: 'starting' })
   const [opened, setOpened] = useState<Opened | null>(null)
+  const [switching, setSwitching] = useState(false)
 
   useEffect(() => {
     boot().then(
@@ -54,12 +55,13 @@ export function App() {
 
   function leave() {
     closeInThisTab()
+    setSwitching(true)
     setOpened(null)
   }
 
   return (
     <>
-      {opened ? <Suspense><Workspace key={opened.demo ? 'demo' : 'project'} project={opened} onOpen={setOpened} onLeave={leave} /></Suspense> : <Welcome onOpen={setOpened} />}
+      {opened ? <Suspense><Workspace key={opened.demo ? 'demo' : 'project'} project={opened} onOpen={setOpened} onLeave={leave} /></Suspense> : <Welcome atProjects={switching} onOpen={setOpened} />}
       <Toasts />
     </>
   )
