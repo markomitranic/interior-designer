@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addFirstProject, folder, manifest, openLibrary, openProject, scene } from './folder'
+import { addFirstProject, folder, manifest, openLibrary, openProject, scene, threads } from './folder'
 
 const column = scene(`
 const column = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshStandardMaterial())
@@ -296,7 +296,7 @@ test('the demo shows its sample to-dos, and says to save it to write your own', 
 
   await page.keyboard.press('n')
   await expect(page.getByRole('heading', { name: 'Your AI can’t reach the demo' })).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveCount(3)
+  await expect(threads(page)).toHaveCount(3)
   await expect(page.getByRole('textbox')).toHaveCount(0)
 })
 
@@ -330,7 +330,7 @@ test('a changed demo asks to be saved, and saving it opens a project with your c
   expect(await mine.read('AGENTS.md')).toContain('# In-project assistant mode')
 
   await expect(page.getByPlaceholder('What should your AI do?')).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Answered' }).locator('> li')).toHaveCount(3)
+  await expect(threads(page)).toHaveCount(3)
   await expect(page.getByRole('region', { name: 'Inactive' })).toHaveCount(0)
 })
 

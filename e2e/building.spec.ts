@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openProject } from './folder'
+import { openProject, openThread } from './folder'
 
 const studio = (extra = '') => `import { house } from 'interior-designer'
 
@@ -61,7 +61,7 @@ export default home
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Choose' }).click()
+  await openThread(page, 'Rug')
   await page.getByRole('button', { name: 'Wool' }).click()
   await page.getByRole('button', { name: 'Keep Wool' }).click()
   await expect(page.getByText('Kept Wool')).toBeVisible()

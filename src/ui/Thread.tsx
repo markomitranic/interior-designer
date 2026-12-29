@@ -30,19 +30,25 @@ export const summary = ({ text }: Message) => {
 
 export function Thread({ session, todo }: { session: Session, todo: Todo }) {
   return (
-    <ol className="thread" aria-label="Messages">
-      {todo.messages.map(message => (
-        <li key={message.file} className={message.author}>
-          <Bubble session={session} todo={todo.id} message={message} />
-          <small>{message.author === 'ai' ? 'Your AI · ' : ''}{ago(message.sentAt)}</small>
-        </li>
-      ))}
-      {todo.state === 'working' && <li className="ai thinking" role="status"><p>{todo.doing || 'Working on it'}<i /><i /><i /></p></li>}
-    </ol>
+    <div className="thread">
+      <ol aria-label="Messages">
+        {todo.messages.map((message, index) => (
+          <li key={message.file} className={message.author}>
+            <Bubble session={session} todo={todo.id} message={message} />
+            <small>
+              {message.author === 'ai' && 'Your AI · '}
+              {ago(message.sentAt)}
+              {todo.state === 'waiting' && index === todo.messages.length - 1 && ' · Waiting'}
+            </small>
+          </li>
+        ))}
+        {todo.state === 'working' && <li className="ai thinking" role="status"><p>{todo.doing || 'Working on it'}<i /><i /><i /></p></li>}
+      </ol>
+    </div>
   )
 }
 
-export function Bubble({ session, todo, message }: { session: Session, todo: string, message: Message }) {
+function Bubble({ session, todo, message }: { session: Session, todo: string, message: Message }) {
   const { words, files } = read(message.text)
 
   return (

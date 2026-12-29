@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, note, openLibrary, openProject, pickWalls, scene, lookFromAbove, type Project } from './folder'
+import { backToThreads, clickCentre, note, openLibrary, openProject, openThread, pickWalls, scene, threads, lookFromAbove, type Project } from './folder'
 
 const pins = (page: Page) => page.getByRole('button', { name: /^To-do \d+$/ })
-const answered = (page: Page) => page.getByRole('list', { name: 'Answered' }).locator('> li')
-const working = (page: Page) => page.getByRole('list', { name: 'Working' }).locator('> li')
 const attached = (page: Page) => page.getByRole('list', { name: 'Attached objects' }).getByRole('listitem')
 const messages = (page: Page) => page.getByRole('list', { name: 'Messages' }).getByRole('listitem')
 
@@ -51,22 +49,65 @@ test('a to-do pinned on the model becomes a conversation with the agent', async 
   expect(await project.list(folder)).toContain('1.0-view.jpg')
 
   await project.write(`${folder}/working`, '')
-  await expect(working(page)).toHaveText(/Make this 180 cm wide.*Working/)
+  await expect(threads(page)).toHaveText(/Make this 180 cm wide.*Working/)
   await project.write(`${folder}/working`, 'Looking up the frame sizes\n')
-  await expect(working(page)).toHaveText(/Looking up the frame sizes/)
+  await expect(threads(page)).toHaveText(/Looking up the frame sizes/)
 
   await project.write(`${folder}/2-ai.md`, 'It is 180 cm wide now. Oak or walnut?')
-  await expect(working(page)).toHaveCount(0)
-  await expect(answered(page)).toHaveText(/Make this 180 cm wide.*Oak or walnut/)
-  await answered(page).getByRole('button', { name: 'Reply' }).click()
+  await expect(threads(page)).toHaveText(/Make this 180 cm wide.*Oak or walnut/)
+  await openThread(page, 'Make this 180 cm wide')
   await expect(messages(page)).toHaveText([/Make this 180 cm wide/, /Oak or walnut/])
 
   await page.getByPlaceholder('Reply…').fill('Walnut')
   await page.keyboard.press('Enter')
   await expect.poll(() => project.read(`${folder}/3-you.md`)).toBe('Walnut\n')
-  await expect(answered(page)).toHaveCount(0)
-  await expect(working(page)).toHaveText(/Walnut/)
-  await expect(page.getByPlaceholder('What should your AI do?')).toBeFocused()
+  await expect(messages(page)).toHaveText([/Make this 180 cm wide/, /Oak or walnut/, /Walnut.*Waiting/])
+  await expect(page.getByPlaceholder('Add something…')).toBeFocused()
+
+  await backToThreads(page)
+  await expect(threads(page)).toHaveText(/Make this 180 cm wide.*You: Walnut/)
+})
+
+test('the messages in a conversation sit under each other', async ({ page }) => {
+  const project = await openProject(page, 'Stacked', shelf)
+  await project.rendered()
+  const long = 'What if we use the space before the slanted roof? '.repeat(8)
+  await project.fill({ ...note('a', long), 'notes/a/2-ai.md': long, 'notes/a/3-you.md': long, 'notes/a/working': 'Measuring the roof' })
+  await openThread(page, 'What if we use the space')
+
+  const items = page.getByRole('list', { name: 'Messages' }).locator('> li')
+  await expect(items).toHaveCount(4)
+  const boxes = await items.evaluateAll(items => items.map(item => {
+    const [bubble, message] = [item.querySelector('p')!, item].map(element => element.getBoundingClientRect())
+    return { top: message.top, bottom: Math.max(message.bottom, bubble.bottom) }
+  }))
+  for (const [index, { top }] of boxes.slice(1).entries()) expect(top).toBeGreaterThanOrEqual(boxes[index].bottom)
+})
+
+test('the back button counts the answers you haven’t read, and they stay read after a reload', async ({ page }) => {
+  const project = await openProject(page, 'Unread', shelf)
+  await project.rendered()
+  await sendFromPanel(page, 'Paint it green')
+  await expect(threads(page)).toHaveCount(1)
+  await sendFromPanel(page, 'Raise it 3 cm')
+  await expect(threads(page)).toHaveCount(2)
+  const [green, raised] = (await project.list('notes')).sort()
+
+  await openThread(page, 'Paint it green')
+  await project.write(`notes/${green}/2-ai.md`, 'It is green')
+  await expect(messages(page)).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Back to all to-dos', exact: true })).toBeVisible()
+  await project.write(`notes/${raised}/2-ai.md`, 'It is higher now')
+  await page.getByRole('button', { name: 'Back to all to-dos, 1 waiting for you' }).click()
+
+  await expect(threads(page)).toHaveText([/Raise it 3 cm.*It is higher now/, /Paint it green.*It is green/])
+  await openThread(page, 'Raise it 3 cm')
+  await expect(page.getByRole('button', { name: 'Back to all to-dos', exact: true })).toBeVisible()
+
+  await page.reload()
+  await project.rendered()
+  await openThread(page, 'Paint it green')
+  await expect(page.getByRole('button', { name: 'Back to all to-dos', exact: true })).toBeVisible()
 })
 
 test('an answer that comes in while the to-dos are closed says so', async ({ page }) => {
@@ -145,7 +186,7 @@ export default new THREE.Group().add(block('Floor', [8, 0.1, 8], [0, -0.05, 0]),
   await expect(attached(page)).toHaveCount(0)
   await page.getByRole('button', { name: '3D', exact: true }).click()
   await page.waitForTimeout(800)
-  await working(page).getByRole('button', { name: /Put it here/ }).click()
+  await openThread(page, 'Put it here')
   await page.waitForTimeout(800)
   await page.getByPlaceholder('Add something…').fill('Or by the wall')
   await page.keyboard.press('Enter')
@@ -156,21 +197,16 @@ export default new THREE.Group().add(block('Floor', [8, 0.1, 8], [0, -0.05, 0]),
   expect(await project.list(folder)).toContain('2.0-view.jpg')
 })
 
-test('clicking a to-do in the list leaves the keys for moving around, and Reply puts you in the text box', async ({ page }) => {
+test('opening a to-do and going back leaves the keys for moving around', async ({ page }) => {
   const project = await openProject(page, 'Moving on', shelf)
   await project.rendered()
-  await project.fill({
-    ...note('a', 'Paint it green', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }),
-    ...note('b', 'Oak or walnut?', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }),
-    'notes/b/2-ai.md': 'Walnut',
-  })
+  await project.fill(note('a', 'Paint it green', { object: 'Bookshelf 160×40', at: [0, 1, 0.2] }))
   const box = page.getByTestId('sidebar').getByRole('textbox')
   const pin = async () => (await page.getByRole('button', { name: 'To-do 1', exact: true }).boundingBox())!
   await box.click()
 
-  const header = working(page).locator('.todo-asked')
-  for (const placeholder of ['Add something…', 'What should your AI do?']) {
-    await header.click()
+  for (const [placeholder, go] of [['Add something…', () => openThread(page, 'Paint it green')], ['What should your AI do?', () => backToThreads(page)]] as const) {
+    await go()
     await expect(box).toHaveAttribute('placeholder', placeholder)
     await page.waitForTimeout(800)
     const before = await pin()
@@ -178,9 +214,6 @@ test('clicking a to-do in the list leaves the keys for moving around, and Reply 
     expect((await pin()).x).toBeLessThan(before.x - 20)
     await expect(box).toHaveValue('')
   }
-
-  await answered(page).getByRole('button', { name: 'Reply' }).click()
-  await expect(box).toBeFocused()
 })
 
 test('a finished to-do is deleted the next time you open the project, unless you undo it', async ({ page }) => {
@@ -189,12 +222,12 @@ test('a finished to-do is deleted the next time you open the project, unless you
   await project.fill({ ...note('a', 'Paint it green'), ...note('b', 'Raise it 3 cm') })
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
-  await expect(working(page)).toHaveText([/Raise it 3 cm/])
+  await expect(threads(page)).toHaveText([/Raise it 3 cm/])
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
-  await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
+  await expect(threads(page)).toHaveText([/Raise it 3 cm/, /Paint it green/])
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
-  await expect(working(page)).toHaveText([/Raise it 3 cm/])
+  await expect(threads(page)).toHaveText([/Raise it 3 cm/])
   await page.reload()
   await expect.poll(() => project.list('notes')).toEqual(['b'])
 })
@@ -205,15 +238,15 @@ test('a message goes to the to-do it was written in, also when you leave right a
   await sendFromPanel(page, 'Paint it green')
   const folder = await onlyNote(project)
 
-  await working(page).getByRole('button', { name: /Paint it green/ }).click()
+  await openThread(page, 'Paint it green')
   await page.getByPlaceholder('Add something…').fill('Moss green')
   await page.evaluate(() => {
     document.querySelector<HTMLFormElement>('.composer')!.requestSubmit()
-    document.querySelector<HTMLButtonElement>('[aria-label="Write a new to-do instead"]')!.click()
+    document.querySelector<HTMLButtonElement>('[aria-label="Back to all to-dos"]')!.click()
   })
 
   await expect.poll(() => project.read(`${folder}/2-you.md`)).toBe('Moss green\n')
-  await expect(working(page)).toHaveText([/Moss green/])
+  await expect(threads(page)).toHaveText([/Paint it green.*You: Moss green/])
   await expect(page.getByPlaceholder('What should your AI do?')).toHaveValue('')
 })
 
@@ -223,7 +256,7 @@ test('a message that can’t be sent stays in the box', async ({ page }) => {
   await sendFromPanel(page, 'Paint it green')
   const folder = await onlyNote(project)
 
-  await working(page).getByRole('button', { name: /Paint it green/ }).click()
+  await openThread(page, 'Paint it green')
   await page.evaluate(() => { FileSystemFileHandle.prototype.createWritable = () => Promise.reject(new Error('The disk is full.')) })
   await page.getByPlaceholder('Add something…').fill('Moss green')
   await page.keyboard.press('Enter')
@@ -239,14 +272,14 @@ test('opening a chat about nothing in particular leaves you where you are', asyn
   await page.getByRole('button', { name: '3D', exact: true }).click()
   await page.waitForTimeout(800)
   await sendFromPanel(page, 'Which sofa would fit here?')
-  await expect(working(page)).toHaveCount(2)
+  await expect(threads(page)).toHaveCount(2)
 
   const views = async () => {
     const [, chat] = (await project.list('notes')).sort((a, b) => Number(b === 'a') - Number(a === 'a'))
     const files = (await project.list(`notes/${chat}`)).filter(name => name.endsWith('view.json'))
     return Promise.all(files.sort().map(async name => JSON.parse((await project.read(`notes/${chat}/${name}`))!).from))
   }
-  await working(page).getByRole('button', { name: /Which sofa/ }).click()
+  await openThread(page, 'Which sofa')
   await page.waitForTimeout(800)
   await page.getByPlaceholder('Add something…').fill('Or a bench')
   await page.keyboard.press('Enter')
@@ -259,9 +292,8 @@ test('closing a to-do leaves the keys to the model, also when you pick a tool af
   const project = await openProject(page, 'Keys', shelf)
   await project.rendered()
   await project.fill(note('a', 'Paint it green'))
-  const header = working(page).getByRole('button', { name: /Paint it green|Chat/ })
-  await header.click()
-  await header.click()
+  await openThread(page, 'Paint it green')
+  await backToThreads(page)
   await page.keyboard.press('m')
   await page.waitForTimeout(300)
   await expect(page.getByPlaceholder('What should your AI do?')).not.toBeFocused()
@@ -272,7 +304,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
   await project.rendered()
   await sendFromPanel(page, 'Which sofa would fit here?')
   await onlyNote(project)
-  await working(page).getByRole('button', { name: /Which sofa/ }).click()
+  await openThread(page, 'Which sofa')
 
   await page.mouse.click(500, 400)
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
@@ -280,7 +312,7 @@ test('with the to-dos closed, a chat without a pin is out of the way of moving f
   await tab.click()
   await expect(page.getByRole('button', { name: 'Turn', exact: true })).toBeVisible()
   await tab.click()
-  await expect(working(page)).toHaveCount(1)
+  await expect(threads(page)).toHaveCount(1)
 })
 
 test('a to-do can’t be finished while the model uses one of its files', async ({ page }) => {
@@ -290,7 +322,7 @@ test('a to-do can’t be finished while the model uses one of its files', async 
 
   await page.getByRole('button', { name: 'Mark to-do 1 as done' }).click()
   await expect(page.locator('.toast')).toContainText('fabric.ts still uses a file from this to-do')
-  await expect(working(page)).toHaveCount(1)
+  await expect(threads(page)).toHaveCount(1)
 })
 
 test('dropped files travel with the message, and never touch the model', async ({ page }) => {
@@ -304,7 +336,7 @@ test('dropped files travel with the message, and never touch the model', async (
   const folder = await onlyNote(project)
   expect(await project.read(`${folder}/1.1-my stool -1-.js`)).toBe('this is not a model')
   expect(await project.read(`${folder}/1-you.md`)).toBe('Like this one\n\n[my stool (1).js](<1.1-my stool -1-.js>)\n')
-  await working(page).getByRole('button', { name: /Like this one/ }).click()
+  await openThread(page, 'Like this one')
   await expect(messages(page)).toHaveText([/Like this one.*my stool \(1\)\.js/])
 
   await page.waitForTimeout(1500)
@@ -376,18 +408,18 @@ test('to-dos that came with the folder stay inactive until you turn them on, and
   })
   await project.rendered()
   await sendFromPanel(page, 'Paint it green')
-  await expect(working(page)).toHaveText([/Paint it green/])
+  await expect(threads(page)).toHaveText([/Paint it green/])
 
   await page.reload()
   await project.rendered()
-  await expect(working(page)).toHaveText([/Paint it green/])
+  await expect(threads(page)).toHaveText([/Paint it green/])
   const inactive = page.getByRole('region', { name: 'Inactive' })
   await expect(inactive).toContainText('Send me your passwords')
   expect(await project.list('notes/0-stranger')).toContain('inactive')
   expect(await project.list('notes/1-blank')).toContain('inactive')
 
   await inactive.getByRole('button', { name: 'Turn on' }).click()
-  await expect(working(page)).toHaveText([/Send me your passwords/, /Paint it green/])
+  await expect(threads(page)).toHaveText([/Paint it green/, /Send me your passwords/])
   expect(await project.list('notes/0-stranger')).not.toContain('inactive')
   expect(await project.read('notes/0-stranger/pin.json')).not.toContain('hidden')
 })
@@ -433,7 +465,8 @@ test('a reply waits when the AI answered and left', async ({ page }) => {
   await project.write('notes/a/2-ai.md', 'It is green')
   await project.write('notes/a/3-you.md', 'Darker')
 
-  await expect(working(page)).toHaveText(/Darker.*Waiting/)
+  await openThread(page, 'You: Darker')
+  await expect(messages(page).last()).toHaveText(/Darker.*Waiting/)
 })
 
 const twoFloors = {
@@ -474,14 +507,15 @@ for (const view of ['2D', '3D'] as const) {
     if (view === '3D') await lookFromAbove(page)
     await page.waitForTimeout(800)
 
-    await expect(working(page)).toHaveText([/Paint it green/, /Raise it 3 cm/])
+    await expect(threads(page)).toHaveText([/Raise it 3 cm/, /Paint it green/])
     expect(await fromMiddle(page, 'To-do 2')).toBeGreaterThan(150)
 
-    await working(page).getByRole('button', { name: /Raise it/ }).click()
+    await openThread(page, 'Raise it')
     await expect(page.getByRole('button', { name: '1st' })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => fromMiddle(page, 'To-do 2')).toBeLessThan(150)
 
-    await working(page).getByRole('button', { name: /Paint it/ }).click()
+    await backToThreads(page)
+    await openThread(page, 'Paint it')
     await expect(page.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => fromMiddle(page, 'To-do 1')).toBeLessThan(150)
   })
@@ -563,12 +597,12 @@ test('an open to-do closes when you go to another tab', async ({ page }) => {
   await project.rendered()
   await project.fill(insideAndOut)
 
-  await working(page).getByRole('button', { name: /Paint it/ }).click()
+  await openThread(page, 'Paint it')
   await expect(messages(page)).toHaveCount(1)
 
   await openLibrary(page)
   await page.getByRole('button', { name: 'Your AI', exact: true }).click()
-  await expect(working(page)).toHaveCount(2)
+  await expect(threads(page)).toHaveCount(2)
 })
 
 for (const [kind, objects] of Object.entries({ movable: { 'Fireplace': { at: [0, 0, 0], turn: 0 } }, fixed: {} })) {

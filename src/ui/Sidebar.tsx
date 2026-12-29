@@ -1,5 +1,5 @@
 import { Camera, CircleHelp, LibraryBig, MessagesSquare, PaintRoller } from 'lucide-react'
-import { looseIn, type Panel, type Session, type SessionState } from '../session/session'
+import { waitingIn, type Panel, type Session, type SessionState } from '../session/session'
 import { activeIn } from '../studio/todos'
 import { CameraPanel } from './CameraPanel'
 import { Finishes } from './Finishes'
@@ -13,7 +13,7 @@ type Props = { session: Session, state: SessionState, name: string, demo: boolea
 export function Sidebar({ session, state, name, demo }: Props) {
   const { panel, sidebarOpen: open } = state
   const todos = activeIn(state.todos)
-  const unsettled = todos.filter(todo => todo.state === 'answered').length + looseIn(state).length
+  const waiting = waitingIn(state)
 
   const tab = (to: Panel, tip: string) => ({
     'aria-pressed': panel === to,
@@ -25,10 +25,10 @@ export function Sidebar({ session, state, name, demo }: Props) {
   return (
     <aside className={`sidebar ${panel} ${open ? 'open' : ''}`} aria-label="Sidebar" data-testid="sidebar">
       <nav className="tabs" aria-label="Panels">
-        <button {...tab('todo', unsettled ? `${unsettled} waiting for you` : 'Ask your AI for something')}>
+        <button {...tab('todo', waiting ? `${waiting} waiting for you` : 'Ask your AI for something')}>
           <MessagesSquare size={15} />
           Your AI
-          {(unsettled || todos.length) > 0 && <span className={`plate tab-count ${unsettled ? 'answered' : ''}`} aria-hidden="true">{unsettled || todos.length}</span>}
+          {(waiting || todos.length) > 0 && <span className={`plate tab-count ${waiting ? 'answered' : ''}`} aria-hidden="true">{waiting || todos.length}</span>}
         </button>
         <button {...tab('library', 'Every piece of furniture, in the model or not')}>
           <LibraryBig size={15} />

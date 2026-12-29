@@ -186,6 +186,12 @@ export async function openProject(page: Page, name: string, files: Files = {}, o
   return project
 }
 
+export const threads = (page: Page) => page.getByRole('list', { name: 'To-dos' }).getByRole('listitem')
+
+export const openThread = (page: Page, text: string | RegExp) => threads(page).filter({ hasText: text }).getByRole('button').first().click()
+
+export const backToThreads = (page: Page) => page.getByRole('button', { name: /^Back to all to-dos/ }).click()
+
 export const note = (id: string, text: string, pin?: object) => ({
   ...(pin && { [`notes/${id}/pin.json`]: JSON.stringify(pin) }),
   [`notes/${id}/1-you.md`]: text,

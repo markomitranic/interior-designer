@@ -1,14 +1,10 @@
 import { Check, LoaderCircle } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { settlingName, type Session, type SessionState } from '../session/session'
 import type { Todo } from '../studio/todos'
 import type { Choices, Decision } from '../viewer/viewer'
 import { Composer } from './Composer'
-import { summary } from './Thread'
 import { toast } from './toast'
 import './AnswerBox.css'
-
-export const askedIn = ({ messages }: Todo) => summary(messages.findLast(({ author }) => author === 'you') ?? messages[0])
 
 const letter = (index: number) => String.fromCharCode(65 + index)
 
@@ -45,13 +41,12 @@ export function SettleButton({ session, state, todo, decisions }: Props) {
   )
 }
 
-export function AnswerBox({ close, demo, ...props }: Props & { close?: ReactNode, demo: boolean }) {
+export function AnswerBox({ demo, ...props }: Props & { demo: boolean }) {
   const { session, state, todo, decisions } = props
   const [only, another] = decisions
-  const replying = close && todo && <><span>Replying to “{askedIn(todo)}”</span>{close}</>
-  if (todo && todo.state !== 'answered') return <Composer session={session} state={state} about={replying} placeholder="Add something…" onCancel={session.closeTodo} />
+  if (todo && todo.state !== 'answered') return <Composer session={session} state={state} placeholder="Add something…" onCancel={session.closeTodo} />
 
-  const about = only && !another ? <><strong>{only.name}</strong>{close}</> : replying
+  const about = todo && only && !another && <strong>{only.name}</strong>
   const options = only && (
     <div className="choices">
       {decisions.map(decision => <Options key={decision.name} session={session} state={state} decision={decision} named={Boolean(another)} />)}

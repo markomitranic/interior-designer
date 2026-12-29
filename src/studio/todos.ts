@@ -17,11 +17,18 @@ export type Message = { file: string, number: number, author: 'you' | 'ai', text
 
 export type TodoState = 'waiting' | 'working' | 'answered' | 'inactive' | 'done'
 
-export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, doing: string, kept: string }
+export type Todo = { id: string, pin: Spot | null, messages: Message[], state: TodoState, startedAt: number | null, doing: string, kept: string, unread: boolean }
 
 export type View = Viewpoint & { level: number, selected: string[] }
 
 export type Draft = { text: string, attachments: Attachment[], view: View | null, picture: Blob | null }
+
+const readMark = (id: string) => `read ${id}`
+
+export function markRead(todo: Todo): Todo {
+  localStorage.setItem(readMark(todo.id), todo.messages.at(-1)!.file)
+  return { ...todo, unread: false }
+}
 
 export const activeIn = (todos: Todo[]) => todos.filter(({ state }) => state !== 'inactive')
 
@@ -65,7 +72,9 @@ async function readTodo(note: Folder): Promise<Todo> {
   const doing = state === 'working' ? (await claim?.text().catch(() => '') ?? '').trim() : ''
   const kept = state === 'done' ? (await readText(note, 'done').catch(() => '')).trim() : ''
 
-  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, doing, kept }
+  const unread = state === 'answered' && localStorage.getItem(readMark(note.name)) !== messages.at(-1)!.file
+
+  return { id: note.name, pin: await readPin(note), messages, state, startedAt: claim?.lastModified ?? null, doing, kept, unread }
 }
 
 async function readAll(folder: Folder) {
@@ -124,6 +133,7 @@ export const unmarkDone = (folder: Folder, id: string) => removeEntry(folder, pa
 export async function deleteTodo(folder: Folder, id: string) {
   await removeEntry(folder, `${NOTES}/${id}`)
   localStorage.removeItem(receipt(id))
+  localStorage.removeItem(readMark(id))
 }
 
 export async function reactivate(folder: Folder, { id, pin, messages }: Todo) {

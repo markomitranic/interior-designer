@@ -1,8 +1,19 @@
 .thread {
   display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  padding: 6px 14px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.thread ol {
+  display: flex;
+  flex: none;
   flex-direction: column;
   gap: 12px;
-  margin: 0;
+  margin: 0 0 auto;
   padding: 0;
   list-style: none;
 }

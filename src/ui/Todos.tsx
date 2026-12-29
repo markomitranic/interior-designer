@@ -1,15 +1,16 @@
-import { Check, ChevronDown, Reply, RotateCcw, Trash2, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { composedIn, inTodoPanel, looseIn, openTodoIn, type Session, type SessionState } from '../session/session'
+import { Check, ChevronLeft, RotateCcw, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { composedIn, inTodoPanel, looseIn, openTodoIn, waitingIn, type Session, type SessionState } from '../session/session'
 import { activeIn, type Todo, type TodoState } from '../studio/todos'
 import type { Decision } from '../viewer/viewer'
 import { PanelTitle } from './About'
-import { AnswerBox, askedIn, isSettling, settle, SettleButton } from './AnswerBox'
+import { AnswerBox, isSettling, settle } from './AnswerBox'
 import { Composer } from './Composer'
 import { Prompt } from './Prompt'
 import { LISTEN_PROMPT, ROOM_PROMPT } from './prompts'
 import { DemoReply } from './SaveDemo'
-import { Bubble, Thread } from './Thread'
+import { summary, Thread } from './Thread'
+import { ago } from './time'
 import { toast } from './toast'
 import './Todos.css'
 
@@ -17,7 +18,15 @@ export const labels: Record<TodoState, string> = { waiting: 'Waiting', working: 
 
 export const decisionsOf = ({ id }: Todo, { decisions }: SessionState) => decisions.filter(({ todo }) => todo === id)
 
+const askedIn = ({ messages }: Todo) => summary(messages.find(({ author }) => author === 'you')!)
+
 const saidLast = ({ messages }: Todo) => messages.at(-1)!
+
+function lastLine(todo: Todo) {
+  if (todo.state === 'working') return todo.doing || 'Working on it'
+  if (todo.state === 'answered') return summary(saidLast(todo))
+  return todo.messages.length > 1 ? `You: ${summary(saidLast(todo))}` : labels.waiting
+}
 
 async function orSay(trying: Promise<string | null>) {
   const problem = await trying
@@ -40,71 +49,58 @@ export function useAnswers(session: Session, state: SessionState) {
   }, [session, todos, open, watching])
 }
 
-type Numbered = { todo: Todo, number: number }
-
 export function Todos({ session, state, name, demo }: { session: Session, state: SessionState, name: string, demo: boolean }) {
   const { todos, settled, talk } = state
   const list = useRef<HTMLDivElement>(null)
-  const numbered: Numbered[] = activeIn(todos).map((todo, index) => ({ todo, number: index + 1 }))
-  const answered = numbered.filter(({ todo }) => todo.state === 'answered').sort((a, b) => saidLast(b.todo).sentAt - saidLast(a.todo).sentAt)
-  const working = numbered.filter(({ todo }) => todo.state !== 'answered')
+  const threads = activeIn(todos).map((todo, index) => ({ todo, number: index + 1 })).sort((a, b) => saidLast(b.todo).sentAt - saidLast(a.todo).sentAt)
   const inactive = todos.filter(({ state }) => state === 'inactive')
   const loose = looseIn(state)
+  const open = todos.find(({ id }) => id === openTodoIn(state))
+  const deciding = loose.find(({ name }) => talk.at === 'decision' && name === talk.name)
   const isAlone = !demo && state.presence === 'away'
   const isEmpty = todos.length + settled.length + loose.length === 0
   const newest = todos.at(-1)?.id
-  const seen = useRef(newest)
 
   useEffect(() => {
-    if (seen.current !== newest) list.current?.scrollTo({ top: list.current.scrollHeight })
-    seen.current = newest
+    list.current?.scrollTo({ top: 0 })
   }, [newest])
 
   return (
-    <div className="todos">
-      <header>
-        <PanelTitle title={isAlone ? 'Connect your AI' : 'Your AI'} topic="ai" />
-      </header>
-      {isAlone && <Connect name={name} />}
-      {!demo && state.presence === 'quiet' && <WakeUp />}
+    <>
+      {open && <Conversation key={open.id} session={session} state={state} todo={open} demo={demo} />}
+      {deciding && <Deciding session={session} state={state} decision={deciding} demo={demo} />}
 
-      <div ref={list} className="todos-list">
-        {isEmpty && !isAlone && <Beginning session={session} state={state} />}
+      <div className="todos" hidden={Boolean(open ?? deciding)}>
+        <header>
+          <PanelTitle title={isAlone ? 'Connect your AI' : 'Your AI'} topic="ai" />
+        </header>
+        {isAlone && <Connect name={name} />}
+        {!demo && state.presence === 'quiet' && <WakeUp />}
 
-        {answered.length + loose.length > 0 && (
-          <ol className="todos-answered" aria-label="Answered">
-            {answered.map(({ todo, number }) => <Answered key={todo.id} session={session} state={state} todo={todo} number={number} />)}
-            {loose.map(decision => <Loose key={decision.name} session={session} state={state} decision={decision} />)}
-          </ol>
-        )}
+        <div ref={list} className="todos-list">
+          {isEmpty && !isAlone && <Beginning session={session} state={state} />}
 
-        {settled.length > 0 && <Settled todos={settled} />}
+          {threads.length + loose.length > 0 && (
+            <ol className="todos-threads" aria-label="To-dos">
+              {loose.map(decision => <LooseRow key={decision.name} session={session} decision={decision} />)}
+              {threads.map(({ todo, number }) => <Row key={todo.id} session={session} state={state} todo={todo} number={number} />)}
+            </ol>
+          )}
 
-        {inactive.length > 0 && <Inactive session={session} todos={inactive} />}
+          {inactive.length > 0 && <Inactive session={session} todos={inactive} />}
 
-        {working.length > 0 && (
-          <ol className="todos-working" aria-label="Working">
-            {working.map(({ todo, number }) => <Working key={todo.id} session={session} state={state} todo={todo} number={number} />)}
-          </ol>
-        )}
+          {settled.length > 0 && <Settled todos={settled} />}
+        </div>
+
+        {talk.at === 'placing' ? <p className="todos-placing">Click the spot in the model.</p>
+          : !open && !deciding && talk.at !== 'spot' && talk.at !== 'product' && <Compose session={session} state={state} demo={demo} />}
       </div>
-
-      {talk.at === 'placing' ? <p className="todos-placing">Click the spot in the model.</p>
-        : talk.at !== 'spot' && talk.at !== 'product' && <Compose session={session} state={state} demo={demo} />}
-    </div>
+    </>
   )
 }
 
 function Compose({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
   const { talk } = state
-  const open = state.todos.find(({ id }) => id === openTodoIn(state))
-
-  const loose = looseIn(state).find(({ name }) => talk.at === 'decision' && name === talk.name)
-
-  const close = <button type="button" onClick={session.closeTodo} aria-label="Write a new to-do instead"><X size={12} /></button>
-
-  if (open) return <AnswerBox session={session} state={state} todo={open} decisions={decisionsOf(open, state)} demo={demo} close={close} />
-  if (loose) return <AnswerBox session={session} state={state} todo={null} decisions={[loose]} demo={demo} close={close} />
   if (demo) return <DemoReply />
 
   if (talk.at === 'piece') return (
@@ -140,94 +136,86 @@ function Compose({ session, state, demo }: { session: Session, state: SessionSta
   )
 }
 
-type ItemProps = { session: Session, state: SessionState, todo: Todo, number: number }
+type RowProps = { session: Session, state: SessionState, todo: Todo, number: number }
 
-function useAccordion({ session, state, todo }: ItemProps) {
-  const isOpen = openTodoIn(state) === todo.id
-  const item = useRef<HTMLLIElement>(null)
-
-  useEffect(() => {
-    if (!isOpen) return
-    const showEnd = new ResizeObserver(() => item.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }))
-    showEnd.observe(item.current!)
-    return () => showEnd.disconnect()
-  }, [isOpen])
-
-  return { isOpen, item, title: isOpen ? todo.pin?.object ?? 'Chat' : askedIn(todo), toggle: () => isOpen ? session.foldTodo() : session.goToTodo(todo) }
+function Row({ session, state, todo, number }: RowProps) {
+  return (
+    <li className={todo.state} data-unread={todo.unread || undefined}>
+      <button className="todo-row" onClick={() => session.goToTodo(todo)}>
+        <span className="plate">{number}</span>
+        <strong>{askedIn(todo)}</strong>
+        <small>{ago(saidLast(todo).sentAt)}</small>
+        <span className="todo-last">{lastLine(todo)}</span>
+      </button>
+      {decisionsOf(todo, state).length === 0 && <DoneButton session={session} state={state} todo={todo} label={`Mark to-do ${number} as done`} />}
+    </li>
+  )
 }
 
-function Answered(props: ItemProps) {
-  const { session, state, todo, number } = props
-  const { isOpen, item, title, toggle } = useAccordion(props)
+function LooseRow({ session, decision: { name, options } }: { session: Session, decision: Decision }) {
+  return (
+    <li className="answered" data-unread>
+      <button className="todo-row" onClick={() => session.openDecision(name)}>
+        <span className="plate" aria-hidden="true">?</span>
+        <strong>{name}</strong>
+        <span className="todo-last">{options.join(' / ')}</span>
+      </button>
+    </li>
+  )
+}
+
+function DoneButton({ session, state, todo, label }: Omit<RowProps, 'number'> & { label: string }) {
   const decisions = decisionsOf(todo, state)
 
   return (
-    <li ref={item} className="answered">
-      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle} onPointerUp={event => event.currentTarget.blur()}>
-        <span className="plate">{number}</span>
-        <span>{title}</span>
-        <ChevronDown size={15} />
-      </button>
-
-      {isOpen ? <Thread session={session} todo={todo} /> : <div className="todo-answer"><Bubble session={session} todo={todo.id} message={saidLast(todo)} /></div>}
-
-      {!isOpen && (
-        <footer>
-          {decisions.length > 0
-            ? <ChooseButton decisions={decisions} onClick={toggle} />
-            : <><SettleButton session={session} state={state} todo={todo} decisions={[]} /><button className="button quiet small" onClick={() => session.replyTo(todo)}><Reply size={14} />Reply</button></>}
-        </footer>
-      )}
-    </li>
+    <button className="icon-button small" disabled={isSettling(state, todo, decisions)} onClick={() => settle(session, todo, decisions)} data-tip="Mark as done" data-tip-side="end" aria-label={label}>
+      <Check size={15} />
+    </button>
   )
 }
 
-function Working(props: ItemProps) {
-  const { session, state, todo, number } = props
-  const { isOpen, item, title, toggle } = useAccordion(props)
-  const decisions = decisionsOf(todo, state)
+function Page({ session, state, title, done, children }: { session: Session, state: SessionState, title: string, done?: ReactNode, children: ReactNode }) {
+  const waiting = waitingIn(state)
 
   return (
-    <li ref={item} className={todo.state}>
-      <button className="todo-asked" aria-expanded={isOpen} onClick={toggle} onPointerUp={event => event.currentTarget.blur()}>
-        <span className="plate">{number}</span>
-        <span>{title}</span>
-        <small>{labels[todo.state]}</small>
-      </button>
-      <button className="icon-button small" disabled={isSettling(state, todo, decisions)} onClick={() => settle(session, todo, decisions)} data-tip="Mark as done" data-tip-side="end" aria-label={`Mark to-do ${number} as done`}>
-        <Check size={15} />
-      </button>
-
-      {!isOpen && todo.doing && <p className="todo-doing" role="status">{todo.doing}</p>}
-      {isOpen && <Thread session={session} todo={todo} />}
-    </li>
+    <section className="todos todo-page" aria-label={title}>
+      <header>
+        <button className="todos-back" onClick={session.leaveTodo} aria-label={waiting ? `Back to all to-dos, ${waiting} waiting for you` : 'Back to all to-dos'}>
+          <ChevronLeft size={21} />
+          {waiting > 0 && <span>{waiting}</span>}
+        </button>
+        <h2 title={title}>{title}</h2>
+        {done}
+      </header>
+      {children}
+    </section>
   )
 }
 
-function Loose({ session, state: { talk }, decision }: { session: Session, state: SessionState, decision: Decision }) {
-  const isOpen = talk.at === 'decision' && talk.name === decision.name
+function Conversation({ session, state, todo, demo }: { session: Session, state: SessionState, todo: Todo, demo: boolean }) {
+  const done = todo.state !== 'answered' && <DoneButton session={session} state={state} todo={todo} label="Mark as done" />
 
   return (
-    <li>
-      <h3>{decision.name} <small>Not part of a to-do</small></h3>
-      {!isOpen && <footer><ChooseButton decisions={[decision]} onClick={() => session.openDecision(decision.name)} /></footer>}
-    </li>
+    <Page session={session} state={state} title={todo.pin?.object ?? 'Chat'} done={done}>
+      <Thread session={session} todo={todo} />
+      <AnswerBox session={session} state={state} todo={todo} decisions={decisionsOf(todo, state)} demo={demo} />
+    </Page>
   )
 }
 
-function ChooseButton({ decisions, onClick }: { decisions: Decision[], onClick: () => void }) {
+function Deciding({ session, state, decision, demo }: { session: Session, state: SessionState, decision: Decision, demo: boolean }) {
   return (
-    <>
-      <button className="button primary small" onClick={onClick}>Choose</button>
-      <small>{decisions.map(({ options }) => options.join(' / ')).join(', ')}</small>
-    </>
+    <Page session={session} state={state} title={decision.name}>
+      <p className="todos-placing">Point at an option to see it in the model, and click the one you like.</p>
+      <AnswerBox session={session} state={state} todo={null} decisions={[decision]} demo={demo} />
+    </Page>
   )
 }
 
 function Settled({ todos }: { todos: Todo[] }) {
   return (
-    <details className="todos-settled">
-      <summary>{todos.length} done<ChevronDown size={15} /></summary>
+    <section className="todos-settled">
+      <h3>Done</h3>
       <ul aria-label="Done">
         {todos.map(todo => (
           <li key={todo.id}>
@@ -237,7 +225,7 @@ function Settled({ todos }: { todos: Todo[] }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   )
 }
 

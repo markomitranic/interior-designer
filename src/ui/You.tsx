@@ -44,7 +44,7 @@ export function You({ session }: { session: Session }) {
   const { feet, ring, sight, ahead, height, picture, away } = drawn
 
   return (
-    <div className="you" data-zooming={zooming || undefined} data-walking={walking || undefined} style={{ '--far': Math.min(1, Math.max(0, (away - 1) / 3)) } as CSSProperties} role="img" aria-label="You are here">
+    <div className="you-here" data-zooming={zooming || undefined} data-walking={walking || undefined} style={{ '--far': Math.min(1, Math.max(0, (away - 1) / 3)) } as CSSProperties} role="img" aria-label="You are here">
       <svg>
         <radialGradient id="you-sight" gradientUnits="userSpaceOnUse" cx={feet.x} cy={feet.y} r={Math.max(1, Math.hypot(ahead.x - feet.x, ahead.y - feet.y))}>
           <stop stopColor="#fff" stopOpacity="0.75" />

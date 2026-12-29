@@ -1,4 +1,4 @@
-.you {
+.you-here {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -6,7 +6,7 @@
   opacity: calc(0.35 + 0.65 * var(--far));
 }
 
-.you svg {
+.you-here svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -52,11 +52,11 @@
   transform: translateX(-50%);
 }
 
-.you:is([data-walking], [data-zooming]) svg {
+.you-here:is([data-walking], [data-zooming]) svg {
   opacity: 1;
 }
 
-.you[data-zooming] .you-body {
+.you-here[data-zooming] .you-body {
   opacity: 0.88;
   transition-duration: 0.12s;
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)) drop-shadow(0 1px 6px rgba(0, 0, 0, 0.45));

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openLibrary, openProject, scene, lookFromAbove } from './folder'
+import { openLibrary, openProject, openThread, scene, lookFromAbove } from './folder'
 
 const room = scene(`
 import type { HeldBy } from 'interior-designer'
@@ -450,7 +450,7 @@ export default decide('Seat', {
   })
   await project.rendered()
 
-  await page.getByRole('button', { name: 'Choose' }).click()
+  await openThread(page, 'Seat')
   await page.getByRole('button', { name: 'Bench', exact: true }).click()
   await page.getByRole('button', { name: 'Keep Bench' }).click()
 
@@ -459,7 +459,7 @@ export default decide('Seat', {
   await page.waitForTimeout(1500)
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect.poll(async () => Object.keys((await project.layout()).objects)).toEqual(['Stool 40×40', 'Bench 120×40'])
-  await page.getByRole('button', { name: 'Choose' }).click()
+  await openThread(page, 'Seat')
   await expect(page.getByRole('button', { name: 'Keep Bench' })).toBeVisible()
 })
 

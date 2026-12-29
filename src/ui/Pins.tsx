@@ -54,9 +54,7 @@ export function Pins({ session, state, demo }: { session: Session, state: Sessio
                   <h2>{todo.pin.object ?? 'To-do'}</h2>
                   <button className="icon-button small" onClick={session.closeTodo} aria-label="Close"><X size={15} /></button>
                 </header>
-                <div className="pin-talk">
-                  <Thread session={session} todo={todo} />
-                </div>
+                <Thread session={session} todo={todo} />
                 <AnswerBox session={session} state={state} todo={todo} decisions={decisionsOf(todo, state)} demo={demo} />
               </section>
             ) : !open && (

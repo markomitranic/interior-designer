@@ -14,7 +14,7 @@ import { readSources, type Sources } from '../studio/sources'
 import { readChoices, writeChoices } from '../studio/choices'
 import { photoFileOf, requestFor, type Product } from '../studio/ikea'
 import { answerLooks } from '../studio/look'
-import { activeIn, deleteTodo, isNote, markDone, NEW_FINISH, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
+import { activeIn, deleteTodo, isNote, markDone, markRead, NEW_FINISH, NEW_PIECE, pathOf, reactivate, readHeartbeat, readTodos, sendMessage, startTodo, unmarkDone, type Attachment, type Spot, type Todo } from '../studio/todos'
 import { readTapes, writeTapes } from '../studio/tapes'
 import { createThumbnails } from '../studio/thumbnails'
 import { unusedIn, writePhotos, writeSelection, writeStatus, writeView } from '../studio/report'
@@ -125,6 +125,9 @@ export function attachedIn({ talk, selected }: SessionState) {
 }
 
 export const looseIn = ({ decisions, todos }: Pick<SessionState, 'decisions' | 'todos'>) => decisions.filter(({ todo }) => !activeIn(todos).some(({ id }) => id === todo))
+
+export const waitingIn = (state: SessionState) =>
+  state.todos.filter(({ unread }) => unread).length + looseIn(state).filter(({ name }) => state.talk.at !== 'decision' || state.talk.name !== name).length
 
 export const settlingName = (todo: string | null, decisions: Decision[]) => todo ?? decisions[0].name
 
@@ -323,7 +326,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     const { todos, settled } = await readTodos(folder)
     if (disposed || current !== reading) return
 
-    store.set(({ talk }) => ({ todos, settled, talk: talk.at === 'todo' && !todos.some(({ id }) => id === talk.id) ? LIST : talk }))
+    const open = openTodoIn(store.get())
+    store.set(({ talk }) => ({
+      todos: todos.map(todo => todo.id === open ? markRead(todo) : todo),
+      settled,
+      talk: open && !todos.some(({ id }) => id === open) ? LIST : talk,
+    }))
     await refreshPresence()
   }
 
@@ -823,7 +831,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       const photo = talk.at === 'product' ? await photoFileOf(talk.product) : null
       const attachments = [...photo ? [{ file: photo, label: 'IKEA’s photo' }] : [], ...composed.attachments]
       const message = { text: worded(talk, text), attachments, view, picture: await photograph }
-      const next = talk.at === 'todo' && !inTodoPanel(state) ? talk : LIST
+      const next: Talk = talk.at === 'todo' ? { ...talk, quiet: false } : LIST
 
       if (talk.at === 'todo') {
         const open = (await readTodos(folder)).todos.find(({ id }) => id === talk.id)
@@ -896,8 +904,12 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (piece) showFloorOf(piece)
   }
 
-  function goToTodo(todo: Todo, quiet = true) {
-    store.set({ talk: { at: 'todo', id: todo.id, quiet } })
+  function openTodo(id: string, quiet = false) {
+    store.set(({ todos }) => ({ talk: { at: 'todo', id, quiet }, todos: todos.map(todo => todo.id === id ? markRead(todo) : todo) }))
+  }
+
+  function goToTodo(todo: Todo) {
+    openTodo(todo.id, true)
     if (!todo.pin || todo.pin.standing) return
 
     const object = todo.pin.object ? viewer.findByName(todo.pin.object) : null
@@ -963,7 +975,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
 
   function beginTodo() {
     setPanning(false)
-    if (demo) return showTodos()
+    if (demo) return showTodoList()
     store.set({ talk: { at: 'placing' }, ruler: null, brush: null })
   }
 
@@ -1034,6 +1046,11 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     if (viewer.isWalking()) viewer.stopWalking()
     if (!store.get().sidebarOpen) openSidebar(true)
     if (store.get().panel !== 'todo') setPanel('todo')
+  }
+
+  function showTodoList() {
+    showTodos()
+    if (['todo', 'decision'].includes(store.get().talk.at)) store.set({ talk: ASIDE })
   }
 
   function setQuality(quality: Level | null) {
@@ -1137,10 +1154,10 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       if (panel !== current) setPanel(panel)
     },
 
-    showTodos,
+    showTodos: showTodoList,
     startTodo: beginTodo,
     todoAtSelection() {
-      if (demo) return showTodos()
+      if (demo) return showTodoList()
       const selection = store.get().selection
       if (selection) store.set({ talk: { at: 'spot', spot: spotAt(selection.point, selection.name) } })
     },
@@ -1155,16 +1172,15 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
       store.set({ tape })
     },
 
-    goToTodo: (todo: Todo) => goToTodo(todo),
-    replyTo: (todo: Todo) => goToTodo(todo, false),
-    foldTodo: () => store.set({ talk: ASIDE }),
+    goToTodo,
+    leaveTodo: () => store.set({ talk: ASIDE }),
     openDecision: (name: string) => store.set({ talk: { at: 'decision', name } }),
-    openTodo: (id: string) => store.set({ talk: { at: 'todo', id } }),
+    openTodo: (id: string) => openTodo(id),
     write: (text: string) => compose({ text }),
     attach(attachments: Attachment[]) {
       const { talk } = store.get()
-      if (demo || (talk.at !== 'spot' && talk.at !== 'todo' && talk.at !== 'product')) showTodos()
-      if (demo) return
+      if (demo) return showTodoList()
+      if (talk.at !== 'spot' && talk.at !== 'todo' && talk.at !== 'product') showTodos()
       compose({ attachments: [...composedIn(store.get()).attachments, ...attachments] })
     },
     detach: (attachment: Attachment) => compose({ attachments: composedIn(store.get()).attachments.filter(other => other !== attachment) }),
@@ -1180,7 +1196,7 @@ export function createSession({ folder, demo }: Pick<Opened, 'folder' | 'demo'>,
     },
     pickBrush,
     askForProduct(product: Product) {
-      if (demo) return showTodos()
+      if (demo) return showTodoList()
       select([])
       store.set({ talk: { at: 'product', product } })
     },

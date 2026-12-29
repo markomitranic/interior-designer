@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { dismissMovingHint, inPerspective, lockPointerInPage, lookFromAbove, middleOfPicture, note, openProject, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
+import { dismissMovingHint, inPerspective, lockPointerInPage, lookFromAbove, middleOfPicture, note, openProject, openThread, pickWalls, pickedWalls, scene, togglePlan, type Project } from './folder'
 
 test.beforeEach(({ page }) => lockPointerInPage(page))
 
@@ -201,7 +201,7 @@ test('View during the flight into the floor plan takes you back down, and after 
   await leave(page)
   await inPerspective(page, true)
 
-  await page.getByRole('list', { name: 'Working' }).getByRole('button', { name: /Down here/ }).click()
+  await openThread(page, 'Down here')
   await page.waitForTimeout(900)
   await enter(page)
   await expect(page.locator('.height output')).toHaveText('175 cm')
