@@ -9,6 +9,7 @@ import './CameraPanel.css'
 
 const lenses: Mark[] = [
   { at: 50, name: 'Nifty 50' },
+  { at: 65, name: 'Human eye' },
   { at: 90, name: 'First person shooter' },
   { at: 105, name: 'Best' },
   { at: 120, name: 'Spaced out' },
