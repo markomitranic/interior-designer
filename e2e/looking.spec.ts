@@ -646,7 +646,7 @@ async function drag(page: Page, x: number, y: number) {
   await page.waitForTimeout(900)
 }
 
-test('dragging the floor plan up tilts it into 3D from as far away, and dragging back over the top lays it flat, a bit further out', async ({ page }) => {
+test('dragging the floor plan up by more than 10° tilts it into 3D from as far away, and dragging back over the top lays it flat, a bit further out', async ({ page }) => {
   await lockPointerInPage(page)
   const project = await openProject(page, 'Tilting', { 'scene.ts': house })
   await project.rendered()
@@ -654,6 +654,9 @@ test('dragging the floor plan up tilts it into 3D from as far away, and dragging
   await drag(page, 120, 0)
   await inPerspective(page, false)
   const flat = await zoomOf(page)
+
+  await drag(page, 0, -30)
+  await inPerspective(page, false)
 
   await drag(page, 0, -60)
   await inPerspective(page, true)

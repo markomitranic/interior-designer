@@ -24,7 +24,6 @@ const WALK_LOOK_MOST = 150
 const GAZE = 0.2
 const RELOCK_MS = 1600
 const DRAG_START = 3
-const LIFT = 6
 const SIDEWAYS_MOST = 12
 const NOTCH = 0.8
 const FARTHEST_OUT = 0.01
@@ -45,7 +44,7 @@ type Around = { target: THREE.Vector3, radius: number, phi: number, theta: numbe
 
 type Flight = { step: (progress: number) => void, start: number, toPlan: boolean, binding: boolean }
 
-type Drag = { mode: 'look' | 'pan', travel: number, up: number, sideways: number }
+type Drag = { mode: 'look' | 'pan', travel: number, tilt: number, sideways: number }
 
 type Stand = { position: THREE.Vector3, radius: number, phi: number, theta: number }
 
@@ -320,13 +319,13 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (event.pointerType === 'touch' || walking || (!panning && claims(event))) return
 
     if (event.button > 2 || !takeOver()) return
-    drag = { mode: event.button === 0 && !panning ? 'look' : 'pan', travel: 0, up: 0, sideways: 0 }
+    drag = { mode: event.button === 0 && !panning ? 'look' : 'pan', travel: 0, tilt: 0, sideways: 0 }
   }
 
   function turnPlan(drag: Drag, x: number, y: number, angle: number) {
-    drag.up = Math.max(0, drag.up - y)
     drag.sideways = THREE.MathUtils.clamp(drag.sideways + Math.abs(x) - 2 * Math.abs(y), 0, SIDEWAYS_MOST)
-    if (y < 0 && drag.up > LIFT && drag.sideways === 0) return backDown()
+    drag.tilt = drag.sideways === SIDEWAYS_MOST ? 0 : Math.max(0, drag.tilt - y * angle)
+    if (y < 0 && drag.tilt > POLE && drag.sideways === 0) return backDown()
 
     heading += x * angle
     if (drag.sideways === SIDEWAYS_MOST) movedPlan()
