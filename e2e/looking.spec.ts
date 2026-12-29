@@ -711,6 +711,10 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   await page.mouse.move(400, 400)
   await page.mouse.wheel(0, -100)
   await isInside()
+  await page.mouse.wheel(0, -400)
+  await page.mouse.wheel(0, 2)
+  await page.waitForTimeout(800)
+  await isInside()
   await page.mouse.wheel(0, 100)
   await isOut()
 

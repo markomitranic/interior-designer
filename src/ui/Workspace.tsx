@@ -83,9 +83,9 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {planning && <Tapes session={session} state={state} />}
       {state.ruler && <Ruler session={session} ruler={state.ruler} />}
       {state.brush && <Brush session={session} state={state} brush={state.brush} />}
+      <Scale session={session} planning={planning} flat={state.flat} />
       <ViewBar session={session} state={state} />
       {state.flat && state.place && <Compass session={session} north={state.place.north} />}
-      <Scale session={session} planning={planning} flat={state.flat} />
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} flat={state.wantFlat} />}

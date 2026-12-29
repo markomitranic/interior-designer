@@ -46,7 +46,7 @@ const LEVEL = Math.PI / 2 - GAZE
 
 type Around = { target: THREE.Vector3, radius: number, phi: number, theta: number }
 
-type Flight = { step: (progress: number) => void, start: number, toPlan: boolean, binding: boolean }
+type Flight = { step: (progress: number) => void, start: number, toPlan: boolean, binding: boolean, steppingIn: boolean }
 
 type Drag = { mode: 'look' | 'pan', travel: number, tilt: number, sideways: number }
 
@@ -124,7 +124,6 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   let ground = 0
   let floors = [0]
   let ceiling = Infinity
-  let enteredOver = 0
   let walking = false
   let walkAsked: number | null = null
   let paused = false
@@ -137,16 +136,16 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   const around = () => new THREE.Spherical().setFromVector3(perspective.position.clone().sub(target))
   const isBehindYou = () => around().radius >= BEHIND_YOU
   const isInside = () => !flat && !flight && !isBehindYou() && target.y < ceiling
-  const isComingDown = () => flight?.binding === true && perspective.position.y > ceiling
+  const isComingDown = () => flight?.binding === true && perspective.position.y > (floors.find(floor => floor > ground) ?? ceiling)
   const above = () => Math.max(PAN_REACH, target.y - ground)
 
   const floorUnder = () => floors.findLast(floor => floor + LOWEST <= target.y + ROUNDING) ?? floors[0]
 
   function followFloor(before: number) {
     const under = floorUnder()
-    if (walking || under === before || under === ground) return
+    if (under === before || under === ground) return
     ground = under
-    changeFloor(ground)
+    if (!walking) changeFloor(ground)
   }
 
   function raiseBy(rise: number) {
@@ -220,7 +219,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
         ? THREE.MathUtils.lerp(opened, 0, THREE.MathUtils.smoothstep(progress, 0.5, 1))
         : THREE.MathUtils.lerp(opened, 1, THREE.MathUtils.smoothstep(progress, 0, 0.5))
     }
-    flight = { step, start: performance.now(), toPlan, binding }
+    flight = { step, start: performance.now(), toPlan, binding, steppingIn: to.radius < BEHIND_YOU }
   }
 
   function land() {
@@ -375,12 +374,12 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (!event.deltaY || walking) return
 
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1
-    if (!wantFlat()) return goBetween(event, event.deltaY * unit)
+    const pinch = event.ctrlKey ? 8 : 1
+    const push = event.deltaY * unit * pinch
+    if (!wantFlat()) return goBetween(event, push)
     if (!takeOver()) return
 
-    const pinch = event.ctrlKey ? 8 : 1
-    const scale = NOTCH ** (event.deltaY * unit * pinch / 100)
-    zoomPlan(underCursor(event), scale)
+    zoomPlan(underCursor(event), NOTCH ** (push / 100))
     zoomed()
   }
 
@@ -395,7 +394,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   function goBetween(event: WheelEvent, push: number) {
     const now = performance.now()
-    pushed = now - pushedAt > PUSH_RESTS_MS ? push : pushed + push
+    pushed = now - pushedAt > PUSH_RESTS_MS || push * pushed < 0 ? push : pushed + push
     pushedAt = now
     if (Math.abs(pushed) < PUSH || flight?.binding) return
 
@@ -506,8 +505,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     if (locked() && walkAsked === null && !drag) document.exitPointerLock()
     const before = walking
     walking = locked() && walkAsked !== null
-    if (walking && !before) enteredOver = floorUnder()
-    if (before && !walking) followFloor(enteredOver)
+    if (before && !walking) changeFloor(ground)
     notify()
   }
 
@@ -589,11 +587,6 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     standAt(stand)
   }
 
-  function stepIn(room: THREE.Box3) {
-    if (!takeOver()) return
-    standAt(onFoot({ ...whereYouStand(), position: room.clampPoint(target, new THREE.Vector3()) }))
-  }
-
   function stepDown(room: THREE.Box3) {
     if (wantFlat()) {
       const stand = stay ?? middleOfPlan()
@@ -601,7 +594,9 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
       return backDown(onYourFeet ? stand : onFoot(stand))
     }
 
-    if (!takeOver() || isInside()) return
+    if (flight?.steppingIn) return
+    flight = null
+    if (isInside()) return
 
     const way = room.clampPoint(target, new THREE.Vector3()).sub(target).setY(0)
     if (way.length() > OFF_THE_WALLS) way.set(0, 0, 0)
@@ -621,7 +616,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
       plan.zoom = from.zoom * (to.zoom / from.zoom) ** progress
       plan.updateProjectionMatrix()
     }
-    flight = { step, start: performance.now(), toPlan: true, binding: false }
+    flight = { step, start: performance.now(), toPlan: true, binding: false, steppingIn: false }
   }
 
   function overlook(box: THREE.Box3, height: number, { phi, theta }: { phi: number, theta: number }): Around {
@@ -705,7 +700,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function setHeight(height: number) {
-    raiseBy(height - target.y)
+    raiseBy(ground + height - target.y)
     aim()
     notify()
   }
@@ -769,14 +764,13 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     toFloor,
     focus,
     setFlat,
-    height: () => target.y,
+    height: () => target.y - ground,
     place: () => (flat ? planTarget : target).clone(),
     distance: () => flat ? overThePlan().radius : isBehindYou() ? around().radius : 0,
     setDistance,
     isInside,
     isComingDown,
     stepDown,
-    stepIn,
     stepOut,
     walk,
     stopWalking,

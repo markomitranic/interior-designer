@@ -65,7 +65,7 @@ export function Wheel({ className, name, other, stirring, value, marks, onGrab, 
 
   return (
     <div className={`wheel ${className}`} data-awake={arriving || stirring || undefined}>
-      <div className="wheel-said" onWheel={({ deltaY }) => other && (deltaY < 0 ? 'in' : 'out') === other.scroll && other.go()}>
+      <div className="wheel-said" onWheel={({ deltaY }) => other && (other.scroll === 'in' ? deltaY < 0 : deltaY > 0) && other.go()}>
         {other
           ? <button className="wheel-name" title={other.hint} onClick={other.go}><Mouse size={15} strokeWidth={2.2} /> {name}</button>
           : <span className="wheel-name">{name}</span>}

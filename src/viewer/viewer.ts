@@ -60,7 +60,6 @@ export type Described = {
   props?: Props
 }
 
-
 export type Viewpoint = { in: '3D' | 'floor plan', from: THREE.Vector3Tuple, at: THREE.Vector3Tuple, lookingAt: string | null }
 
 const SETTLE_FRAMES = 32
@@ -494,7 +493,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   }
 
   function changeFloor(line: number) {
-    level = storeys.find(storey => storey.line === line)!.level
+    level = storeys.find(storey => storey.line === line)?.level ?? level
     reveal()
   }
 
@@ -939,8 +938,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     level: () => level,
     isLowestFloor: () => level === storeys[0].level,
     isHighestFloor: () => level === storeys.at(-1)!.level,
-    height: () => (navigation.height() - floor()) / EYES,
-    setHeight: (height: number) => navigation.setHeight(floor() + height * EYES),
+    height: () => navigation.height() / EYES,
+    setHeight: (height: number) => navigation.setHeight(height * EYES),
     setFieldOfView: navigation.setFieldOfView,
     frame: () => navigation.frame(bounds()),
     resetCamera: () => navigation.reset(floor()),
@@ -948,7 +947,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setDistance: navigation.setDistance,
     isInside: navigation.isInside,
     standUp: () => navigation.stepDown(room()),
-    stepIn: () => navigation.stepIn(room()),
     stepOut: navigation.stepOut,
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,

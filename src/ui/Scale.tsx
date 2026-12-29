@@ -20,7 +20,7 @@ export function Scale({ session, planning, flat }: { session: Session, planning:
   return (
     <Zoom
       session={session}
-      other={flat ? undefined : { hint: 'Click or scroll in to first person', scroll: 'in', go: session.viewer.stepIn }}
+      other={flat ? undefined : { hint: 'Click or scroll in to first person', scroll: 'in', go: session.viewer.standUp }}
       onGrab={() => { turning.current = true }}
       onLetGo={() => {
         turning.current = false

@@ -420,26 +420,69 @@ const on = (page: Page, name: string) => expect(page.getByRole('button', { name,
 
 const readHeight = async (page: Page) => parseFloat((await page.locator('.height .wheel-value').textContent())!)
 
-test('in first person, rising and sinking take you from floor to floor, and View only when you leave it', async ({ page }) => {
-  const hold = async (key: string, reached: (height: number) => boolean) => {
-    await page.keyboard.down(key)
-    await expect.poll(async () => reached(await readHeight(page)), { intervals: [50] }).toBe(true)
-    await page.keyboard.up(key)
-  }
+async function holdUntil(page: Page, key: string, reached: (height: number) => boolean) {
+  await page.keyboard.down(key)
+  await expect.poll(async () => reached(await readHeight(page)), { intervals: [50] }).toBe(true)
+  await page.keyboard.up(key)
+}
 
+test('in first person, rising and sinking take you from floor to floor', async ({ page }) => {
   await openInView(page, 'Climbing', twoStoreys)
-  await hold('ArrowUp', height => height > 400)
   await leave(page)
+
+  await holdUntil(page, 'ArrowUp', height => height > 250)
+  await holdUntil(page, 'ArrowUp', height => height < 150)
   await on(page, '1st')
 
-  await hold('ArrowDown', height => height > 220)
+  await holdUntil(page, 'ArrowDown', height => height > 220)
   await on(page, 'Ground')
-  await hold('ArrowDown', height => height === 15)
+  await holdUntil(page, 'ArrowDown', height => height === 15)
   await on(page, 'Ground')
+})
 
-  await hold('ArrowUp', height => height > 250)
-  await hold('ArrowUp', height => height < 150)
+test('after climbing in View, the floor plan and back leaves you on that floor at the same height', async ({ page }) => {
+  await openInView(page, 'Climbing in View', twoStoreys)
+  await holdUntil(page, 'ArrowUp', height => height > 250)
+  await holdUntil(page, 'ArrowUp', height => height < 150)
+  const before = await readHeight(page)
+
+  await togglePlan(page)
   await on(page, '1st')
+  await togglePlan(page)
+  await on(page, '1st')
+  expect(await readHeight(page)).toBeCloseTo(before, -1)
+})
+
+test('in View you can sink from upstairs to the ground floor', async ({ page }) => {
+  await openProject(page, 'Sinking in View', { 'scene.ts': twoStoreys }).then(project => project.rendered())
+  await page.getByRole('button', { name: '1st' }).click()
+  await enter(page)
+  await holdUntil(page, 'ArrowDown', height => height > 220)
+  await leave(page)
+  await on(page, 'Ground')
+})
+
+test('View right after stepping out of a room still puts you in first person', async ({ page }) => {
+  const project = await openProject(page, 'Stepping out into View', { 'scene.ts': room }, '3D')
+  await project.rendered()
+  await dismissMovingHint(page)
+  await page.mouse.move(120, 700)
+  await page.mouse.wheel(0, -100)
+  await expect(page.getByRole('slider', { name: 'Your height' })).toHaveCount(1)
+  await page.waitForTimeout(300)
+
+  await page.mouse.wheel(0, 100)
+  await enter(page)
+  await leave(page)
+  await expect(page.getByRole('slider', { name: 'Your height' })).toHaveCount(1)
+})
+
+test('in a low window the wheel leaves the wall buttons clickable', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 })
+  const project = await openProject(page, 'Low window', { 'scene.ts': twoStoreys }, '3D')
+  await project.rendered()
+  await page.getByRole('button', { name: 'Walls down' }).click({ position: { x: 6, y: 17 } })
+  await expect(pickedWalls(page)).toHaveAccessibleName('Walls down')
 })
 
 test('one drag of the wheel goes up a floor and back, and counts from the floor you are on', async ({ page }) => {
