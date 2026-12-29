@@ -950,7 +950,6 @@ export function createViewer(canvas: HTMLCanvasElement) {
     standUp: () => navigation.stepDown(room()),
     stepIn: () => navigation.stepIn(room()),
     stepOut: navigation.stepOut,
-    whereabouts: navigation.whereabouts,
     walk: navigation.walk,
     stopWalking: navigation.stopWalking,
     pauseWalking: navigation.pauseWalking,

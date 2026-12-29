@@ -178,7 +178,7 @@ test('floors use the names the model gives them', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
 })
 
-const place = (page: Page, name: 'Inside' | 'Dollhouse') => page.getByRole('group', { name: 'Where you are' }).getByRole('button', { name })
+const personLabel = (page: Page) => page.getByRole('button', { name: 'First Person' })
 
 test('a project always opens on the ground floor, editing in 3D from above, with the light following the system', async ({ page }) => {
   const project = await openProject(page, 'Opening', { 'scene.ts': house }, '3D')
@@ -189,7 +189,7 @@ test('a project always opens on the ground floor, editing in 3D from above, with
     await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Your AI', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await inPerspective(page, true)
-    await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
     await expect(pickedWalls(page)).toHaveAccessibleName('Dollhouse')
     await page.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
@@ -698,14 +698,12 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   await dismissMovingHint(page)
   const height = page.getByRole('slider', { name: 'Your height' })
   const isInside = async () => {
-    await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('First Person')).toBeVisible()
+    await expect(personLabel(page)).toBeVisible()
     await expect(height).toHaveValue('175')
     await page.waitForTimeout(300)
   }
   const isOut = async () => {
     await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
-    await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'true')
     await page.waitForTimeout(300)
   }
 
@@ -724,19 +722,14 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   await isOut()
 
   await zoomTo(page, 0.3)
-  await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByText('4.5 m', { exact: true })).toBeHidden()
   await page.mouse.wheel(0, 100)
-  await isOut()
-
-  await place(page, 'Inside').click()
-  await isInside()
-  await place(page, 'Dollhouse').click()
   await isOut()
 
   await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' }).click()
   await expect(page.getByTestId('walking')).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveCount(0)
-  await expect(place(page, 'Inside')).toHaveCount(0)
+  await expect(personLabel(page)).toHaveCount(0)
 })
 
 test('the wheel on the left is your height in first person and the distance otherwise, and never swaps while you hold it', async ({ page }) => {
@@ -764,13 +757,14 @@ test('the wheel on the left is your height in first person and the distance othe
   await page.locator('body').press('ArrowUp', { delay: 300 })
   await expect(tall).not.toHaveText('175 cm')
 
-  await place(page, 'Dollhouse').click()
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 100)
   await only(zoom, height)
   await page.waitForTimeout(800)
   await page.locator('body').press('ArrowUp', { delay: 600 })
   await zoomTo(page, 0)
   await expect(tall).toHaveText('175 cm')
-  await place(page, 'Dollhouse').click()
+  await page.mouse.wheel(0, 100)
   await only(zoom, height)
   await togglePlan(page)
   await only(zoom, height)
@@ -828,12 +822,13 @@ test('scrolling over a to-do pin moves the model all the same', async ({ page })
 
   await togglePlan(page)
   await inPerspective(page, true)
-  await place(page, 'Dollhouse').click()
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 100)
   await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
   await page.waitForTimeout(300)
   await pin.hover()
   await page.mouse.wheel(0, -100)
-  await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
+  await expect(personLabel(page)).toHaveCount(1)
 })
 
 test('the wheel wakes when it turns or swaps, and turning your head or walking leaves it asleep', async ({ page }) => {

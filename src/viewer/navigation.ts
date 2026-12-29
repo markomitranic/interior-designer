@@ -408,11 +408,6 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
 
   const isOverTheHouse = () => around().radius > STEP_OUT * 0.95
 
-  function whereabouts() {
-    if (!isBehindYou()) return target.y < ceiling ? 'inside' : null
-    return isOverTheHouse() ? 'dollhouse' : null
-  }
-
   function stepOut() {
     if (flat || flight?.binding) return
     flyTo({ target: target.clone().setY(ground + EYE), radius: STEP_OUT, phi: DOLLHOUSE.phi, theta: around().theta }, { binding: true })
@@ -783,7 +778,6 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     stepDown,
     stepIn,
     stepOut,
-    whereabouts,
     walk,
     stopWalking,
     pauseWalking,

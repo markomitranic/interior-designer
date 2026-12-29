@@ -15,7 +15,6 @@ import { FrameRate } from './FrameRate'
 import { ModeSwitch } from './ModeSwitch'
 import { MovingHint } from './MovingHint'
 import { Pins, TodoHere } from './Pins'
-import { Places } from './Places'
 import { ProjectBar } from './ProjectBar'
 import { Ruler } from './Ruler'
 import { Scale } from './Scale'
@@ -87,7 +86,6 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       <ViewBar session={session} state={state} />
       {state.flat && state.place && <Compass session={session} north={state.place.north} />}
       <Scale session={session} planning={planning} flat={state.flat} />
-      {planning && !state.flat && <Places session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} flat={state.wantFlat} />}
