@@ -420,7 +420,7 @@ const on = (page: Page, name: string) => expect(page.getByRole('button', { name,
 
 const readHeight = async (page: Page) => parseFloat((await page.locator('.height .wheel-value').textContent())!)
 
-test('rising and sinking never change the floor you are on', async ({ page }) => {
+test('in first person, rising and sinking take you from floor to floor, and View only when you leave it', async ({ page }) => {
   const hold = async (key: string, reached: (height: number) => boolean) => {
     await page.keyboard.down(key)
     await expect.poll(async () => reached(await readHeight(page)), { intervals: [50] }).toBe(true)
@@ -428,13 +428,38 @@ test('rising and sinking never change the floor you are on', async ({ page }) =>
   }
 
   await openInView(page, 'Climbing', twoStoreys)
-  await hold('ArrowUp', height => height > 600)
+  await hold('ArrowUp', height => height > 400)
   await leave(page)
+  await on(page, '1st')
+
+  await hold('ArrowDown', height => height > 220)
+  await on(page, 'Ground')
+  await hold('ArrowDown', height => height === 15)
   await on(page, 'Ground')
 
-  await page.getByRole('button', { name: '1st' }).click()
-  await hold('ArrowDown', height => height === 15)
+  await hold('ArrowUp', height => height > 250)
+  await hold('ArrowUp', height => height < 150)
   await on(page, '1st')
+})
+
+test('one drag of the wheel goes up a floor and back, and counts from the floor you are on', async ({ page }) => {
+  await openInView(page, 'Turning through the ceiling', twoStoreys)
+  await leave(page)
+  const ring = (await page.locator('.height .wheel-ring').boundingBox())!
+  const [x, middle] = [ring.x + 20, ring.y + ring.height / 2]
+
+  await page.mouse.move(x, middle)
+  await page.mouse.down()
+  await page.mouse.move(x, middle + 330, { steps: 110 })
+  await on(page, '1st')
+  expect(await readHeight(page)).toBeLessThan(150)
+  await page.mouse.move(x, middle, { steps: 110 })
+  await on(page, 'Ground')
+  expect(Math.abs(await readHeight(page) - 175)).toBeLessThan(15)
+  await page.mouse.move(x, middle - 330, { steps: 110 })
+  await page.mouse.up()
+  await on(page, 'Ground')
+  expect(await readHeight(page)).toBe(15)
 })
 
 test('the height scale turns with a drag, holds on at every figure, and a click leaves it alone', async ({ page }) => {

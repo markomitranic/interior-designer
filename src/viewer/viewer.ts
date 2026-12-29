@@ -192,7 +192,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
   const printedMirrors = createMirrors(renderer, scene)
   const darkroom = createFilm({ renderer, scene, sun, mirrors: printedMirrors, edgeSamples: FULL.edgeSamples, print: printed })
   const arrangedListeners = new Set<(placements: Record<string, Placement>) => void>()
-  const navigation = createNavigation(canvas, event => arrange.claims(event), { house, standable })
+  const navigation = createNavigation(canvas, event => arrange.claims(event), changeFloor, { house, standable })
   const camera = () => navigation.camera()
   const pieces = createPieces()
   const paint = createPaint()
@@ -473,7 +473,7 @@ export function createViewer(canvas: HTMLCanvasElement) {
     aside = createAside(next, everything, recast)
     reveal()
     fit(everything)
-    navigation.setCeiling(ceilingOf(next, storeys.at(-1)!.line))
+    navigation.setFloors(storeys.map(({ line }) => line), ceilingOf(next, storeys.at(-1)!.line))
     if (first) navigation.reset(floor(), false)
 
     return { levels: storeys.map(({ level }) => level), levelNames: levelNames(next), level, decisions, arranged, finishes: paint.finishes(), bentMirrors: bentMirrors(next), place: next.userData.place ?? null }
@@ -491,6 +491,11 @@ export function createViewer(canvas: HTMLCanvasElement) {
       reveal()
       invalidate()
     }
+  }
+
+  function changeFloor(line: number) {
+    level = storeys.find(storey => storey.line === line)!.level
+    reveal()
   }
 
   function setLevel(next: number) {
@@ -932,6 +937,8 @@ export function createViewer(canvas: HTMLCanvasElement) {
     setProps,
     fieldsOf,
     level: () => level,
+    isLowestFloor: () => level === storeys[0].level,
+    isHighestFloor: () => level === storeys.at(-1)!.level,
     height: () => (navigation.height() - floor()) / EYES,
     setHeight: (height: number) => navigation.setHeight(floor() + height * EYES),
     setFieldOfView: navigation.setFieldOfView,

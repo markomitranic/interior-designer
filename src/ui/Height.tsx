@@ -33,8 +33,13 @@ export function Height({ session, other }: { session: Session, other?: Switch })
   }))
 
   function turn(pixels: number) {
-    turned.current = Math.min(Math.max(TOP, height), Math.max(LOWEST, turned.current + pixels / PER_CM))
-    session.viewer.setHeight(held(turned.current) / 100)
+    const { viewer } = session
+    const level = viewer.level()
+    const lowest = viewer.isLowestFloor() ? LOWEST : -Infinity
+    const highest = viewer.isHighestFloor() ? Math.max(TOP, height) : Infinity
+    turned.current = Math.min(highest, Math.max(lowest, turned.current + pixels / PER_CM))
+    viewer.setHeight(held(turned.current) / 100)
+    if (viewer.level() !== level) turned.current = read()
   }
 
   return (

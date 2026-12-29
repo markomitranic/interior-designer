@@ -9,6 +9,7 @@ export const TALL = 1.75
 export const EYES = 0.93
 const EYE = TALL * EYES
 const LOWEST = 0.15 * EYES
+const ROUNDING = 1e-6
 const CLOSEST = 0.05
 const BEHIND_YOU = 0.5
 export const FARTHEST = 100
@@ -99,7 +100,7 @@ export function planCamera(box: THREE.Box3, aspect: number) {
   return camera
 }
 
-export function createNavigation(canvas: HTMLCanvasElement, claims: (event: PointerEvent) => boolean, bounds: { house: () => THREE.Box3, standable: () => THREE.Box3 }) {
+export function createNavigation(canvas: HTMLCanvasElement, claims: (event: PointerEvent) => boolean, changeFloor: (floor: number) => void, bounds: { house: () => THREE.Box3, standable: () => THREE.Box3 }) {
   const perspective = new THREE.PerspectiveCamera(40, 1, 0.05, 2000)
   perspective.position.set(8, 7, 10)
   const target = new THREE.Vector3()
@@ -121,7 +122,9 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   let drag: Drag | null = null
   let flight: Flight | null = null
   let ground = 0
+  let floors = [0]
   let ceiling = Infinity
+  let enteredOver = 0
   let walking = false
   let walkAsked: number | null = null
   let paused = false
@@ -136,6 +139,21 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   const isInside = () => !flat && !flight && !isBehindYou() && target.y < ceiling
   const isComingDown = () => flight?.binding === true && perspective.position.y > ceiling
   const above = () => Math.max(PAN_REACH, target.y - ground)
+
+  const floorUnder = () => floors.findLast(floor => floor + LOWEST <= target.y + ROUNDING) ?? floors[0]
+
+  function followFloor(before: number) {
+    const under = floorUnder()
+    if (walking || under === before || under === ground) return
+    ground = under
+    changeFloor(ground)
+  }
+
+  function raiseBy(rise: number) {
+    const before = floorUnder()
+    raiseTo(target.y + rise)
+    followFloor(before)
+  }
 
   function stayAboveGround() {
     const lowest = ground + LOWEST
@@ -491,7 +509,10 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     paused = false
     if (!locked()) walkAsked = null
     if (locked() && walkAsked === null && !drag) document.exitPointerLock()
+    const before = walking
     walking = locked() && walkAsked !== null
+    if (walking && !before) enteredOver = floorUnder()
+    if (before && !walking) followFloor(enteredOver)
     notify()
   }
 
@@ -538,7 +559,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const speed = (flat ? Math.max(1.2, 0.8 / plan.zoom) : Math.max(above(), around().radius * WALK_SHARE)) * delta
 
     shift(camera, pivot, ahead.multiplyScalar(forward * speed).addScaledVector(right, strafe * speed))
-    if (rise) raiseTo(target.y + rise * RISE_SHARE * above() * delta)
+    if (rise) raiseBy(rise * RISE_SHARE * above() * delta)
 
     if (turn && flat) heading -= turn * TURN_SPEED * delta
     if (turn && !flat) {
@@ -625,7 +646,8 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     notify()
   }
 
-  function setCeiling(top: number) {
+  function setFloors(heights: number[], top: number) {
+    floors = heights
     ceiling = top
   }
 
@@ -688,7 +710,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
   }
 
   function setHeight(height: number) {
-    raiseTo(height)
+    raiseBy(height - target.y)
     aim()
     notify()
   }
@@ -748,7 +770,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     tick,
     frame,
     reset,
-    setCeiling,
+    setFloors,
     toFloor,
     focus,
     setFlat,
