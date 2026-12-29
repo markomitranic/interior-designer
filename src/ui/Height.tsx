@@ -1,54 +1,85 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Session } from '../session/session'
 import { TALL } from '../viewer/viewer'
-import { creatureAt } from './heights'
+import { held, stopAt, stops } from './heights'
+import { useStirring } from './useStirring'
 import './Height.css'
 
 const TOP = 300
-const EVERY = 25
-const NEAR = 32
+const LOWEST = 15
+const NOTCH = 10
+const NOTCHES = 14
+const PER_CM = 1.6
+const RADIUS = 136
+const EDGE = 1.45
+const NEAR = 12
 
-const marks = Array.from({ length: TOP / EVERY + 1 }, (_, index) => TOP - index * EVERY)
+function onTheRing(at: number, height: number): CSSProperties | null {
+  const angle = (height - at) * PER_CM / RADIUS
+  if (Math.abs(angle) > EDGE) return null
+  return {
+    '--near': Math.exp(-(((at - height) / NEAR) ** 2)),
+    transform: `translateY(${Math.sin(angle) * RADIUS}px) scaleY(${Math.cos(angle)})`,
+    opacity: Math.cos(angle),
+  } as CSSProperties
+}
 
 export function Height({ session }: { session: Session }) {
-  const [from, setFrom] = useState<number>()
   const [height, setHeight] = useState(0)
-  const placed = Math.min(TOP, Math.max(0, height))
-
-  const creature = creatureAt(height)
+  const changing = useStirring(session.viewer.onCameraChange, () => Math.round(session.viewer.height() * 100))
+  const turned = useRef<number | null>(null)
+  const stop = stopAt(height)
+  const middle = Math.round(height / NOTCH)
+  const notches = Array.from({ length: NOTCHES * 2 + 1 }, (_, index) => (middle + index - NOTCHES) * NOTCH).filter(at => at >= 0)
 
   useEffect(() => {
-    const read = () => setHeight(Math.round(session.viewer.height(from) * 100))
+    const read = () => setHeight(Math.round(session.viewer.height() * 100))
     read()
     return session.viewer.onCameraChange(read)
-  }, [session, from])
+  }, [session])
+
+  function grab(event: PointerEvent<HTMLElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId)
+    turned.current = height
+  }
+
+  function drag(event: PointerEvent<HTMLElement>) {
+    if (turned.current === null || !event.movementY) return
+    turned.current = Math.min(Math.max(TOP, height), Math.max(LOWEST, turned.current + event.movementY / PER_CM))
+    session.viewer.setHeight(held(turned.current) / 100)
+  }
+
+  const letGo = () => { turned.current = null }
 
   return (
-    <div className="height" title="Double-click for 175 cm">
-      {marks.map(mark => (
-        <i key={mark} className={mark === TALL * 100 ? 'eye' : undefined} style={{ '--near': Math.exp(-(((mark - placed) / NEAR) ** 2)) } as CSSProperties} />
-      ))}
-      <output style={{ top: `${(1 - placed / TOP) * 100}%` }}>
+    <div className="height" data-changing={changing || undefined}>
+      <output>
         {height} cm
-        {creature && <img src={creature.picture} alt={creature.name} />}
+        {stop && <img src={stop.picture} alt={stop.name} />}
       </output>
+      <div className="height-ring" onPointerDown={grab} onPointerMove={drag} onLostPointerCapture={letGo}>
+        <div className="height-stops">
+          {stops.map(({ name, height: at, picture }) => {
+            const style = onTheRing(at, height)
+            return style && <img key={name} src={picture} alt="" draggable={false} style={style} />
+          })}
+        </div>
+        {notches.map(at => {
+          const style = onTheRing(at, height)
+          return style && <i key={at} style={style} />
+        })}
+        {stops.map(({ height: at }) => {
+          const style = onTheRing(at, height)
+          return style && <i key={`stop ${at}`} className={at === TALL * 100 ? 'stop eye' : 'stop'} style={style} />
+        })}
+      </div>
       <input
         type="range"
         aria-label="Your height"
-        value={placed}
+        value={Math.min(TOP, Math.max(0, height))}
         min={0}
         max={TOP}
-        step={5}
-        onChange={event => session.viewer.setHeight(event.target.valueAsNumber / 100, from)}
-        onDoubleClick={() => session.viewer.setHeight(TALL)}
-        onPointerDown={event => {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          setFrom(session.viewer.level())
-        }}
-        onLostPointerCapture={event => {
-          event.currentTarget.blur()
-          setFrom(undefined)
-        }}
+        onChange={event => session.viewer.setHeight(event.target.valueAsNumber / 100)}
       />
     </div>
   )

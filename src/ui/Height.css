@@ -2,33 +2,18 @@
   position: absolute;
   top: 50%;
   left: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   width: 64px;
-  height: 216px;
+  height: 280px;
   transform: translateY(-50%);
-  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
   animation: fade 0.3s var(--ease);
-}
-
-.height i {
-  width: calc(14px + 34px * var(--near));
-  height: 3px;
-  margin: -1.5px 0;
-  border-radius: 0 2px 2px 0;
-  background: #fff;
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
-  opacity: calc(0.6 + 0.4 * var(--near));
-}
-
-.height i.eye {
-  background: var(--accent);
 }
 
 .height output {
   position: absolute;
-  left: 58px;
+  top: 50%;
+  left: 30px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -41,7 +26,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   transform: translateY(-50%);
-  pointer-events: none;
+  transition: left 0.2s var(--ease);
 }
 
 .height output img {
@@ -54,27 +39,100 @@
   }
 }
 
+.height-ring {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44px;
+  overflow: hidden;
+  border-radius: 0 7px 7px 0;
+  cursor: ns-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.height-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(#050607, #1f2224 14%, #3b3f42 38%, #45494c 50%, #35393c 62%, #1c1f21 86%, #040505);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
+}
+
+.height-ring::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  right: 0;
+  width: 7px;
+  height: 2px;
+  background: #ff7a45;
+}
+
+.height-ring::before,
+.height-ring::after,
+.height-stops {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.height-stops img {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 17px;
+  width: 18px;
+  height: 16px;
+  object-fit: contain;
+  filter: invert(1);
+}
+
+.height-ring i {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 0;
+  width: 7px;
+  height: 2px;
+  border-radius: 0 2px 2px 0;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.height-ring i.stop {
+  top: calc(50% - 1.5px);
+  width: calc(12px + 10px * var(--near));
+  height: 3px;
+  transition: width 0.2s;
+}
+
+.height-ring i.eye {
+  background: var(--accent);
+}
+
 .height input {
   position: absolute;
-  inset: -8px 0;
-  width: 100%;
-  height: calc(100% + 16px);
+  inset: 0 auto 0 0;
+  width: 44px;
+  height: 100%;
   margin: 0;
   opacity: 0;
-  cursor: ns-resize;
+  pointer-events: none;
   writing-mode: vertical-lr;
   direction: rtl;
-  appearance: none;
-  -webkit-appearance: none;
 }
 
-.height input::-webkit-slider-thumb {
-  width: 64px;
-  height: 16px;
-  appearance: none;
-  -webkit-appearance: none;
-}
+.height:is([data-changing], :hover, :has(:focus-visible)) {
+  output {
+    left: 52px;
+  }
 
-.height:has(:focus-visible) output {
-  outline: 2px solid var(--accent);
+  .height-ring::before,
+  .height-ring::after,
+  .height-stops {
+    opacity: 1;
+    transition-duration: 0.12s;
+  }
+
+  .height-ring i.stop {
+    width: 12px;
+  }
 }

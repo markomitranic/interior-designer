@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { clickCentre, dismissMovingHint, inPerspective, lockPointerInPage, middleOfPicture, middleOfScreen, note, openProject, pickWalls, pickedWalls, scene, lookFromAbove, togglePlan, standInside, type Project } from './folder'
+import { clickCentre, dismissMovingHint, inPerspective, lockPointerInPage, middleOfPicture, middleOfScreen, note, openProject, pickWalls, pickedWalls, scene, lookFromAbove, togglePlan, standInside, zoomTo, type Project } from './folder'
 
 const room = scene(`
 const plaster = new THREE.MeshStandardMaterial()
@@ -178,6 +178,8 @@ test('floors use the names the model gives them', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ground' })).toBeVisible()
 })
 
+const place = (page: Page, name: 'Inside' | 'Dollhouse') => page.getByRole('group', { name: 'Where you are' }).getByRole('button', { name })
+
 test('a project always opens on the ground floor, editing in 3D from above, with the light following the system', async ({ page }) => {
   const project = await openProject(page, 'Opening', { 'scene.ts': house }, '3D')
   await project.rendered()
@@ -187,7 +189,7 @@ test('a project always opens on the ground floor, editing in 3D from above, with
     await expect(page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Your AI', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await inPerspective(page, true)
-    await expect(page.getByRole('img', { name: 'You are here' })).toBeVisible()
+    await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'true')
     await expect(pickedWalls(page)).toHaveAccessibleName('Dollhouse')
     await page.getByRole('button', { name: 'Camera', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
@@ -690,67 +692,94 @@ test('looking straight down at your feet lays the floor plan out around you, but
   await inPerspective(page, true)
 })
 
-test('scrolling in 3D backs you away from your body and into your eyes again, and shows where you stand', async ({ page }) => {
-  const project = await openProject(page, 'Backing away', { 'scene.ts': house }, '3D')
+test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever the distance was before', async ({ page }) => {
+  const project = await openProject(page, 'Stepping out', { 'scene.ts': house }, '3D')
   await project.rendered()
   await dismissMovingHint(page)
-  const you = page.getByRole('img', { name: 'You are here' })
   const height = page.getByRole('slider', { name: 'Your height' })
-  await expect(you).toBeVisible()
+  const isInside = async () => {
+    await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('First person')).toBeVisible()
+    await expect(height).toHaveValue('175')
+    await page.waitForTimeout(300)
+  }
+  const isOut = async () => {
+    await expect(page.getByText('4.5 m away')).toBeVisible()
+    await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(300)
+  }
 
+  await isOut()
   await page.mouse.move(400, 400)
-  const opened = await zoomOf(page)
-  await page.mouse.wheel(0, 300)
-  await expect.poll(() => zoomOf(page)).toBeGreaterThan(opened)
-  for (let notch = 0; notch < 25; notch++) await page.mouse.wheel(0, -100)
-  await expect.poll(() => zoomOf(page)).toBe(0)
-  await expect(you).toBeHidden()
-  await expect(page.getByText('Your eyes')).toBeVisible()
-
+  await page.mouse.wheel(0, -100)
+  await isInside()
   await page.mouse.wheel(0, 100)
-  await expect(you).toBeVisible()
-  await expect(height).toHaveValue('175')
+  await isOut()
+
+  await zoomTo(page, 0.6)
+  await expect(page.getByText('4.5 m away')).toBeHidden()
+  await page.mouse.wheel(0, -100)
+  await isInside()
+  await page.mouse.wheel(0, 100)
+  await isOut()
+
+  await zoomTo(page, 0.3)
+  await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'false')
+  await page.mouse.wheel(0, 100)
+  await isOut()
+
+  await place(page, 'Inside').click()
+  await isInside()
+  await place(page, 'Dollhouse').click()
+  await isOut()
 
   await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'View' }).click()
   await expect(page.getByTestId('walking')).toBeVisible()
-  await expect(you).toBeHidden()
   await expect(page.getByRole('slider', { name: 'Zoom' })).toHaveCount(0)
+  await expect(place(page, 'Inside')).toHaveCount(0)
 })
 
-test('only zooming wakes the zoom scale and shows your figure, walking lights the ring at your feet, and turning wakes nothing', async ({ page }) => {
+test('scrolling over a to-do pin moves the model all the same', async ({ page }) => {
+  const project = await openProject(page, 'Scrolling on a pin', { 'scene.ts': house })
+  await project.rendered()
+  await dismissMovingHint(page)
+  await project.fill(note('a', 'Corner', { at: [1, 1, -1.5], object: null }))
+  const pin = page.getByRole('button', { name: 'To-do 1', exact: true })
+
+  await pin.hover()
+  const plan = await zoomOf(page)
+  await page.mouse.wheel(0, -300)
+  await expect.poll(() => zoomOf(page)).toBeLessThan(plan)
+
+  await togglePlan(page)
+  await inPerspective(page, true)
+  await place(page, 'Dollhouse').click()
+  await expect(page.getByText('4.5 m away')).toBeVisible()
+  await page.waitForTimeout(300)
+  await pin.hover()
+  await page.mouse.wheel(0, -100)
+  await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('only the zoom scale wakes itself, and turning, walking or stepping in leaves it asleep', async ({ page }) => {
   await lockPointerInPage(page)
   const project = await openProject(page, 'Waking up', { 'scene.ts': house }, '3D')
   await project.rendered()
   await dismissMovingHint(page)
-  const opacity = (part: string) => page.locator(part).evaluate(element => Number(getComputedStyle(element).opacity))
-  const awake = async () => ({
-    scale: await opacity('.zoom-numbers') > 0.5,
-    figure: await opacity('.you-body') > 0.5,
-    ring: await opacity('.you svg') > 0.8,
-  })
-  const asleep = { scale: false, figure: false, ring: false }
-  await expect.poll(awake).toEqual(asleep)
-  expect(await opacity('.you svg')).toBeGreaterThan(0.3)
+  const awake = () => page.locator('.zoom-numbers').evaluate(element => Number(getComputedStyle(element).opacity) > 0.5)
+  await expect.poll(awake).toBe(false)
 
   await page.mouse.move(300, 400)
   await page.mouse.down()
   await page.mouse.move(420, 400, { steps: 12 })
-  await page.waitForTimeout(500)
-  expect(await awake()).toEqual(asleep)
   await page.mouse.up()
+  await page.keyboard.press('w', { delay: 200 })
+  await page.mouse.wheel(0, -100)
+  await page.waitForTimeout(500)
+  expect(await awake()).toBe(false)
 
-  await page.keyboard.down('w')
-  await expect.poll(awake).toEqual({ ...asleep, ring: true })
-  await page.keyboard.up('w')
-  await expect.poll(awake).toEqual(asleep)
-
-  await page.mouse.wheel(0, 200)
-  await expect.poll(awake).toEqual({ scale: true, figure: true, ring: true })
-  await expect.poll(awake).toEqual(asleep)
-
-  await togglePlan(page)
-  await expect(page.locator('.you')).toHaveCount(0)
-  expect(await opacity('.zoom-numbers')).toBe(0)
+  await zoomTo(page, 0.5)
+  await expect.poll(awake).toBe(true)
 })
 
 test('zoomed all the way in, a drag turns your head and leaves you where you stand', async ({ page }) => {

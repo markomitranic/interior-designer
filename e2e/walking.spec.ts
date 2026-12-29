@@ -312,16 +312,11 @@ export default new THREE.Group().add(floor, shelf)
   }).toPass({ timeout: 8_000 })
 
   const like = (creature: string) => expect(page.getByRole('img', { name: creature, exact: true })).toBeVisible()
-  await like('Man')
-  await height.fill('165')
   await like('Woman')
-  await height.fill('30')
-  await like('Corgi')
-
-  await height.fill('80')
-  await like('Chair')
-  await height.fill('20')
-  await like('Robot vacuum')
+  for (const [tall, name] of [['200', 'Man'], ['130', 'Sitting on a chair'], ['100', 'Sitting on a couch'], ['40', 'Corgi'], ['15', 'Robot vacuum']]) {
+    await height.fill(tall)
+    await like(name)
+  }
 
   await height.fill('50')
   await expect(page.locator('.height output')).toHaveText('50 cm')
@@ -425,7 +420,7 @@ const on = (page: Page, name: string) => expect(page.getByRole('button', { name,
 
 const readHeight = async (page: Page) => parseFloat((await page.locator('.height output').textContent())!)
 
-test('rising past the next floor takes you there, and sinking through it takes you back down to the ground', async ({ page }) => {
+test('rising and sinking never change the floor you are on', async ({ page }) => {
   const hold = async (key: string, reached: (height: number) => boolean) => {
     await page.keyboard.down(key)
     await expect.poll(async () => reached(await readHeight(page)), { intervals: [50] }).toBe(true)
@@ -433,41 +428,37 @@ test('rising past the next floor takes you there, and sinking through it takes y
   }
 
   await openInView(page, 'Climbing', twoStoreys)
-  await hold('ArrowUp', height => height < 150)
-  await hold('ArrowUp', height => height > 350)
-  await hold('ArrowDown', height => height < 200)
+  await hold('ArrowUp', height => height > 600)
   await leave(page)
-  await on(page, '1st')
+  await on(page, 'Ground')
 
-  await hold('ArrowDown', height => height > 220)
-  await on(page, 'Ground')
+  await page.getByRole('button', { name: '1st' }).click()
   await hold('ArrowDown', height => height === 15)
-  await on(page, 'Ground')
+  await on(page, '1st')
 })
 
-test('one drag of the height scale goes up a floor and back, and counts from the new floor once you let go', async ({ page }) => {
-  await openInView(page, 'Dragging up', twoStoreys)
+test('the height scale turns with a drag, holds on at every figure, and a click leaves it alone', async ({ page }) => {
+  await openInView(page, 'Turning the scale', room)
   await leave(page)
-  const scale = (await page.getByRole('slider', { name: 'Your height' }).boundingBox())!
-  const [x, top, bottom] = [scale.x + 10, scale.y + 6, scale.y + scale.height - 6]
-  const start = scale.y + scale.height * 0.42
+  const ring = (await page.locator('.height-ring').boundingBox())!
+  const [x, middle] = [ring.x + 20, ring.y + ring.height / 2]
+  const turn = async (by: number, seen: number[] = []) => {
+    await page.mouse.move(x, middle)
+    await page.mouse.down()
+    for (let moved = 1; moved <= Math.abs(by); moved++) {
+      await page.mouse.move(x, middle + Math.sign(by) * moved)
+      seen.push(await readHeight(page))
+    }
+    await page.mouse.up()
+    return seen
+  }
 
-  await page.mouse.move(x, start)
-  await page.mouse.down()
-  await page.mouse.move(x, top - 30, { steps: 8 })
-  await on(page, '1st')
-  expect(await readHeight(page)).toBe(300)
-  await page.mouse.move(x, start, { steps: 8 })
-  await on(page, 'Ground')
-  await page.mouse.move(x, top - 30, { steps: 8 })
-  await page.mouse.up()
-  await on(page, '1st')
-  await expect.poll(() => readHeight(page)).toBe(20)
+  for (const y of [ring.y + 10, middle, ring.y + ring.height - 10]) await page.mouse.click(x, y)
+  expect(await readHeight(page)).toBe(175)
 
-  await page.mouse.move(x, start)
-  await page.mouse.down()
-  await page.mouse.move(x, bottom + 30, { steps: 8 })
-  await page.mouse.up()
-  await on(page, 'Ground')
-  await expect.poll(() => readHeight(page)).toBeGreaterThan(250)
+  const seen = [...await turn(90), ...await turn(-390)]
+  for (const height of [200, 175, 130, 100, 40, 15]) expect(seen.filter(at => at === height).length).toBeGreaterThan(8)
+  for (const [index, height] of seen.entries()) if (index) expect(Math.abs(height - seen[index - 1])).toBeLessThanOrEqual(2)
+  expect(await readHeight(page)).toBe(15)
+  expect(await page.evaluate(() => String(getSelection()))).toBe('')
 })

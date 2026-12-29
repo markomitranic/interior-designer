@@ -2,7 +2,7 @@ import './Keys.css'
 
 export const lookingAround = [
   ['Drag', 'Look around. In the floor plan, sideways turns it and up tilts it into 3D. In 3D, looking straight down lays it flat'],
-  ['Scroll', 'Zoom. In 3D you back away from your body, and all the way in you look through its eyes'],
+  ['Scroll', 'Zoom the floor plan. In 3D, one scroll steps in where you point, and one steps back out'],
   ['Right-drag', 'Pan'],
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],

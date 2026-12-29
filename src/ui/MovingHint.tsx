@@ -43,7 +43,7 @@ export function MovingHint({ writing, flat }: { writing: boolean, flat: boolean 
         </div>
         <div>
           <dt><ZoomIn strokeWidth={1.5} /></dt>
-          <dd>Scroll to zoom</dd>
+          <dd>{flat ? 'Scroll to zoom' : 'Scroll in or out'}</dd>
         </div>
         {!flat && (
           <div>

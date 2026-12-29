@@ -12,6 +12,8 @@ const EDGE = 1.45
 const RADIUS = 136
 const DRAG_WIDTH = 480
 const NEAR = 0.03
+const NEAREST = 0.5
+const NOTCH = 1.25
 
 const shareOf = (distance: number) => Math.log1p(distance) / Math.log1p(FARTHEST)
 const distanceAt = (share: number) => Math.expm1(share * Math.log1p(FARTHEST))
@@ -52,13 +54,15 @@ export function Zoom({ session, flat }: { session: Session, flat: boolean }) {
 
   const letGo = () => { twist.current = null }
 
-  const scroll = ({ nativeEvent }: Wheel) => document.querySelector('.stage')?.dispatchEvent(new WheelEvent('wheel', nativeEvent))
+  function scroll({ deltaY }: Wheel) {
+    session.viewer.setDistance(Math.max(distance, NEAREST) * NOTCH ** (deltaY / 100))
+  }
 
   const eyes = onTheRing(0, share)
 
   return (
     <div className="zoom" data-zooming={zooming || undefined}>
-      <span className="zoom-said">{distance ? `${metres(distance)} m ${flat ? 'up' : 'away'}` : <><Eye size={15} /> Your eyes</>}</span>
+      <span className="zoom-said" data-first-person={!distance || undefined}>{distance ? `${metres(distance)} m ${flat ? 'up' : 'away'}` : <><Eye size={18} /> First person</>}</span>
       <div className="zoom-ring" onPointerDown={grab} onPointerMove={drag} onLostPointerCapture={letGo} onWheel={scroll}>
         <div className="zoom-numbers">
           {eyes && <span style={eyes}><Eye size={14} strokeWidth={2.4} /></span>}
@@ -75,7 +79,7 @@ export function Zoom({ session, flat }: { session: Session, flat: boolean }) {
       <input
         type="range"
         aria-label="Zoom"
-        aria-valuetext={distance ? `${metres(distance)} m away` : 'Your eyes'}
+        aria-valuetext={distance ? `${metres(distance)} m away` : 'First person'}
         value={share}
         min={0}
         max={1}

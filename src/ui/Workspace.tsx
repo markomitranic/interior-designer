@@ -16,6 +16,7 @@ import { Height } from './Height'
 import { ModeSwitch } from './ModeSwitch'
 import { MovingHint } from './MovingHint'
 import { Pins, TodoHere } from './Pins'
+import { Places } from './Places'
 import { ProjectBar } from './ProjectBar'
 import { Ruler } from './Ruler'
 import { Sidebar } from './Sidebar'
@@ -27,7 +28,6 @@ import { useAnswers } from './Todos'
 import { useDrops } from './useDrops'
 import { ViewBar } from './ViewBar'
 import { Walking } from './Walking'
-import { You } from './You'
 import { Zoom } from './Zoom'
 import './Workspace.css'
 
@@ -76,7 +76,6 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
     <div className={`overlays tool-${tool} ${tool === 'measure' && state.ruler?.from ? 'stretching' : ''} ${viewing ? 'walking' : ''} ${state.building ? 'building' : ''} ${state.drawing ? 'drawing' : ''}`}>
       {planning && <Guides session={session} writing={isWritingInModel(state)} />}
       {planning && <Clashes session={session} />}
-      {planning && !state.wantFlat && state.updatedAt && <You session={session} />}
       <TodoHere session={session} state={state} />
       {state.drawing && <Drawing session={session} />}
       <Pins session={session} state={state} demo={project.demo} />
@@ -90,6 +89,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.flat && state.place && <Compass session={session} north={state.place.north} />}
       {!state.flat && <Height session={session} />}
       {planning && <Zoom session={session} flat={state.flat} />}
+      {planning && !state.flat && <Places session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}
       {planning && state.updatedAt && <MovingHint writing={isWritingInModel(state)} flat={state.wantFlat} />}

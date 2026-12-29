@@ -1,5 +1,5 @@
 import { MapPinPlus, X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type WheelEvent as Wheel } from 'react'
 import { inTodoPanel, isWritingInModel, openTodoIn, type Session, type SessionState } from '../session/session'
 import { activeIn, type Spot } from '../studio/todos'
 import { AnswerBox } from './AnswerBox'
@@ -30,6 +30,10 @@ function Pin({ session, spot, beside = 0, className, children }: PinProps) {
   return <div ref={element} className={className}>{children}</div>
 }
 
+const scrollTheModel = ({ nativeEvent }: Wheel) => {
+  document.querySelector('.stage')?.dispatchEvent(new WheelEvent('wheel', nativeEvent))
+}
+
 export function Pins({ session, state, demo }: { session: Session, state: SessionState, demo: boolean }) {
   const roofed = state.walls === 'roof' && !state.inside
   const inPanel = inTodoPanel(state)
@@ -44,7 +48,7 @@ export function Pins({ session, state, demo }: { session: Session, state: Sessio
 
         return (
           <Pin key={todo.id} session={session} spot={todo.pin} beside={beside} className={`pin ${todo.state} ${open ? 'open' : ''}`}>
-            <button className="plate pin-dot" onClick={() => open ? session.closeTodo() : session.openTodo(todo.id)} aria-label={`To-do ${index + 1}`}>
+            <button className="plate pin-dot" onWheel={scrollTheModel} onClick={() => open ? session.closeTodo() : session.openTodo(todo.id)} aria-label={`To-do ${index + 1}`}>
               {index + 1}
             </button>
 
@@ -58,7 +62,7 @@ export function Pins({ session, state, demo }: { session: Session, state: Sessio
                 <AnswerBox session={session} state={state} todo={todo} decisions={decisionsOf(todo, state)} demo={demo} />
               </section>
             ) : !open && (
-              <div className="pin-card glass">
+              <div className="pin-card glass" onWheel={scrollTheModel}>
                 <p>{summary(todo.messages.at(-1)!)}</p>
                 <small>{[todo.doing || labels[todo.state], ago(todo.messages.at(-1)!.sentAt)].join(' · ')}</small>
               </div>

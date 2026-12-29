@@ -1,24 +1,26 @@
 import chair from './chair.svg'
 import corgi from './corgi.svg'
+import couch from './couch.svg'
 import man from './man.svg'
 import robot from './robot.svg'
 import woman from './woman.svg'
 
-const CLOSE = 10
+const HOLDS = 5
 
-const creatures = [
-  { name: 'Robot vacuum', tall: 15, picture: robot },
-  { name: 'Corgi', tall: 30, picture: corgi },
-  { name: 'Chair', tall: 80, picture: chair },
-  { name: 'Woman', tall: 168, picture: woman },
-  { name: 'Man', tall: 181, picture: man },
+export const stops = [
+  { name: 'Robot vacuum', height: 15, picture: robot },
+  { name: 'Corgi', height: 40, picture: corgi },
+  { name: 'Sitting on a couch', height: 100, picture: couch },
+  { name: 'Sitting on a chair', height: 130, picture: chair },
+  { name: 'Woman', height: 175, picture: woman },
+  { name: 'Man', height: 200, picture: man },
 ]
 
-const nearest = (height: number) => creatures.toSorted((a, b) => Math.abs(a.tall - height) - Math.abs(b.tall - height))[0]
+export const stopAt = (height: number) => stops.find(stop => Math.abs(stop.height - height) <= HOLDS)
 
-export function creatureAt(height: number) {
-  const creature = nearest(height)
-  return Math.abs(creature.tall - height) <= CLOSE ? creature : undefined
+export function held(turned: number) {
+  const near = stops.find(stop => Math.abs(stop.height - turned) < HOLDS * 2)
+  if (!near) return turned
+  const past = turned - near.height
+  return near.height + Math.sign(past) * Math.max(0, Math.abs(past) - HOLDS) * 2
 }
-
-export const bodyAt = (height: number) => nearest(height).picture
