@@ -133,10 +133,10 @@ export const dismissMovingHint = (page: Page) => page.getByRole('button', { name
 export const zoomTo = (page: Page, share: number) => page.getByRole('slider', { name: 'Zoom' }).fill(String(share))
 
 export async function standInside(page: Page) {
-  await zoomTo(page, 0.12)
+  await zoomTo(page, 0.15)
   await togglePlan(page)
   await zoomTo(page, 0)
-  await page.getByRole('slider', { name: 'Zoom' }).blur()
+  await page.getByRole('slider', { name: 'Your height' }).waitFor()
 }
 
 export async function togglePlan(page: Page) {

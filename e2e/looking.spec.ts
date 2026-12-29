@@ -363,14 +363,14 @@ export default foundations
 `),
   })
   await project.rendered()
-  const height = page.locator('.height output')
+  const height = page.locator('.height .wheel-value')
 
-  await togglePlan(page)
-  await expect(height).toHaveText('175 cm')
-  await page.keyboard.press('f')
+  await standInside(page)
   await expect(height).toHaveText('175 cm')
   await page.getByRole('slider', { name: 'Your height' }).fill('30')
   await page.keyboard.press('r')
+  await page.waitForTimeout(800)
+  await zoomTo(page, 0)
   await expect(height).toHaveText('175 cm')
 })
 
@@ -699,12 +699,12 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   const height = page.getByRole('slider', { name: 'Your height' })
   const isInside = async () => {
     await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('First person')).toBeVisible()
+    await expect(page.getByText('First Person')).toBeVisible()
     await expect(height).toHaveValue('175')
     await page.waitForTimeout(300)
   }
   const isOut = async () => {
-    await expect(page.getByText('4.5 m away')).toBeVisible()
+    await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
     await expect(place(page, 'Dollhouse')).toHaveAttribute('aria-pressed', 'true')
     await page.waitForTimeout(300)
   }
@@ -717,7 +717,7 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   await isOut()
 
   await zoomTo(page, 0.6)
-  await expect(page.getByText('4.5 m away')).toBeHidden()
+  await expect(page.getByText('4.5 m', { exact: true })).toBeHidden()
   await page.mouse.wheel(0, -100)
   await isInside()
   await page.mouse.wheel(0, 100)
@@ -739,6 +739,81 @@ test('one scroll in 3D steps inside, and one steps back out to 4.5 m, whatever t
   await expect(place(page, 'Inside')).toHaveCount(0)
 })
 
+test('the wheel on the left is your height in first person and the distance otherwise, and never swaps while you hold it', async ({ page }) => {
+  await lockPointerInPage(page)
+  const project = await openProject(page, 'One wheel', { 'scene.ts': house }, '3D')
+  await project.rendered()
+  await dismissMovingHint(page)
+  const zoom = page.getByRole('slider', { name: 'Zoom' })
+  const height = page.getByRole('slider', { name: 'Your height' })
+  const only = async (shown: typeof zoom, hidden: typeof zoom) => {
+    await expect(shown).toHaveCount(1)
+    await expect(hidden).toHaveCount(0)
+  }
+
+  await only(zoom, height)
+  const ring = (await page.locator('.wheel-ring').boundingBox())!
+  await page.mouse.move(ring.x + 20, 400)
+  await page.mouse.down()
+  await page.mouse.move(ring.x + 20, 100, { steps: 20 })
+  await expect(page.getByText('0 m', { exact: true })).toBeVisible()
+  await only(zoom, height)
+  await page.mouse.up()
+  await only(height, zoom)
+  const tall = page.locator('.height .wheel-value')
+  await page.locator('body').press('ArrowUp', { delay: 300 })
+  await expect(tall).not.toHaveText('175 cm')
+
+  await place(page, 'Dollhouse').click()
+  await only(zoom, height)
+  await page.waitForTimeout(800)
+  await page.locator('body').press('ArrowUp', { delay: 600 })
+  await zoomTo(page, 0)
+  await expect(tall).toHaveText('175 cm')
+  await place(page, 'Dollhouse').click()
+  await only(zoom, height)
+  await togglePlan(page)
+  await only(zoom, height)
+})
+
+test('the label on the wheel switches between first person and the dollhouse, with a click or a scroll', async ({ page }) => {
+  const project = await openProject(page, 'Switching', { 'scene.ts': house }, '3D')
+  await project.rendered()
+  await dismissMovingHint(page)
+  const distance = page.getByRole('button', { name: 'Camera Distance' })
+  const person = page.getByRole('button', { name: 'First Person' })
+  const ring = (await page.locator('.wheel-ring').boundingBox())!
+
+  await page.waitForTimeout(2000)
+  await page.mouse.move(ring.x + 20, ring.y + ring.height / 2)
+  await page.waitForTimeout(400)
+  const label = (await distance.boundingBox())!
+  await page.mouse.move(label.x + 40, label.y + label.height / 2, { steps: 15 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(person).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(distance).toBeVisible()
+  await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
+
+  await page.waitForTimeout(300)
+  await page.mouse.wheel(0, 100)
+  await page.waitForTimeout(800)
+  await expect(distance).toBeVisible()
+  await page.mouse.wheel(0, -100)
+  await expect(person).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.mouse.wheel(0, 100)
+  await expect(distance).toBeVisible()
+
+  await page.waitForTimeout(800)
+  await togglePlan(page)
+  await expect(page.getByText('Camera Distance')).toHaveCount(1)
+  await expect(distance).toHaveCount(0)
+})
+
 test('scrolling over a to-do pin moves the model all the same', async ({ page }) => {
   const project = await openProject(page, 'Scrolling on a pin', { 'scene.ts': house })
   await project.rendered()
@@ -754,19 +829,20 @@ test('scrolling over a to-do pin moves the model all the same', async ({ page })
   await togglePlan(page)
   await inPerspective(page, true)
   await place(page, 'Dollhouse').click()
-  await expect(page.getByText('4.5 m away')).toBeVisible()
+  await expect(page.getByText('4.5 m', { exact: true })).toBeVisible()
   await page.waitForTimeout(300)
   await pin.hover()
   await page.mouse.wheel(0, -100)
   await expect(place(page, 'Inside')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('only the zoom scale wakes itself, and turning, walking or stepping in leaves it asleep', async ({ page }) => {
+test('the wheel wakes when it turns or swaps, and turning your head or walking leaves it asleep', async ({ page }) => {
   await lockPointerInPage(page)
   const project = await openProject(page, 'Waking up', { 'scene.ts': house }, '3D')
   await project.rendered()
   await dismissMovingHint(page)
-  const awake = () => page.locator('.zoom-numbers').evaluate(element => Number(getComputedStyle(element).opacity) > 0.5)
+  const shows = (part: string) => page.locator(part).evaluate(element => Number(getComputedStyle(element).opacity) > 0.5)
+  const awake = async () => await shows('.wheel-engraved') && await shows('.wheel-name')
   await expect.poll(awake).toBe(false)
 
   await page.mouse.move(300, 400)
@@ -774,12 +850,18 @@ test('only the zoom scale wakes itself, and turning, walking or stepping in leav
   await page.mouse.move(420, 400, { steps: 12 })
   await page.mouse.up()
   await page.keyboard.press('w', { delay: 200 })
-  await page.mouse.wheel(0, -100)
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(400)
   expect(await awake()).toBe(false)
 
   await zoomTo(page, 0.5)
   await expect.poll(awake).toBe(true)
+  await page.getByRole('slider', { name: 'Zoom' }).blur()
+  await expect.poll(awake).toBe(false)
+
+  await page.mouse.wheel(0, -100)
+  await expect(page.getByRole('slider', { name: 'Your height' })).toHaveCount(1)
+  await expect.poll(awake).toBe(true)
+  await expect.poll(awake).toBe(false)
 })
 
 test('zoomed all the way in, a drag turns your head and leaves you where you stand', async ({ page }) => {

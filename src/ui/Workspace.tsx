@@ -12,13 +12,13 @@ import { DemoNotice, useSaveDemo } from './SaveDemo'
 import { EditingBanner } from './EditingBanner'
 import { ErrorSheet } from './ErrorSheet'
 import { FrameRate } from './FrameRate'
-import { Height } from './Height'
 import { ModeSwitch } from './ModeSwitch'
 import { MovingHint } from './MovingHint'
 import { Pins, TodoHere } from './Pins'
 import { Places } from './Places'
 import { ProjectBar } from './ProjectBar'
 import { Ruler } from './Ruler'
+import { Scale } from './Scale'
 import { Sidebar } from './Sidebar'
 import { useShortcuts } from './shortcuts'
 import { TakePicture } from './TakePicture'
@@ -28,7 +28,6 @@ import { useAnswers } from './Todos'
 import { useDrops } from './useDrops'
 import { ViewBar } from './ViewBar'
 import { Walking } from './Walking'
-import { Zoom } from './Zoom'
 import './Workspace.css'
 
 type Props = { project: Opened, onOpen: (opened: Opened) => void, onLeave: () => void }
@@ -87,8 +86,7 @@ function Overlays({ session, project, onOpen, onLeave }: OverlayProps) {
       {state.brush && <Brush session={session} state={state} brush={state.brush} />}
       <ViewBar session={session} state={state} />
       {state.flat && state.place && <Compass session={session} north={state.place.north} />}
-      {!state.flat && <Height session={session} />}
-      {planning && <Zoom session={session} flat={state.flat} />}
+      <Scale session={session} planning={planning} flat={state.flat} />
       {planning && !state.flat && <Places session={session} />}
       {viewing && <Walking />}
       {state.framing && <TakePicture session={session} state={state} name={project.name} />}

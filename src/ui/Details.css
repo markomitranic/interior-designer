@@ -15,7 +15,7 @@
   max-height: calc(100% - 340px);
 }
 
-.height ~ .details {
+.wheel ~ .details {
   left: 136px;
 }
 

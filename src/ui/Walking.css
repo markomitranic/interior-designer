@@ -125,7 +125,7 @@
   transition-timing-function: var(--ease);
 }
 
-.overlays.walking > :not(.walk-controls, .height) {
+.overlays.walking > :not(.walk-controls, .wheel) {
   opacity: 0;
   pointer-events: none;
 }

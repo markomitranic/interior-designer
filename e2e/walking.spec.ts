@@ -153,7 +153,7 @@ test('View shows only the key hints and the height, and the side arrows do nothi
   await page.waitForTimeout(2000)
 
   const shown = await page.locator('.overlays > *').evaluateAll(parts => parts.filter(part => getComputedStyle(part).opacity !== '0').map(part => part.classList[0]))
-  expect(shown.toSorted()).toEqual(['height', 'walk-controls'])
+  expect(shown.toSorted()).toEqual(['walk-controls', 'wheel'])
 
   const before = await page.locator('canvas').screenshot()
   await page.keyboard.press('ArrowLeft', { delay: 500 })
@@ -204,7 +204,7 @@ test('View during the flight into the floor plan takes you back down, and after 
   await openThread(page, 'Down here')
   await page.waitForTimeout(900)
   await enter(page)
-  await expect(page.locator('.height output')).toHaveText('175 cm')
+  await expect(page.locator('.height .wheel-value')).toHaveText('175 cm')
 })
 
 test('View from above comes down to eye height on the floor you are on, and shows the walls whatever they are set to', async ({ page }) => {
@@ -216,7 +216,7 @@ test('View from above comes down to eye height on the floor you are on, and show
   expect(await shows(page, 'red')).toBe(false)
 
   await enter(page)
-  await expect(page.locator('.height output')).toHaveText('175 cm')
+  await expect(page.locator('.height .wheel-value')).toHaveText('175 cm')
   expect(await shows(page, 'red')).toBe(true)
 
   await leave(page)
@@ -230,7 +230,7 @@ test('View from far above an upper floor comes down to that floor', async ({ pag
   await lookFromAbove(page)
   await page.getByRole('button', { name: '1st' }).click()
   await enter(page)
-  await expect(page.locator('.height output')).toHaveText('175 cm')
+  await expect(page.locator('.height .wheel-value')).toHaveText('175 cm')
   await leave(page)
   await on(page, '1st')
 })
@@ -319,8 +319,8 @@ export default new THREE.Group().add(floor, shelf)
   }
 
   await height.fill('50')
-  await expect(page.locator('.height output')).toHaveText('50 cm')
-  await expect(page.locator('.height output img')).toHaveCount(0)
+  await expect(page.locator('.height .wheel-value')).toHaveText('50 cm')
+  await expect(page.locator('.height .wheel-value img')).toHaveCount(0)
   await expect(async () => {
     const { red, green } = await middleOfPicture(page, project, 'view.png')
     expect(red).toBeGreaterThan(green + 60)
@@ -335,12 +335,12 @@ test('nobody gets shorter than 15 cm, with the slider or with the keys', async (
   const height = page.getByRole('slider', { name: 'Your height' })
 
   await height.fill('0')
-  await expect(page.locator('.height output')).toHaveText('15 cm')
+  await expect(page.locator('.height .wheel-value')).toHaveText('15 cm')
 
   await height.fill('50')
   await expect(height).toHaveValue('50')
   await page.locator('body').press('ArrowDown', { delay: 1000 })
-  await expect(page.locator('.height output')).toHaveText('15 cm')
+  await expect(page.locator('.height .wheel-value')).toHaveText('15 cm')
   await page.locator('body').press('ArrowUp', { delay: 500 })
   await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThan(50)
 })
@@ -418,7 +418,7 @@ export default new THREE.Group().add(slab('Garden', 0, 0), slab('First floor', 1
 
 const on = (page: Page, name: string) => expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
 
-const readHeight = async (page: Page) => parseFloat((await page.locator('.height output').textContent())!)
+const readHeight = async (page: Page) => parseFloat((await page.locator('.height .wheel-value').textContent())!)
 
 test('rising and sinking never change the floor you are on', async ({ page }) => {
   const hold = async (key: string, reached: (height: number) => boolean) => {
@@ -440,7 +440,7 @@ test('rising and sinking never change the floor you are on', async ({ page }) =>
 test('the height scale turns with a drag, holds on at every figure, and a click leaves it alone', async ({ page }) => {
   await openInView(page, 'Turning the scale', room)
   await leave(page)
-  const ring = (await page.locator('.height-ring').boundingBox())!
+  const ring = (await page.locator('.height .wheel-ring').boundingBox())!
   const [x, middle] = [ring.x + 20, ring.y + ring.height / 2]
   const turn = async (by: number, seen: number[] = []) => {
     await page.mouse.move(x, middle)

@@ -1,4 +1,4 @@
-.height {
+.wheel {
   position: absolute;
   top: 50%;
   left: 0;
@@ -7,16 +7,56 @@
   transform: translateY(-50%);
   user-select: none;
   -webkit-user-select: none;
-  animation: fade 0.3s var(--ease);
+  animation: wheel-in 0.35s var(--ease);
 }
 
-.height output {
+@keyframes wheel-in {
+  from {
+    translate: -100% 0;
+    opacity: 0;
+  }
+}
+
+.wheel-said {
   position: absolute;
   top: 50%;
   left: 30px;
+  pointer-events: auto;
+  transform: translateY(-50%);
+  transition: left 0.2s var(--ease);
+}
+
+.wheel-name {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #1f2224;
+  box-shadow: var(--shadow);
+  color: #f4f4f0;
+  font-size: 13px;
+  font-weight: 640;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+button.wheel-name {
+  padding-left: 7px;
+}
+
+button.wheel-name:hover {
+  background: var(--enamel);
+}
+
+.wheel-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
   padding: 3px 8px;
   border-radius: 7px;
   background: var(--card-solid);
@@ -25,21 +65,19 @@
   font-weight: 580;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transform: translateY(-50%);
-  transition: left 0.2s var(--ease);
 }
 
-.height output img {
+.wheel-value img {
   height: 18px;
 }
 
 @media (prefers-color-scheme: dark) {
-  .height output img {
+  .wheel-value img {
     filter: invert(1);
   }
 }
 
-.height-ring {
+.wheel-ring {
   position: absolute;
   inset: 0 auto 0 0;
   width: 44px;
@@ -50,7 +88,7 @@
   touch-action: none;
 }
 
-.height-ring::before {
+.wheel-ring::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -59,7 +97,7 @@
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
 }
 
-.height-ring::after {
+.wheel-ring::after {
   content: '';
   position: absolute;
   top: calc(50% - 1px);
@@ -69,24 +107,35 @@
   background: #ff7a45;
 }
 
-.height-ring::before,
-.height-ring::after,
-.height-stops {
+.wheel-name,
+.wheel-ring::before,
+.wheel-ring::after,
+.wheel-engraved {
   opacity: 0;
   transition: opacity 0.35s;
 }
 
-.height-stops img {
+.wheel-engraved span {
   position: absolute;
   top: calc(50% - 8px);
-  left: 17px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 16px;
+  color: #f4f4f0;
+  font: 650 11.5px/16px var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+
+.wheel-engraved img {
   width: 18px;
   height: 16px;
   object-fit: contain;
   filter: invert(1);
 }
 
-.height-ring i {
+.wheel-ring i {
   position: absolute;
   top: calc(50% - 1px);
   left: 0;
@@ -97,18 +146,18 @@
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
-.height-ring i.stop {
+.wheel-ring i:is(.stop, .eye) {
   top: calc(50% - 1.5px);
   width: calc(12px + 10px * var(--near));
   height: 3px;
   transition: width 0.2s;
 }
 
-.height-ring i.eye {
+.wheel-ring i.eye {
   background: var(--accent);
 }
 
-.height input {
+.wheel input {
   position: absolute;
   inset: 0 auto 0 0;
   width: 44px;
@@ -120,19 +169,30 @@
   direction: rtl;
 }
 
-.height:is([data-changing], :hover, :has(:focus-visible)) {
-  output {
+.wheel:is([data-awake], :hover, :has(:focus-visible)) {
+  .wheel-said {
     left: 52px;
   }
 
-  .height-ring::before,
-  .height-ring::after,
-  .height-stops {
+  .wheel-said::before {
+    content: '';
+    position: absolute;
+    inset: -34px 0 0 -10px;
+  }
+
+  .wheel-name {
+    pointer-events: auto;
+  }
+
+  .wheel-name,
+  .wheel-ring::before,
+  .wheel-ring::after,
+  .wheel-engraved {
     opacity: 1;
     transition-duration: 0.12s;
   }
 
-  .height-ring i.stop {
+  .wheel-ring i:is(.stop, .eye) {
     width: 12px;
   }
 }

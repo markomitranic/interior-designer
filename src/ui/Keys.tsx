@@ -6,7 +6,7 @@ export const lookingAround = [
   ['Right-drag', 'Pan'],
   ['W A S D', 'Move'],
   ['Q E', 'Turn'],
-  ['↑ ↓', 'Higher and lower, outside the floor plan'],
+  ['↑ ↓', 'Higher and lower, in first person'],
   ['Right-click', 'Walk around in View'],
   ['Click Esc', 'Leave View. Either mouse button works'],
 ]

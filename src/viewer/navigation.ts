@@ -521,7 +521,7 @@ export function createNavigation(canvas: HTMLCanvasElement, claims: (event: Poin
     const forward = held('KeyW') - held('KeyS') + (flat ? upward : 0)
     const strafe = held('KeyD') - held('KeyA') + (flat ? held('ArrowRight') - held('ArrowLeft') : 0)
     const turn = held('KeyQ') - held('KeyE')
-    const rise = flat ? 0 : upward
+    const rise = flat || isBehindYou() ? 0 : upward
     if (!forward && !strafe && !turn && !rise) return
     if (!takeOver()) return
 

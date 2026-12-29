@@ -1,91 +1,66 @@
 import { Eye } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent as Wheel } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Session } from '../session/session'
 import { FARTHEST } from '../viewer/viewer'
 import { useStirring } from './useStirring'
-import './Zoom.css'
+import { Wheel, type Mark, type Switch } from './Wheel'
 
 const ENGRAVED = [1, 2, 3, 5, 8, 12, 20, 35, 60, 100]
-const NOTCHES = Array.from({ length: 41 }, (_, index) => index / 40)
-const TURN = 3.6
-const EDGE = 1.45
-const RADIUS = 136
-const DRAG_WIDTH = 480
-const NEAR = 0.03
+const NOTCHES = Array.from({ length: 40 }, (_, index) => (index + 1) / 40)
+const LENGTH = 480
 const NEAREST = 0.5
 const NOTCH = 1.25
 
 const shareOf = (distance: number) => Math.log1p(distance) / Math.log1p(FARTHEST)
 const distanceAt = (share: number) => Math.expm1(share * Math.log1p(FARTHEST))
-const metres = (distance: number) => distance < 10 ? distance.toFixed(1) : String(Math.round(distance))
+const metres = (distance: number) => `${distance && distance < 10 ? distance.toFixed(1) : Math.round(distance)} m`
 
-function onTheRing(at: number, share: number): CSSProperties | null {
-  const angle = (at - share) * TURN
-  if (Math.abs(angle) > EDGE) return null
-  return {
-    '--near': Math.exp(-(((at - share) / NEAR) ** 2)),
-    transform: `translateX(${Math.sin(angle) * RADIUS}px) scaleX(${Math.cos(angle)})`,
-    opacity: Math.cos(angle),
-  } as CSSProperties
-}
+type Props = { session: Session, other?: Switch, onGrab: () => void, onLetGo: () => void }
 
-export function Zoom({ session, flat }: { session: Session, flat: boolean }) {
-  const [distance, setDistance] = useState(session.viewer.distance())
+export function Zoom({ session, other, onGrab, onLetGo }: Props) {
+  const [distance, setDistance] = useState(session.viewer.distance)
   const zooming = useStirring(session.viewer.onZoom)
-  const twist = useRef<number | null>(null)
   const share = shareOf(distance)
+  const turned = useRef(share)
 
-  useEffect(() => {
-    const read = () => setDistance(session.viewer.distance())
-    read()
-    return session.viewer.onCameraChange(read)
-  }, [session])
+  useEffect(() => session.viewer.onCameraChange(() => setDistance(session.viewer.distance())), [session])
 
-  function grab(event: PointerEvent<HTMLElement>) {
-    event.currentTarget.setPointerCapture(event.pointerId)
-    twist.current = share
+  const up = (at: number) => (at - share) * LENGTH
+  const marks: Mark[] = [
+    { key: 'eyes', up: up(0), kind: 'eye', engraved: <Eye size={14} strokeWidth={2.4} /> },
+    ...NOTCHES.map(at => ({ key: `notch ${at}`, up: up(at) })),
+    ...ENGRAVED.map(at => ({ key: `${at} m`, up: up(shareOf(at)), kind: 'stop' as const, engraved: at })),
+  ]
+
+  function turn(pixels: number) {
+    turned.current = Math.min(1, Math.max(0, turned.current + pixels / LENGTH))
+    session.viewer.setDistance(distanceAt(turned.current))
   }
-
-  function drag(event: PointerEvent<HTMLElement>) {
-    if (twist.current === null) return
-    twist.current = Math.min(1, Math.max(0, twist.current - event.movementX / DRAG_WIDTH))
-    session.viewer.setDistance(distanceAt(twist.current))
-  }
-
-  const letGo = () => { twist.current = null }
-
-  function scroll({ deltaY }: Wheel) {
-    session.viewer.setDistance(Math.max(distance, NEAREST) * NOTCH ** (deltaY / 100))
-  }
-
-  const eyes = onTheRing(0, share)
 
   return (
-    <div className="zoom" data-zooming={zooming || undefined}>
-      <span className="zoom-said" data-first-person={!distance || undefined}>{distance ? `${metres(distance)} m ${flat ? 'up' : 'away'}` : <><Eye size={18} /> First person</>}</span>
-      <div className="zoom-ring" onPointerDown={grab} onPointerMove={drag} onLostPointerCapture={letGo} onWheel={scroll}>
-        <div className="zoom-numbers">
-          {eyes && <span style={eyes}><Eye size={14} strokeWidth={2.4} /></span>}
-          {ENGRAVED.map(mark => {
-            const style = onTheRing(shareOf(mark), share)
-            return style && <span key={mark} style={style}>{mark}</span>
-          })}
-        </div>
-        {NOTCHES.map(at => {
-          const style = onTheRing(at, share)
-          return style && <i key={at} className={at === 0 ? 'eye' : undefined} style={style} />
-        })}
-      </div>
-      <input
-        type="range"
-        aria-label="Zoom"
-        aria-valuetext={distance ? `${metres(distance)} m away` : 'First person'}
-        value={share}
-        min={0}
-        max={1}
-        step={0.01}
-        onChange={event => session.viewer.setDistance(distanceAt(event.target.valueAsNumber))}
-      />
-    </div>
+    <Wheel
+      className="zoom"
+      name="Camera Distance"
+      other={other}
+      stirring={zooming}
+      value={metres(distance)}
+      marks={marks}
+      onGrab={() => {
+        turned.current = share
+        onGrab()
+      }}
+      onTurn={turn}
+      onLetGo={onLetGo}
+      onScroll={({ deltaY }) => session.viewer.setDistance(Math.max(distance, NEAREST) * NOTCH ** (deltaY / 100))}
+      input={{
+        'aria-label': 'Zoom',
+        'aria-valuetext': metres(distance),
+        value: share,
+        min: 0,
+        max: 1,
+        step: 0.01,
+        onChange: event => session.viewer.setDistance(distanceAt(event.target.valueAsNumber)),
+      }}
+    />
   )
 }
